@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { storage } from "./storage";
 import { removePublishedAppDns, purgePublishedAppCache } from "./cloudflare";
 import { ProjectLifecycleError } from "./project-lifecycle";
+import type { Project } from "@shared/schema";
 
 export const DELETE_PENDING = "deletion-pending";
 export const UNPUBLISHED = "customer-unpublished";
@@ -56,8 +57,8 @@ export async function getAppLibrary(userId: string) {
       if (value.projectId === row.project_id && !publicationProjects.has(value.publishedAppId)) publicationProjects.set(value.publishedAppId, row.project_id);
     } catch {}
   }
-  const ownedProjectIds = new Set(projects.map(project => project.id));
-  const apps = projects.map(project => ({
+  const ownedProjectIds = new Set(projects.map((project: Project) => project.id));
+  const apps = projects.map((project: Project) => ({
     key: `project-${project.id}`, project,
     conversationId: conversations.rows.find(conversation => conversation.project_id === project.id)?.id ?? null,
     publishedApps: publications.filter(app => publicationProjects.get(app.id) === project.id),

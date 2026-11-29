@@ -2,6 +2,7 @@
   "include": ["artifacts/afro-ai/src/**/*", "lib/afro-shared/**/*", "artifacts/api-server/src/**/*"],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
+    "target": "ES2022",
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/typescript/tsbuildinfo",
     "noEmit": true,

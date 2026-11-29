@@ -7,14 +7,18 @@ description: Why frontend preview success alone does not establish a safe packag
 
 Artifact preview and the legacy VPS build can use different Vite configurations.
 Shared workspace hooks must resolve the same React and query context as the app
-in both configurations.
+in both configurations and in Vitest.
 
 **Why:** A passing artifact browser journey did not catch a production-only
 duplicate query context; the real production page rendered its error boundary.
+The same workspace split also caused a test to report a missing QueryClient
+despite already having a real QueryClientProvider.
 
 **How to apply:** Exercise the actual production-built frontend, not just the
 development server. Capture React console errors as well as uncaught exceptions,
-since an error boundary can consume the latter.
+since an error boundary can consume the latter. Keep singleton resolution
+consistent in the test runner too; do not add fake markup, mock away the hooks,
+or nest extra providers to conceal a duplicate context.
 
 # Deployment runner transitions
 
