@@ -42,9 +42,11 @@ jobs:
           echo "--- can Node actually import vite? ---"
           node --input-type=module -e "import('vite').then(()=>console.log('ESM import vite: OK')).catch(e=>console.log('ESM import vite FAILED:',e.code,e.message))"
 
-      - name: Typecheck (non-blocking)
+      - name: Typecheck
         run: pnpm exec tsc -p tsconfig.legacy.json
-        continue-on-error: true
+
+      - name: Typecheck workspace
+        run: pnpm run typecheck
 
       - name: Test
         run: pnpm exec vitest run --maxWorkers=2

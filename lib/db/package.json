@@ -12,9 +12,9 @@
     "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
   },
   "dependencies": {
-    "drizzle-orm": "catalog:",
-    "drizzle-zod": "^0.8.3",
-    "pg": "^8.23.1",
+    "drizzle-orm": "0.45.2",
+    "drizzle-zod": "0.7.1",
+    "pg": "8.16.3",
     "zod": "catalog:",
     "@workspace/afro-shared": "workspace:*"
   },

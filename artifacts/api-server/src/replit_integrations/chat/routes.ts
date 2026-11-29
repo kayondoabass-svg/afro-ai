@@ -2088,7 +2088,7 @@ export function registerChatRoutes(app: Express): void {
 
       // === Semantic RAG: ground the build in the user's own knowledge base ===
       try {
-        const ragUserId = req.user?.claims?.sub || req.user?.claims?.id;
+        const ragUserId = userId;
         if (ragUserId && userContent) {
           const { retrieveKnowledge, formatKnowledgeContext } = await import("../../knowledge");
           const kbChunks = await retrieveKnowledge(ragUserId, userContent, 5);

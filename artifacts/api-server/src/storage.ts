@@ -116,8 +116,8 @@ export interface IStorage {
   // App Secrets
   getAppSecrets(userId: string, appId?: number | null): Promise<AppSecret[]>;
   createAppSecret(data: InsertAppSecret): Promise<AppSecret>;
-  updateAppSecret(id: number, value: string): Promise<AppSecret>;
-  deleteAppSecret(id: number): Promise<void>;
+  updateAppSecret(id: number, value: string, userId?: string): Promise<AppSecret | undefined>;
+  deleteAppSecret(id: number, userId?: string): Promise<boolean>;
   // Activity Logs
   getActivityLogs(userId: string, limit?: number): Promise<ActivityLog[]>;
   createActivityLog(data: InsertActivityLog): Promise<ActivityLog>;
@@ -154,7 +154,7 @@ export interface IStorage {
   deleteForm(id: number): Promise<void>;
   createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission>;
   getFormSubmissions(formId: number): Promise<FormSubmission[]>;
-  deleteFormSubmission(id: number): Promise<void>;
+  deleteFormSubmission(id: number, formId?: number): Promise<boolean>;
   getFormSubmissionCount(formId: number): Promise<number>;
   createAppVersion(publishedAppId: number, htmlContent: string, title: string, reason: string): Promise<PublishedAppVersion>;
   getPublishedAppVersions(publishedAppId: number): Promise<PublishedAppVersion[]>;
@@ -170,8 +170,8 @@ export interface IStorage {
   // Email Marketing
   getEmailSubscribersByUser(userId: string): Promise<EmailSubscriber[]>;
   addEmailSubscriber(sub: InsertEmailSubscriber): Promise<EmailSubscriber>;
-  updateEmailSubscriberStatus(id: number, status: string): Promise<void>;
-  deleteEmailSubscriber(id: number): Promise<void>;
+  updateEmailSubscriberStatus(id: number, status: string, userId?: string): Promise<boolean>;
+  deleteEmailSubscriber(id: number, userId?: string): Promise<boolean>;
   getEmailCampaignsByUser(userId: string): Promise<EmailCampaign[]>;
   getEmailCampaign(id: number): Promise<EmailCampaign | undefined>;
   createEmailCampaign(campaign: InsertEmailCampaign): Promise<EmailCampaign>;

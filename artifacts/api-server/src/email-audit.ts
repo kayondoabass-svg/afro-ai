@@ -1,4 +1,5 @@
 import dns from "node:dns/promises";
+import type { MxRecord } from "node:dns";
 
 type Status = "pass" | "warn" | "fail" | "info";
 
@@ -68,7 +69,7 @@ async function safeTxt(name: string): Promise<string[][]> {
   }
 }
 
-async function safeMx(name: string): Promise<dns.MxRecord[]> {
+async function safeMx(name: string): Promise<MxRecord[]> {
   try {
     return await dns.resolveMx(name);
   } catch {

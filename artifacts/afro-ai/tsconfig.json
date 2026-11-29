@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../tsconfig.legacy.json",
   "include": ["src/**/*", "../../shared/**/*"],
   "exclude": ["node_modules", "build", "dist", "**/*.test.ts"],
   "compilerOptions": {
@@ -9,12 +9,7 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "moduleResolution": "bundler",
-    "types": ["node", "vite/client"],
-    "paths": {
-      "@/*": ["./src/*"],
-      "@assets/*": ["../../attached_assets/*"],
-      "@shared/*": ["../../shared/*"]
-    }
+    "types": ["node", "vite/client"]
   },
   "references": [
     {

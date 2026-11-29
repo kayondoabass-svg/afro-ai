@@ -20,6 +20,26 @@ since an error boundary can consume the latter. Keep singleton resolution
 consistent in the test runner too; do not add fake markup, mock away the hooks,
 or nest extra providers to conceal a duplicate context.
 
+Matching an ORM version is not enough: shared schemas and database consumers
+must also resolve the same driver peer context.
+
+**Why:** Identical ORM versions installed against different PostgreSQL peers
+produced incompatible column/table types and hundreds of cascading errors.
+Linked workspace packages did not automatically inherit the host's driver.
+
+**How to apply:** Check the real resolved dependency paths, not just version
+strings. Keep the shared schema's driver context explicit and compatible with
+its consumers. Never migrate or replace a database to solve a type mismatch.
+
+Keep Afro AI's React 18 type context separate from KEYO's React 19 context.
+
+**Why:** Hoisted declaration packages can make valid React 18 components appear
+incompatible even when their runtime dependency is unchanged.
+
+**How to apply:** Scope declaration resolution to the product being checked;
+do not globally force every artifact to one React version. Use clean-runner
+verification in addition to the local checker.
+
 # Deployment runner transitions
 
 Run the new deployment script when changing package managers, without advancing

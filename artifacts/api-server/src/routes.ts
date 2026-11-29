@@ -650,7 +650,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/d1/tables/:name/info", isFounder, async (req, res) => {
+  app.get<{ name: string }>("/api/d1/tables/:name/info", isFounder, async (req, res) => {
     try {
       const { legacyD1GetTableInfo } = await import("./legacy-d1");
       const info = await legacyD1GetTableInfo(req.params.name);
@@ -660,7 +660,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/d1/tables/:name/rows", isFounder, async (req, res) => {
+  app.get<{ name: string }>("/api/d1/tables/:name/rows", isFounder, async (req, res) => {
     try {
       const limit = parseInt((req.query.limit as string) || "100");
       const offset = parseInt((req.query.offset as string) || "0");
@@ -754,7 +754,7 @@ export async function registerRoutes(
     try {
       const { legacyD1Query, legacyD1Status } = await import("./legacy-d1");
       await legacyD1Status();
-      const users = await storage.getAllUsersForSync?.() || [];
+      const users = await storage.getAllUsers();
       await legacyD1Query(`CREATE TABLE IF NOT EXISTS synced_users (
         id TEXT PRIMARY KEY,
         email TEXT,
@@ -809,7 +809,7 @@ export async function registerRoutes(
         storage.getFormsByUser(userId),
       ]);
       const totalViews = await Promise.all(apps.map(async (a) => {
-        const views = await db.select({ total: dbSql<number>`coalesce(sum(${appViews.viewCount}), 0)` }).from(appViews).where(dbEq(appViews.publishedAppId, a.id));
+        const views = await db.select({ total: dbSql<number>`coalesce(sum(${appViews.views}), 0)` }).from(appViews).where(dbEq(appViews.publishedAppId, a.id));
         return Number(views[0]?.total || 0);
       }));
       const formSubmissionCounts = await Promise.all(forms.map(f => storage.getFormSubmissionCount(f.id)));
@@ -1464,7 +1464,7 @@ export async function registerRoutes(
     message: { message: "Too many feedback submissions. Please wait a minute." },
   });
 
-  app.post("/api/feedback/:subdomain", feedbackPostLimiter, async (req, res) => {
+  app.post<{ subdomain: string }>("/api/feedback/:subdomain", feedbackPostLimiter, async (req, res) => {
     try {
       const subdomain = (req.params.subdomain || "").toLowerCase().trim();
       const app = await storage.getPublishedAppBySubdomain(subdomain);
@@ -1915,7 +1915,7 @@ export async function registerRoutes(
 
   // Send a follow-up email to a customer about a specific payment.
   // type "congrats" → congratulations (best for completed); "nudge" → try-again (best for pending/failed)
-  app.post("/api/admin/payments/:id/email", isFounder, async (req, res) => {
+  app.post<{ id: string }>("/api/admin/payments/:id/email", isFounder, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid payment ID" });
@@ -1957,7 +1957,10 @@ export async function registerRoutes(
   app.post("/api/admin/payments/reconcile", isFounder, async (_req, res) => {
     try {
       const allPayments = await storage.getAllPayments(500);
-      const pending = allPayments.filter((p: any) => p.status === "pending" && p.pesapalTrackingId);
+      const pending = allPayments.filter(
+        (p): p is typeof p & { pesapalTrackingId: string } =>
+          p.status === "pending" && typeof p.pesapalTrackingId === "string" && p.pesapalTrackingId.length > 0
+      );
       let activated = 0;
       let failed = 0;
       const results: any[] = [];
@@ -1984,7 +1987,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.delete("/api/admin/payments/:id", isFounder, async (req, res) => {
+  app.delete<{ id: string }>("/api/admin/payments/:id", isFounder, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid payment ID" });
@@ -3041,7 +3044,7 @@ export async function registerRoutes(
       const { publishedAppId } = req.body;
       const app = await storage.getPublishedAppById(parseInt(publishedAppId));
       if (!app || app.userId !== req.user.claims.sub) return res.status(403).json({ message: "Not authorized" });
-      const appName = app.appName || "My App";
+      const appName = app.title || "My App";
       const slug = app.subdomain;
       const manifest = {
         name: appName,
@@ -3302,7 +3305,7 @@ export async function registerRoutes(
   });
 
   // Founder: link a partner to a user account so they can access the portal
-  app.patch("/api/founder/partners/:id", isFounder, async (req, res) => {
+  app.patch<{ id: string }>("/api/founder/partners/:id", isFounder, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const partner=await storage.getPartnerById(id);
@@ -3316,7 +3319,7 @@ export async function registerRoutes(
   });
 
   // Founder: record a manual commission (e.g. when reconciling subscriptions)
-  app.post("/api/founder/partners/:id/commissions", isFounder, async (req, res) => {
+  app.post<{ id: string }>("/api/founder/partners/:id/commissions", isFounder, async (req, res) => {
     try {
       const partnerId = parseInt(req.params.id);
       const partner = await storage.getPartnerById(partnerId);
@@ -3709,7 +3712,7 @@ Rules: score 0-100, 5 issues max, title under 60 chars, description under 160 ch
     res.sendStatus(200);
   });
 
-  app.post("/api/ussd/gateway/:appKey", publicAiBurstLimiter, async (req, res) => {
+  app.post<{ appKey: string }>("/api/ussd/gateway/:appKey", publicAiBurstLimiter, async (req, res) => {
     res.header("Access-Control-Allow-Origin", "*");
     res.set("Content-Type", "text/plain");
     try {
@@ -4453,7 +4456,7 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
         isActive: true,
         showBranding: true,
         whiteLabelName: null,
-      } as any);
+      });
       res.json(widget);
     } catch (e: any) {
       console.error("[chatbot-create] creation failed");
@@ -5412,7 +5415,7 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
   });
 
   // Founder-only: remove a suppression (use sparingly — only when you know the address is good now)
-  app.delete("/api/admin/email-suppressions/:email", isFounder, async (req, res) => {
+  app.delete<{ email: string }>("/api/admin/email-suppressions/:email", isFounder, async (req, res) => {
     await removeSuppression(req.params.email);
     res.json({ success: true });
   });

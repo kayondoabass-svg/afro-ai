@@ -79,7 +79,7 @@ export async function writeKnowledgeFile(userId: string, widgetId: number, path:
 export async function deleteKnowledgeFolder(userId: string, widgetId: number) {
   await query("DELETE FROM chatbot_knowledge_files WHERE user_id = ? AND widget_id = ?", [userId, widgetId]);
 }
-export async function createWidgetWithPrivateKnowledge(data: InsertChatbotWidget) {
+export async function createWidgetWithPrivateKnowledge(data: InsertChatbotWidget & { apiKey: string }) {
   const { db } = await import("./db");
   const { chatbotWidgets } = await import("@shared/schema");
   if (data.knowledgeBase && data.knowledgeBase.length > 8000) throw new KnowledgeFileError(400, "Approved knowledge is limited to 8,000 characters");

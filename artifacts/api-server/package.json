@@ -100,15 +100,19 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@types/aws4": "^1.11.6",
+    "@types/cookie": "0.6.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "catalog:",
+    "@types/node": "20.19.27",
     "@types/pg": "^8.23.1",
+    "@vitejs/plugin-react": "4.7.0",
     "esbuild": "0.28.2",
     "esbuild-plugin-pino": "^2.3.3",
     "pino-pretty": "^13.2.0",
     "thread-stream": "3.1.0",
-    "tsx": "4.20.5"
+    "tsx": "4.20.5",
+    "vite": "7.3.5"
   }
 }

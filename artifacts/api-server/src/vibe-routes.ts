@@ -145,7 +145,7 @@ export function registerVibeRoutes(app: Express): void {
   });
 
   // ---- 2. BUILD LEDGER: parse + persist steps for an assistant message ----
-  app.get("/api/vibe/steps/:messageId", isAuthenticated, async (req: Request, res: Response) => {
+  app.get("/api/vibe/steps/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
       const id = parseInt(req.params.messageId);
       const rows = await db.select().from(vibeSteps).where(eq(vibeSteps.messageId, id)).orderBy(asc(vibeSteps.ord));
@@ -153,7 +153,7 @@ export function registerVibeRoutes(app: Express): void {
     } catch (e: any) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get("/api/vibe/refs/:messageId", isAuthenticated, async (req: Request, res: Response) => {
+  app.get("/api/vibe/refs/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
       const id = parseInt(req.params.messageId);
       const rows = await db.select().from(vibeFileRefs).where(eq(vibeFileRefs.messageId, id));
@@ -162,7 +162,7 @@ export function registerVibeRoutes(app: Express): void {
   });
 
   // Index a freshly-finished message: extract file/step markers and store them.
-  app.post("/api/vibe/index/:messageId", isAuthenticated, async (req: Request, res: Response) => {
+  app.post("/api/vibe/index/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
       const id = parseInt(req.params.messageId);
       const [msg] = await db.select().from(messages).where(eq(messages.id, id));
@@ -225,7 +225,7 @@ export function registerVibeRoutes(app: Express): void {
 
   // ---- 5. PER-MESSAGE ROLLBACK: restore the app version saved at this message ----
   // Returns the most recent app_version created at-or-before the assistant message timestamp.
-  app.post("/api/vibe/rollback/:messageId", isAuthenticated, async (req: Request, res: Response) => {
+  app.post("/api/vibe/rollback/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
       const id = parseInt(req.params.messageId);
       const [msg] = await db.select().from(messages).where(eq(messages.id, id));

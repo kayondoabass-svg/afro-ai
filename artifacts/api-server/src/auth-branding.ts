@@ -154,7 +154,7 @@ export function registerAuthBranding(app:Express, auth:RequestHandler) {
     const owner=String(project.owner_user_id);
     const e=await syncAuthEntitlement(owner),{settings}=await stored(String(project.id));
     const domains=await ownedDomains(owner);
-    const recentMail=await recentBrandingMail(project.id,owner);
+    const recentMail=await recentBrandingMail(String(project.id),owner);
     const records=(await pool.query("SELECT actor_id,action,metadata,created_at FROM auth_branding_audit WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 25",[owner])).rows;
     res.json({project,entitlement:e,settings,domains:domains.map(({id,domain,status}:any)=>({id,domain,status})),recentMail,timestampFormat:MAIL_TIMESTAMP_FORMAT,audit:records});
   }));
