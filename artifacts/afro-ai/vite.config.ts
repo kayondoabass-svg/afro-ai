@@ -56,7 +56,7 @@ export default defineConfig({
       ),
       '@shared': path.resolve(import.meta.dirname, '..', '..', 'shared'),
     },
-    dedupe: ['react', 'react-dom'],
+    dedupe: ['react', 'react-dom', '@tanstack/react-query'],
   },
   css: { postcss: path.resolve(import.meta.dirname) },
   root: path.resolve(import.meta.dirname),

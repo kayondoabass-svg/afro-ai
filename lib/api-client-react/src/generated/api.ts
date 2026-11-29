@@ -31,7 +31,13 @@ import type {
   ProjectImageInput,
   ProjectImages,
   RetryFounderUnpublish200,
-  SaveProjectImage201
+  SaveProjectImage201,
+  TemplateCatalog,
+  TemplateHarnessDiagnostics,
+  TemplateSiteDocument,
+  TemplateSiteInput,
+  TemplateWorkspace,
+  TemplateWorkspaceInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -60,6 +66,646 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetTemplateHarnessDiagnosticsUrl = () => {
+
+
+
+
+  return `/api/founder/template-harness`
+}
+
+export const getTemplateHarnessDiagnostics = async ( options?: Parameters<typeof customFetch>[1]): Promise<TemplateHarnessDiagnostics> => {
+
+  return customFetch<TemplateHarnessDiagnostics>(getGetTemplateHarnessDiagnosticsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTemplateHarnessDiagnosticsQueryKey = () => {
+    return [
+    `/api/founder/template-harness`
+    ] as const;
+    }
+
+
+export const getGetTemplateHarnessDiagnosticsQueryOptions = <TData = Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTemplateHarnessDiagnosticsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>> = ({ signal }) => getTemplateHarnessDiagnostics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTemplateHarnessDiagnosticsQueryResult = NonNullable<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>>
+export type GetTemplateHarnessDiagnosticsQueryError = ErrorType<unknown>
+
+
+export function useGetTemplateHarnessDiagnostics<TData = Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateHarnessDiagnostics<TData = Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateHarnessDiagnostics<TData = Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetTemplateHarnessDiagnostics<TData = Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateHarnessDiagnostics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTemplateHarnessDiagnosticsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTemplateSiteCatalogUrl = () => {
+
+
+
+
+  return `/api/template-sites/catalog`
+}
+
+export const getTemplateSiteCatalog = async ( options?: Parameters<typeof customFetch>[1]): Promise<TemplateCatalog> => {
+
+  return customFetch<TemplateCatalog>(getGetTemplateSiteCatalogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTemplateSiteCatalogQueryKey = () => {
+    return [
+    `/api/template-sites/catalog`
+    ] as const;
+    }
+
+
+export const getGetTemplateSiteCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTemplateSiteCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplateSiteCatalog>>> = ({ signal }) => getTemplateSiteCatalog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTemplateSiteCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getTemplateSiteCatalog>>>
+export type GetTemplateSiteCatalogQueryError = ErrorType<unknown>
+
+
+export function useGetTemplateSiteCatalog<TData = Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSiteCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSiteCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateSiteCatalog<TData = Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSiteCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSiteCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateSiteCatalog<TData = Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetTemplateSiteCatalog<TData = Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSiteCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTemplateSiteCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListTemplateSitesUrl = () => {
+
+
+
+
+  return `/api/template-sites`
+}
+
+export const listTemplateSites = async ( options?: Parameters<typeof customFetch>[1]): Promise<TemplateWorkspace[]> => {
+
+  return customFetch<TemplateWorkspace[]>(getListTemplateSitesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTemplateSitesQueryKey = () => {
+    return [
+    `/api/template-sites`
+    ] as const;
+    }
+
+
+export const getListTemplateSitesQueryOptions = <TData = Awaited<ReturnType<typeof listTemplateSites>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTemplateSitesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTemplateSites>>> = ({ signal }) => listTemplateSites({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTemplateSitesQueryResult = NonNullable<Awaited<ReturnType<typeof listTemplateSites>>>
+export type ListTemplateSitesQueryError = ErrorType<unknown>
+
+
+export function useListTemplateSites<TData = Awaited<ReturnType<typeof listTemplateSites>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTemplateSites>>,
+          TError,
+          Awaited<ReturnType<typeof listTemplateSites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTemplateSites<TData = Awaited<ReturnType<typeof listTemplateSites>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTemplateSites>>,
+          TError,
+          Awaited<ReturnType<typeof listTemplateSites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTemplateSites<TData = Awaited<ReturnType<typeof listTemplateSites>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListTemplateSites<TData = Awaited<ReturnType<typeof listTemplateSites>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplateSites>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTemplateSitesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateTemplateSiteUrl = () => {
+
+
+
+
+  return `/api/template-sites`
+}
+
+export const createTemplateSite = async (templateWorkspaceInput: TemplateWorkspaceInput, options?: Parameters<typeof customFetch>[1]): Promise<TemplateSiteDocument> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TemplateSiteDocument>(getCreateTemplateSiteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(templateWorkspaceInput)
+  }
+);}
+
+
+
+
+
+export const getCreateTemplateSiteMutationKey = () => ['createTemplateSite'] as const;
+
+export const getCreateTemplateSiteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTemplateSite>>, TError,CreateTemplateSiteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTemplateSite>>, TError,CreateTemplateSiteMutationVariables, TContext> => {
+
+const mutationKey = getCreateTemplateSiteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTemplateSite>>, CreateTemplateSiteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTemplateSite(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTemplateSiteMutationResult = NonNullable<Awaited<ReturnType<typeof createTemplateSite>>>
+    export type CreateTemplateSiteMutationBody = BodyType<TemplateWorkspaceInput>
+    export type CreateTemplateSiteMutationError = ErrorType<unknown>
+    export type CreateTemplateSiteMutationVariables = {data: BodyType<TemplateWorkspaceInput>}
+
+    export const useCreateTemplateSite = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTemplateSite>>, TError,CreateTemplateSiteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTemplateSite>>,
+        TError,
+        CreateTemplateSiteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTemplateSiteMutationOptions(options), queryClient);
+    }
+
+export const getGetTemplateSiteUrl = (conversationId: number,) => {
+
+
+
+
+  return `/api/conversations/${conversationId}/template-site`
+}
+
+export const getTemplateSite = async (conversationId: number, options?: Parameters<typeof customFetch>[1]): Promise<TemplateSiteDocument> => {
+
+  return customFetch<TemplateSiteDocument>(getGetTemplateSiteUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTemplateSiteQueryKey = (conversationId: number,) => {
+    return [
+    `/api/conversations/${conversationId}/template-site`
+    ] as const;
+    }
+
+
+export const getGetTemplateSiteQueryOptions = <TData = Awaited<ReturnType<typeof getTemplateSite>>, TError = ErrorType<unknown>>(conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTemplateSiteQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplateSite>>> = ({ signal }) => getTemplateSite(conversationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTemplateSiteQueryResult = NonNullable<Awaited<ReturnType<typeof getTemplateSite>>>
+export type GetTemplateSiteQueryError = ErrorType<unknown>
+
+
+export function useGetTemplateSite<TData = Awaited<ReturnType<typeof getTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSite>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSite>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateSite<TData = Awaited<ReturnType<typeof getTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSite>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSite>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetTemplateSite<TData = Awaited<ReturnType<typeof getTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetTemplateSite<TData = Awaited<ReturnType<typeof getTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTemplateSiteQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveTemplateSiteUrl = (conversationId: number,) => {
+
+
+
+
+  return `/api/conversations/${conversationId}/template-site`
+}
+
+export const saveTemplateSite = async (conversationId: number,
+    templateSiteInput: TemplateSiteInput, options?: Parameters<typeof customFetch>[1]): Promise<TemplateSiteDocument> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TemplateSiteDocument>(getSaveTemplateSiteUrl(conversationId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(templateSiteInput)
+  }
+);}
+
+
+
+
+
+export const getSaveTemplateSiteMutationKey = () => ['saveTemplateSite'] as const;
+
+export const getSaveTemplateSiteMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTemplateSite>>, TError,SaveTemplateSiteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveTemplateSite>>, TError,SaveTemplateSiteMutationVariables, TContext> => {
+
+const mutationKey = getSaveTemplateSiteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveTemplateSite>>, SaveTemplateSiteMutationVariables> = (props) => {
+          const {conversationId,data} = props ?? {};
+
+          return  saveTemplateSite(conversationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveTemplateSiteMutationResult = NonNullable<Awaited<ReturnType<typeof saveTemplateSite>>>
+    export type SaveTemplateSiteMutationBody = BodyType<TemplateSiteInput>
+    export type SaveTemplateSiteMutationError = ErrorType<void>
+    export type SaveTemplateSiteMutationVariables = {conversationId: number;data: BodyType<TemplateSiteInput>}
+
+    export const useSaveTemplateSite = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveTemplateSite>>, TError,SaveTemplateSiteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveTemplateSite>>,
+        TError,
+        SaveTemplateSiteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveTemplateSiteMutationOptions(options), queryClient);
+    }
+
+export const getExportTemplateSiteUrl = (conversationId: number,) => {
+
+
+
+
+  return `/api/conversations/${conversationId}/template-site/export`
+}
+
+export const exportTemplateSite = async (conversationId: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportTemplateSiteUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportTemplateSiteQueryKey = (conversationId: number,) => {
+    return [
+    `/api/conversations/${conversationId}/template-site/export`
+    ] as const;
+    }
+
+
+export const getExportTemplateSiteQueryOptions = <TData = Awaited<ReturnType<typeof exportTemplateSite>>, TError = ErrorType<unknown>>(conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportTemplateSiteQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportTemplateSite>>> = ({ signal }) => exportTemplateSite(conversationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportTemplateSiteQueryResult = NonNullable<Awaited<ReturnType<typeof exportTemplateSite>>>
+export type ExportTemplateSiteQueryError = ErrorType<unknown>
+
+
+export function useExportTemplateSite<TData = Awaited<ReturnType<typeof exportTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportTemplateSite>>,
+          TError,
+          Awaited<ReturnType<typeof exportTemplateSite>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportTemplateSite<TData = Awaited<ReturnType<typeof exportTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportTemplateSite>>,
+          TError,
+          Awaited<ReturnType<typeof exportTemplateSite>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportTemplateSite<TData = Awaited<ReturnType<typeof exportTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useExportTemplateSite<TData = Awaited<ReturnType<typeof exportTemplateSite>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportTemplateSite>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportTemplateSiteQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetFounderOperationsHealthUrl = () => {
 

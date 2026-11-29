@@ -694,6 +694,9 @@ importers:
       '@workspace/afro-shared':
         specifier: workspace:*
         version: link:../../lib/afro-shared
+      '@workspace/api-client-react':
+        specifier: workspace:*
+        version: link:../../lib/api-client-react
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0

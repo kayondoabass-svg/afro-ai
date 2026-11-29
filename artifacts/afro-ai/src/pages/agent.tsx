@@ -1472,6 +1472,10 @@ export default function AgentPage() {
 
       {/* Messages */}
       <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} className={`agent-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-700/60 px-3 py-2 text-xs text-zinc-400" data-testid="banner-agent-template-builder">
+          <span className="flex-1">AI unavailable or out of credits? Edit a ready-made site by hand with no model requests.</span>
+          <a href="/template-builder" className="font-semibold text-amber-300 underline" data-testid="link-agent-template-builder">Open Template Builder</a>
+        </div>
         {messages.length === 0 && !working && (
           <NewChatEntry name={user?.firstName} onSuggestion={value => {
             setInput(value);

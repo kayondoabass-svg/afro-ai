@@ -229,6 +229,14 @@ export default function TemplatesPage() {
           </div>
         </div>
 
+        <div className="rounded-md border border-primary/40 bg-primary/5 p-4 flex flex-wrap items-center gap-3" data-testid="banner-template-builder">
+          <div className="flex-1 min-w-[200px]">
+            <p className="font-semibold">Out of AI credits, or prefer to edit by hand?</p>
+            <p className="text-sm text-muted-foreground">The Template Builder makes no model requests. Edit, download and publish a ready-made site.</p>
+          </div>
+          <Button onClick={() => navigate("/template-builder")} data-testid="link-template-builder">Open Template Builder</Button>
+        </div>
+
         {categories.map((category) => (
           <div key={category.name} className="space-y-4">
             <div className="flex items-center gap-2">

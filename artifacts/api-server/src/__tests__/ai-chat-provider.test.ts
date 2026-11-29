@@ -10,6 +10,39 @@ vi.mock("openai", () => ({
 }));
 
 import { aiChatComplete, aiChatCompleteStream, hasAfroAiProvider, publicChatError } from "../ai-chat-provider";
+import { recordBoundedProviderSuccess } from "../provider-availability";
+
+afterEach(() => { recordBoundedProviderSuccess("gemini"); recordBoundedProviderSuccess("openai"); });
+
+describe("budget-bounded generation failures", () => {
+  beforeEach(() => { create.mockReset(); clients.length = 0; vi.stubEnv("AI_PRIMARY_PROVIDER", "gemini"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+  it("does not switch to another paid provider after quota failure", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubEnv("OPENAI_API_KEY", "test-only");
+    create.mockRejectedValue(Object.assign(new Error("Provider private error"), { status: 429 }));
+    await expect(aiChatComplete({ messages: [{ role: "user", content: "A site" }], noAmbiguousRetry: true })).rejects.toMatchObject({ reason: "quota" });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][1]).toMatchObject({ maxRetries: 0, timeout: 45000 });
+    await expect(aiChatComplete({ messages: [{ role: "user", content: "Retry" }], noAmbiguousRetry: true })).rejects.toThrow("Template Builder");
+    expect(create).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
+  });
+  it("does not repeat an ambiguous timeout or expose provider error text", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    create.mockRejectedValue(new Error("Request timed out: PRIVATE_REQUEST_DETAILS"));
+    await expect(aiChatComplete({ messages: [], noAmbiguousRetry: true })).rejects.toMatchObject({ reason: "timeout" });
+    expect(create).toHaveBeenCalledTimes(1);
+    vi.unstubAllEnvs();
+  });
+  it("rejects empty streaming output without buying another answer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-only");
+    vi.stubEnv("OPENAI_API_KEY", "test-only");
+    create.mockResolvedValue((async function* () { yield { choices: [] }; })());
+    await expect(aiChatCompleteStream({ messages: [], noAmbiguousRetry: true, onChunk: vi.fn() })).rejects.toMatchObject({ reason: "invalid-output" });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});
 
 const original = {
   HF_TOKEN: process.env.HF_TOKEN,

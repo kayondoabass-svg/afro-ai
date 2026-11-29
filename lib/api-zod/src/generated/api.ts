@@ -8,6 +8,132 @@
 import * as zod from 'zod';
 
 
+export const GetTemplateHarnessDiagnosticsResponse = zod.object({
+  "templates": zod.object({
+  "startedAt": zod.string(),
+  "counts": zod.record(zod.string(), zod.number()),
+  "modelRequests": zod.number(),
+  "scope": zod.string()
+}),
+  "providers": zod.array(zod.object({
+  "provider": zod.string(),
+  "state": zod.string(),
+  "reason": zod.string().nullish(),
+  "retryAfterSeconds": zod.number()
+}))
+})
+
+
+export const GetTemplateSiteCatalogResponse = zod.object({
+  "fontDataUrl": zod.string(),
+  "fontLicense": zod.string(),
+  "aiRequests": zod.number().int()
+})
+
+
+export const ListTemplateSitesResponseItem = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "name": zod.string()
+})
+export const ListTemplateSitesResponse = zod.array(ListTemplateSitesResponseItem)
+
+
+export const createTemplateSiteBodyNameMax = 80;
+
+
+
+export const CreateTemplateSiteBody = zod.object({
+  "name": zod.string().min(1).max(createTemplateSiteBodyNameMax),
+  "template": zod.enum(['business', 'portfolio', 'restaurant', 'services', 'community'])
+})
+
+export const CreateTemplateSiteResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "manifestJson": zod.string(),
+  "revision": zod.string(),
+  "html": zod.string(),
+  "formAction": zod.string().optional(),
+  "warnings": zod.array(zod.string()),
+  "aiRequests": zod.number().int(),
+  "images": zod.record(zod.string(), zod.string()),
+  "revisions": zod.array(zod.object({
+  "revision": zod.string(),
+  "manifestJson": zod.string()
+}))
+})
+
+
+
+
+
+export const GetTemplateSiteParams = zod.object({
+  "conversationId": zod.coerce.number().int().min(1)
+})
+
+export const GetTemplateSiteResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "manifestJson": zod.string(),
+  "revision": zod.string(),
+  "html": zod.string(),
+  "formAction": zod.string().optional(),
+  "warnings": zod.array(zod.string()),
+  "aiRequests": zod.number().int(),
+  "images": zod.record(zod.string(), zod.string()),
+  "revisions": zod.array(zod.object({
+  "revision": zod.string(),
+  "manifestJson": zod.string()
+}))
+})
+
+
+
+
+
+export const SaveTemplateSiteParams = zod.object({
+  "conversationId": zod.coerce.number().int().min(1)
+})
+
+export const saveTemplateSiteBodyManifestJsonMax = 120000;
+
+export const saveTemplateSiteBodyExpectedRevisionMax = 100;
+
+
+
+export const SaveTemplateSiteBody = zod.object({
+  "manifestJson": zod.string().max(saveTemplateSiteBodyManifestJsonMax),
+  "expectedRevision": zod.string().max(saveTemplateSiteBodyExpectedRevisionMax)
+})
+
+export const SaveTemplateSiteResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "manifestJson": zod.string(),
+  "revision": zod.string(),
+  "html": zod.string(),
+  "formAction": zod.string().optional(),
+  "warnings": zod.array(zod.string()),
+  "aiRequests": zod.number().int(),
+  "images": zod.record(zod.string(), zod.string()),
+  "revisions": zod.array(zod.object({
+  "revision": zod.string(),
+  "manifestJson": zod.string()
+}))
+})
+
+
+
+
+
+export const ExportTemplateSiteParams = zod.object({
+  "conversationId": zod.coerce.number().int().min(1)
+})
+
+export const ExportTemplateSiteResponse = zod.unknown()
+
+
 /**
  * Founder-only, private no-store. Cached for 30 seconds. No customer content, credentials, mutations or paid requests. Backup coverage remains unverified until independently established.
  * @summary Read-only founder checks for DNS and source-storage readiness

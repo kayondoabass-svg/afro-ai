@@ -5,6 +5,87 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type TemplateHarnessDiagnosticsTemplatesCounts = {[key: string]: number};
+
+export type TemplateHarnessDiagnosticsTemplates = {
+  startedAt: string;
+  counts: TemplateHarnessDiagnosticsTemplatesCounts;
+  modelRequests: number;
+  scope: string;
+};
+
+export type TemplateHarnessDiagnosticsProvidersItem = {
+  provider: string;
+  state: string;
+  /** @nullable */
+  reason?: string | null;
+  retryAfterSeconds: number;
+};
+
+export interface TemplateHarnessDiagnostics {
+  templates: TemplateHarnessDiagnosticsTemplates;
+  providers: TemplateHarnessDiagnosticsProvidersItem[];
+}
+
+export interface TemplateCatalog {
+  fontDataUrl: string;
+  fontLicense: string;
+  aiRequests: number;
+}
+
+export type TemplateWorkspaceInputTemplate = typeof TemplateWorkspaceInputTemplate[keyof typeof TemplateWorkspaceInputTemplate];
+
+
+export const TemplateWorkspaceInputTemplate = {
+  business: 'business',
+  portfolio: 'portfolio',
+  restaurant: 'restaurant',
+  services: 'services',
+  community: 'community',
+} as const;
+
+export interface TemplateWorkspaceInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  template: TemplateWorkspaceInputTemplate;
+}
+
+export interface TemplateWorkspace {
+  projectId: number;
+  conversationId: number;
+  name: string;
+}
+
+export interface TemplateSiteInput {
+  /** @maxLength 120000 */
+  manifestJson: string;
+  /** @maxLength 100 */
+  expectedRevision: string;
+}
+
+export type TemplateSiteDocumentImages = {[key: string]: string};
+
+export interface TemplateRevision {
+  revision: string;
+  manifestJson: string;
+}
+
+export interface TemplateSiteDocument {
+  projectId: number;
+  conversationId: number;
+  manifestJson: string;
+  revision: string;
+  html: string;
+  formAction?: string;
+  warnings: string[];
+  aiRequests: number;
+  images: TemplateSiteDocumentImages;
+  revisions: TemplateRevision[];
+}
+
 export interface FounderUnpublishConfirmation {
   confirm: true;
 }

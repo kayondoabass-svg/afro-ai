@@ -11,6 +11,86 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /founder/template-harness:
+    get:
+      operationId: getTemplateHarnessDiagnostics
+      responses:
+        "200":
+          description: Founder-only process-local no-model counters and bounded generation backoff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateHarnessDiagnostics"
+  /template-sites/catalog:
+    get:
+      operationId: getTemplateSiteCatalog
+      responses:
+        "200":
+          description: Local renderer resources without an AI dependency
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateCatalog" }
+  /template-sites:
+    get:
+      operationId: listTemplateSites
+      responses:
+        "200":
+          description: Owned template workspaces
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TemplateWorkspace" }
+    post:
+      operationId: createTemplateSite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TemplateWorkspaceInput" }
+      responses:
+        "201":
+          description: Saved starter workspace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateSiteDocument" }
+  /conversations/{conversationId}/template-site:
+    parameters:
+      - $ref: "#/components/parameters/ConversationId"
+    get:
+      operationId: getTemplateSite
+      responses:
+        "200":
+          description: Owned saved document and local checks
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateSiteDocument" }
+    put:
+      operationId: saveTemplateSite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TemplateSiteInput" }
+      responses:
+        "200":
+          description: Saved with a new revision
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateSiteDocument" }
+        "409":
+          description: Revision conflict; reload before saving
+  /conversations/{conversationId}/template-site/export:
+    get:
+      operationId: exportTemplateSite
+      parameters:
+        - $ref: "#/components/parameters/ConversationId"
+      responses:
+        "200":
+          description: Self-contained source ZIP with manifest, HTML and licences
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
   /founder/operations-health:
     get:
       operationId: getFounderOperationsHealth
@@ -195,6 +275,84 @@ components:
         type: string
         format: uuid
   schemas:
+    TemplateHarnessDiagnostics:
+      type: object
+      required: [templates, providers]
+      properties:
+        templates:
+          type: object
+          required: [startedAt, counts, modelRequests, scope]
+          properties:
+            startedAt: { type: string }
+            counts:
+              type: object
+              additionalProperties: { type: number }
+            modelRequests: { type: number }
+            scope: { type: string }
+        providers:
+          type: array
+          items:
+            type: object
+            required: [provider, state, retryAfterSeconds]
+            properties:
+              provider: { type: string }
+              state: { type: string }
+              reason: { type: string, nullable: true }
+              retryAfterSeconds: { type: number }
+    TemplateCatalog:
+      type: object
+      required: [fontDataUrl, fontLicense, aiRequests]
+      properties:
+        fontDataUrl: { type: string }
+        fontLicense: { type: string }
+        aiRequests: { type: integer }
+    TemplateWorkspaceInput:
+      type: object
+      required: [name, template]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        template:
+          type: string
+          enum: [business, portfolio, restaurant, services, community]
+    TemplateWorkspace:
+      type: object
+      required: [projectId, conversationId, name]
+      properties:
+        projectId: { type: integer }
+        conversationId: { type: integer }
+        name: { type: string }
+    TemplateSiteInput:
+      type: object
+      required: [manifestJson, expectedRevision]
+      properties:
+        manifestJson: { type: string, maxLength: 120000 }
+        expectedRevision: { type: string, maxLength: 100 }
+    TemplateSiteDocument:
+      type: object
+      required: [projectId, conversationId, manifestJson, revision, html, warnings, aiRequests, images, revisions]
+      properties:
+        projectId: { type: integer }
+        conversationId: { type: integer }
+        manifestJson: { type: string }
+        revision: { type: string }
+        html: { type: string }
+        formAction: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+        aiRequests: { type: integer }
+        images:
+          type: object
+          additionalProperties: { type: string }
+        revisions:
+          type: array
+          items: { $ref: "#/components/schemas/TemplateRevision" }
+    TemplateRevision:
+      type: object
+      required: [revision, manifestJson]
+      properties:
+        revision: { type: string }
+        manifestJson: { type: string }
     FounderUnpublishConfirmation:
       type: object
       required: [confirm]

@@ -1,0 +1,7 @@
+export const TEMPLATE_BUILDER_PRODUCT_GUIDE = `
+API-INDEPENDENT TEMPLATE BUILDER
+Use /template-builder (also linked from Templates/chat) for optional, no-model website edits. It supports five presets, text, sections, features, headers/footers, colors, local fonts and static blog articles. Commands such as "palette ocean", "font serif", "add blog" or "move blog up" run locally; unsupported commands show help, not a hidden model request.
+Anonymous drafts are temporary; download HTML before leaving. Sign in to save a separate owned workspace, reopen it, restore revisions into a new save or export source ZIP. Preserve drafts on conflicts/failures; do not overwrite custom-code projects.
+Original illustrations are not photographs. Uploads/licensed photo search save exact-project copies; selected assets and font licences accompany exports. Contact forms require the owner's existing active form ID, otherwise setup is required. Native submissions show real results, not guaranteed email delivery. Blogs are not a CMS.
+Save before explicit publishing; only a returned successful URL proves a live site. Existing hosting/storage limits still apply. Model credit outages do not block these operations, but login, server, network and storage outages can. Custom design/copy/media still need AI. Bounded local checks are not security certification. Budget-bounded custom generation pauses on provider errors and requires deliberate retry; never use customer API keys as fallback.
+`;

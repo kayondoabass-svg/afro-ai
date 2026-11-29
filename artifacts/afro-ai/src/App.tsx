@@ -47,6 +47,7 @@ const VerifyEmailPage = lazy(() => import("@/pages/verify-email"));
 const CookiePolicyPage = lazy(() => import("@/pages/cookies"));
 const RefundPolicyPage = lazy(() => import("@/pages/refund-policy"));
 const TemplatesPage = lazy(() => import("@/pages/templates"));
+const TemplateBuilderPage = lazy(() => import("@/pages/template-builder"));
 const SettingsPage = lazy(() => import("@/pages/settings"));
 const BillingPage = lazy(() => import("@/pages/billing"));
 const FormsPage = lazy(() => import("@/pages/forms"));
@@ -146,6 +147,7 @@ function AuthenticatedLayout() {
                 <Route path="/admin-command" component={AdminCommandPage} />
                 <Route path="/referrals" component={ReferralsPage} />
                 <Route path="/templates" component={TemplatesPage} />
+                <Route path="/template-builder" component={TemplateBuilderPage} />
                 <Route path="/settings" component={SettingsPage} />
                 <Route path="/billing" component={BillingPage} />
                 <Route path="/forms" component={FormsPage} />
@@ -216,6 +218,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/login": "Sign In — Afro AI",
   "/pricing": "Pricing Plans — Afro AI | Free, Pro & Business",
   "/templates": "Templates — Afro AI | 21 African Business Templates",
+  "/template-builder": "Template Builder — Afro AI | Build a website without AI credits",
   "/marketplace": "Marketplace — Afro AI | Community Templates & Components",
   "/blog": "Blog — Afro AI | African Tech News & Tutorials",
   "/about": "About — Afro AI | Built by KEYO TECHNOLOGIES",
@@ -548,6 +551,7 @@ function AppRouter() {
           <Route path="/refund-policy" component={RefundPolicyPage} />
           <Route path="/pricing" component={PricingPage} />
           <Route path="/templates" component={TemplatesPage} />
+          <Route path="/template-builder" component={TemplateBuilderPage} />
           <Route path="/marketplace" component={MarketplacePage} />
           <Route path="/blog" component={BlogPage} />
           <Route path="/affiliate" component={AffiliatePage} />

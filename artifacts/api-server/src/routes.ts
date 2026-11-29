@@ -89,6 +89,7 @@ import { resolveEmailKey, reserveEmailSend, settleEmailSend, emailPayloadHash } 
 import { sendEmail as sendProjectEmail } from "./email-provider";
 import { extractWebsiteHtml } from "@shared/html-extraction";
 import { registerWebsiteAssetRoutes } from "./website-assets/routes";
+import { registerTemplateSiteRoutes } from "./site-harness/routes";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -361,6 +362,13 @@ export async function registerRoutes(
   });
   registerChatRoutes(app);
   registerWebsiteAssetRoutes(app);
+  registerTemplateSiteRoutes(app);
+  app.get("/api/founder/template-harness", isAuthenticated, isFounder, async (_req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const { templateOperationSnapshot } = await import("./site-harness/diagnostics");
+    const { boundedProviderSnapshot } = await import("./provider-availability");
+    res.json({ templates: templateOperationSnapshot(), providers: boundedProviderSnapshot() });
+  });
   registerProjectInfrastructureRoutes(app);
   registerVibeRoutes(app);
   registerImageRoutes(app);
@@ -933,6 +941,13 @@ export async function registerRoutes(
             latestVersion = versions[0];
           }
         }
+      }
+
+      if (project.type === "template-site" && convos.length) {
+        const { loadTemplateSite } = await import("./site-harness/service");
+        const original = [...convos].sort((a, b) => a.id - b.id)[0];
+        const site = await loadTemplateSite(userId, original.id);
+        latestVersion = { htmlContent: site.html, label: "Saved template site", createdAt: null };
       }
 
       // Also try to fall back to a published app for this project (matched by title)

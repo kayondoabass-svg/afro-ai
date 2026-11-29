@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { enterBoundedProvider, recordBoundedProviderFailure, recordBoundedProviderSuccess } from "./provider-availability";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -159,10 +160,11 @@ function makeClient(provider: Provider, tier?: UserTier): { client: OpenAI; mode
 
 async function withAvailableModel<T>(
   provider: Provider,
-  opts: Pick<ChatCompleteOptions, "tier" | "signal" | "onModelFallback">,
+  opts: Pick<ChatCompleteOptions, "tier" | "signal" | "onModelFallback" | "noAmbiguousRetry">,
   run: (client: OpenAI, model: string) => Promise<T>,
   canRetry: () => boolean = () => true,
 ) {
+  if (opts.noAmbiguousRetry) enterBoundedProvider(provider);
   const { client, model } = makeClient(provider, opts.tier);
   try {
     return { result: await run(client, model), model };
@@ -179,6 +181,9 @@ async function withAvailableModel<T>(
 }
 
 export function publicChatError(error: any): string {
+  if (typeof error?.code === "string" && error.code.startsWith("AI_PROVIDER_")) {
+    return `Custom AI generation is temporarily paused. Template Builder is available at /template-builder without model credit. Retry in ${Math.max(1, Number(error.retryAfterSeconds) || 15)} seconds; customer API keys will not be used as a fallback.`;
+  }
   const status = Number(error?.status || error?.response?.status);
   const code = String(error?.code || error?.error?.code || "").toLowerCase();
   if (code.includes("credit_balance") || code.includes("insufficient_quota")) {
@@ -250,14 +255,19 @@ export async function aiChatComplete(opts: ChatCompleteOptions): Promise<ChatCom
         temperature: opts.temperature ?? 0.4,
         ...(opts.responseFormat ? { response_format: opts.responseFormat as any } : {}),
         ...(opts.tools ? { tools: opts.tools as any, tool_choice: (opts.toolChoice ?? "auto") as any } : {}),
-      }, { signal: opts.signal, maxRetries: opts.noAmbiguousRetry ? 0 : undefined }));
+      }, { signal: opts.signal, maxRetries: opts.noAmbiguousRetry ? 0 : undefined, ...(opts.noAmbiguousRetry ? { timeout: 45_000 } : {}) }));
       const choice = completion.choices?.[0];
       const text = choice?.message?.content?.trim() || "";
       const toolCalls = (choice?.message as any)?.tool_calls || undefined;
+      if (opts.noAmbiguousRetry && !text && !toolCalls?.length) throw Object.assign(new Error("Empty model response"), { status: 502, code: "INVALID_MODEL_OUTPUT" });
+      if (opts.noAmbiguousRetry) recordBoundedProviderSuccess(provider);
       return { text, provider, model, toolCalls, finishReason: choice?.finish_reason, promptTokens: completion.usage?.prompt_tokens, completionTokens: completion.usage?.completion_tokens };
     } catch (err: any) {
       if (opts.signal?.aborted) throw err;
-      if (opts.noAmbiguousRetry && ![400, 401, 403, 404, 429].includes(Number(err?.status))) throw err;
+      if (opts.noAmbiguousRetry) {
+        if (err?.code?.startsWith?.("AI_PROVIDER_")) throw err;
+        throw recordBoundedProviderFailure(provider, err);
+      }
       lastErr = err;
       const fatal = isFatalAuthOrQuotaError(err);
       const hasFallback = i < order.length - 1;
@@ -330,7 +340,7 @@ export async function aiChatCompleteStream(opts: ChatStreamOptions): Promise<Cha
           stream: true,
           max_tokens: effectiveMax,
           temperature: opts.temperature ?? 0.4,
-        } as any, { signal: opts.signal, maxRetries: opts.noAmbiguousRetry ? 0 : undefined });
+        } as any, { signal: opts.signal, maxRetries: opts.noAmbiguousRetry ? 0 : undefined, ...(opts.noAmbiguousRetry ? { timeout: 45_000 } : {}) });
 
         let fullText = "";
         let completionTokens = 0;
@@ -351,12 +361,17 @@ export async function aiChatCompleteStream(opts: ChatStreamOptions): Promise<Cha
           if (typeof chunk.usage?.prompt_tokens === "number") promptTokens = chunk.usage.prompt_tokens;
         }
         if (!completionTokens) completionTokens = Math.ceil(fullText.length / 4);
+        if (opts.noAmbiguousRetry && !fullText.trim()) throw Object.assign(new Error("Empty model response"), { status: 502, code: "INVALID_MODEL_OUTPUT" });
         return { fullText, completionTokens, promptTokens, usageEstimated: promptTokens === undefined || !reportedOutput };
       }, () => !receivedAnyChunk);
+      if (opts.noAmbiguousRetry) recordBoundedProviderSuccess(provider);
       return { ...result, provider, model };
     } catch (err: any) {
       if (opts.signal?.aborted) throw err;
-      if (opts.noAmbiguousRetry && ![400,401,403,404,429].includes(Number(err?.status))) throw err;
+      if (opts.noAmbiguousRetry) {
+        if (err?.code?.startsWith?.("AI_PROVIDER_")) throw err;
+        throw recordBoundedProviderFailure(provider, err);
+      }
       lastErr = err;
       // If we already streamed bytes to the client, we can't fall back cleanly.
       if (receivedAnyChunk) throw err;

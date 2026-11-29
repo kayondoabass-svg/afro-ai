@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { FounderTemplateHealth } from "@/components/founder-template-health";
 import { formatPaymentAmount, paymentTotalsByCurrency } from "@/lib/payment-currency";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
@@ -417,6 +418,7 @@ export default function FounderDashboardPage() {
         </div>
 
         <FounderOperationsHealth isFounder={isFounder} />
+        <FounderTemplateHealth isFounder={isFounder} />
 
         <FounderAppDetails appId={detailsAppId} isFounder={isFounder} open={detailsAppId !== null} onOpenChange={open => { if (!open) setDetailsAppId(null); }} />
         <FounderOperations isFounder={isFounder} initialSection={founderSection} initialStatus={founderStatus} initialId={founderId} initialOwner={founderOwner} onClearSection={() => { setFounderSection(null); setFounderStatus(""); setFounderId(""); setFounderOwner(""); }} />
