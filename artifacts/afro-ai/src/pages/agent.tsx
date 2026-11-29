@@ -1134,11 +1134,6 @@ export default function AgentPage() {
             <ArrowLeft className="w-4 h-4" />
           </Button>
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t("chat.conversationHistory")} title={t("chat.conversationHistory")} data-hint="Conversation history" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-history">
-                <History className="w-4 h-4" />
-              </Button>
-            </SheetTrigger>
             <SheetContent side="left" className="bg-zinc-950 border-zinc-800 text-zinc-100 w-80">
               <SheetHeader>
                 <SheetTitle className="text-zinc-100">{t("chat.conversationHistory")}</SheetTitle>
@@ -1162,56 +1157,9 @@ export default function AgentPage() {
             </SheetContent>
           </Sheet>
 
-          {/* One-click Undo — restores the previous code snapshot */}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("chat.undoLabel")}
-            title={canUndo ? t("chat.undoTitle") : t("chat.undoNothing")}
-            data-hint={canUndo ? "Undo version" : "No earlier version"}
-            className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
-            disabled={!canUndo || staticControlsBlocked}
-            onClick={handleUndo}
-            data-testid="button-undo"
-          >
-            <Undo2 className="w-4 h-4" />
-          </Button>
-
-          {/* Redo — re-applies a version you just undid */}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("chat.redoLabel")}
-            title={canRedo ? t("chat.redoTitle") : t("chat.redoNothing")}
-            data-hint={canRedo ? "Redo version" : "No version to redo"}
-            className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
-            disabled={!canRedo || staticControlsBlocked}
-            onClick={handleRedo}
-            data-testid="button-redo"
-          >
-            <Redo2 className="w-4 h-4" />
-          </Button>
 
           {/* Versions panel trigger */}
           <Sheet open={versionsOpen} onOpenChange={setVersionsOpen}>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t("chat.versionHistory")}
-                title={t("chat.versionHistory")}
-                data-hint="Version history"
-                className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 relative"
-                data-testid="button-versions"
-              >
-                <Layers className="w-4 h-4" />
-                {appVersionsList.length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-violet-500 text-[10px] font-semibold text-white flex items-center justify-center">
-                    {appVersionsList.length}
-                  </span>
-                )}
-              </Button>
-            </SheetTrigger>
             <SheetContent side="right" className="bg-zinc-950 border-zinc-800 text-zinc-100 w-full sm:w-96 p-0 flex flex-col">
               <SheetHeader className="px-4 py-3 border-b border-zinc-800">
                 <SheetTitle className="text-zinc-100 flex items-center gap-2">
@@ -1302,20 +1250,8 @@ export default function AgentPage() {
           </Sheet>
         </div>
 
-        <div className="flex items-center gap-2 min-w-0 md:flex-1 md:justify-center">
-          <Button
-            variant={projectAgent ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={projectAgent}
-            onClick={toggleProjectAgent}
-            title={isFullstack ? "Full-stack projects use project tools. Review changes before saving." : "Opt in to review-only project tools. No files are saved until you apply."}
-            data-testid="button-project-agent"
-            className="hidden md:inline-flex shrink-0"
-          >Project agent {projectAgent ? "on" : "off"}</Button>
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Sheet open={projectPanelOpen} onOpenChange={setProjectPanelOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" className="hidden md:inline-flex" data-testid="button-project-files">Files {projectProposal ? "• Review" : ""}</Button>
-            </SheetTrigger>
             <SheetContent side="right" className="bg-zinc-950 text-zinc-100 border-zinc-800 w-full sm:w-[560px] flex flex-col overflow-hidden">
               <SheetHeader><SheetTitle className="text-zinc-100">Project files &amp; review</SheetTitle></SheetHeader>
               {isFullstack && !projectBlocked && <p className="rounded-md border border-amber-400/25 bg-amber-400/5 p-3 text-xs text-amber-200">{FULLSTACK_SOURCE_NOTICE}</p>}
@@ -1365,8 +1301,9 @@ export default function AgentPage() {
           <div className="hidden sm:flex w-5 h-5 rounded bg-violet-500/20 items-center justify-center shrink-0">
             <Sparkles className="w-3 h-3 text-violet-400" />
           </div>
-          <span className="font-semibold text-sm truncate">{projectName || t("chat.agent")}</span>
-          {projectProposal && <span className="shrink-0 text-[10px] rounded bg-amber-400/15 px-1.5 py-1 text-amber-300">Review pending</span>}
+          <span className="font-semibold text-sm truncate" data-testid="text-project-name">{projectName || t("chat.agent")}</span>
+          {projectProposal && <button type="button" onClick={() => setProjectPanelOpen(true)} className="shrink-0 text-[10px] rounded bg-amber-400/15 px-1.5 py-1 text-amber-300 hover:bg-amber-400/25" data-testid="status-review-pending">Review pending</button>}
+          {working && <span role="status" className="hidden sm:inline shrink-0 text-[11px] text-zinc-400" data-testid="status-working-header">Working…</span>}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -1384,7 +1321,8 @@ export default function AgentPage() {
           ><Github className="w-4 h-4" />Export to GitHub</Button> :
           <Button
             size="sm"
-            className="hidden md:inline-flex h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
+            aria-label={t("chat.publish")}
+            className="h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
             onClick={openPublishFromLatest}
             disabled={staticControlsBlocked}
             data-testid="button-publish"
@@ -1392,16 +1330,52 @@ export default function AgentPage() {
             <Rocket className="w-4 h-4" />
             <span className="hidden sm:inline">{t("chat.publish")}</span>
           </Button>}
-          <Button variant="ghost" size="icon" aria-label={t("chat.agentNewChat")} title={t("chat.agentNewChat")} data-hint="New chat" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-new-chat" onClick={startNewChat}>
-            <MessageSquarePlus className="w-4 h-4" />
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t("chat.moreOptions")} title={t("chat.moreOptions")} data-hint="More options" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-menu">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-zinc-900 border-zinc-800 text-zinc-100">
+            <DropdownMenuContent align="end" className="w-72 max-h-[min(80vh,560px)] overflow-y-auto bg-zinc-900 border-zinc-800 text-zinc-100">
+              <DropdownMenuItem disabled={false} onSelect={() => { startNewChat(); }} data-testid="menu-new-chat">
+                <MessageSquarePlus className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.agentNewChat")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={false} onSelect={() => { setHistoryOpen(true); }} data-testid="menu-history">
+                <History className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.conversationHistory")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={false} onSelect={() => { setVersionsOpen(true); }} data-testid="menu-versions">
+                <Layers className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.versionHistory")}{appVersionsList.length > 0 && <span className="ml-auto text-xs text-zinc-500">{appVersionsList.length}</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canUndo || staticControlsBlocked} onSelect={() => { handleUndo(); }} data-testid="menu-undo">
+                <Undo2 className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.undoLabel")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!canRedo || staticControlsBlocked} onSelect={() => { handleRedo(); }} data-testid="menu-redo">
+                <Redo2 className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.redoLabel")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-zinc-800" />
+              <DropdownMenuItem onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-project-files">
+                <PanelRightOpen className="w-4 h-4 mr-2" aria-hidden="true" /> Project files &amp; review{projectProposal && <span className="ml-auto text-xs text-amber-300">Review</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { toggleProjectAgent(); }} aria-checked={projectAgent} role="menuitemcheckbox" data-testid="menu-project-agent">
+                <FileEdit className="w-4 h-4 mr-2" aria-hidden="true" />
+                <span className="flex flex-col"><span>Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""}</span><span className="text-[11px] text-zinc-500">Text only, review before saving</span></span>
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!activeProjectId || staticControlsBlocked} onSelect={() => { goToProjectPreview(); }} data-testid="menu-preview">
+                <Monitor className="w-4 h-4 mr-2" aria-hidden="true" /> Show preview
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={false} onSelect={() => { goToCode(); }} data-testid="menu-classic">
+                <Square className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.classic")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={staticControlsBlocked} onSelect={() => { void goToWeb(); }} data-testid="menu-open-site">
+                <Globe className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.openSite")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={false} onSelect={() => { goToShell(); }} data-testid="menu-shell">
+                <Terminal className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.shell")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={false} onSelect={() => { goToTasks(); }} data-testid="menu-dashboard">
+                <ListChecks className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.dashboard")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-zinc-800" />
               <DropdownMenuItem onClick={copyShareLink} data-testid="menu-copy-link">
                 <Copy className="w-4 h-4 mr-2" /> {t("chat.copyLink")}
               </DropdownMenuItem>
@@ -1427,7 +1401,7 @@ export default function AgentPage() {
               <SheetHeader><SheetTitle className="text-zinc-100">Chat menu</SheetTitle></SheetHeader>
               <div className="mt-6 grid gap-2">
                 <Button variant={projectAgent ? "secondary" : "ghost"} aria-pressed={projectAgent} onClick={toggleProjectAgent} className="h-11 w-full justify-start" data-testid="button-mobile-project-agent">
-                  Project agent: {projectAgent ? "on" : "off"} · review before saving
+                  Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""} · review before saving
                 </Button>
                 {([
                   ["New chat", () => startNewChat()],
@@ -1446,7 +1420,7 @@ export default function AgentPage() {
                   ["Settings", () => setLocation("/settings")],
                   ["Sign out", handleLogout],
                 ] as [string, () => void][]).map(([label, action]) => (
-                  <Button key={label} variant="ghost" className="h-11 w-full justify-start text-zinc-200 hover:bg-zinc-800" disabled={(label === "Export to GitHub" && exportBlocked) || (label === "Undo previous version" && !canUndo) || (label === "Redo version" && !canRedo) || (staticControlsBlocked && ["Undo previous version", "Redo version", "Publish site", "Open published site"].includes(label))} onClick={() => { setMobileMenuOpen(false); action(); }}>{label}</Button>
+                  <Button key={label} variant="ghost" className="h-11 w-full justify-start text-zinc-200 hover:bg-zinc-800" disabled={(label === "Export to GitHub" && exportBlocked) || (label === "Undo previous version" && !canUndo) || (label === "Redo version" && !canRedo) || (staticControlsBlocked && ["Undo previous version", "Redo version", "Publish site", "Open published site"].includes(label))} data-testid={`menu-mobile-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} onClick={() => { setMobileMenuOpen(false); action(); }}>{label}</Button>
                 ))}
               </div>
             </SheetContent>
@@ -1467,15 +1441,11 @@ export default function AgentPage() {
 
       <div className="flex shrink-0 border-b border-zinc-800 bg-[#171923] px-2 py-1.5 md:hidden" role="group" aria-label="Workspace view">
         {(["chat", "preview"] as const).map(view => <button key={view} type="button" aria-pressed={workspaceMobileView === view} onClick={() => setWorkspaceMobileView(view)} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold capitalize ${workspaceMobileView === view ? "bg-amber-200 text-zinc-950" : "text-zinc-400 hover:text-zinc-100"}`}>{view === "chat" ? "Chat" : "Preview"}</button>)}
-        <button type="button" onClick={() => setProjectPanelOpen(true)} className="flex-1 rounded-md px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100">Files</button>
+        <button type="button" onClick={() => setProjectPanelOpen(true)} className="flex-1 rounded-md px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100" data-testid="button-mobile-files">{projectProposal ? "Review" : "Files"}</button>
       </div>
 
       {/* Messages */}
       <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} className={`agent-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-zinc-700/60 px-3 py-2 text-xs text-zinc-400" data-testid="banner-agent-template-builder">
-          <span className="flex-1">AI unavailable or out of credits? Edit a ready-made site by hand with no model requests.</span>
-          <a href="/template-builder" className="font-semibold text-amber-300 underline" data-testid="link-agent-template-builder">Open Template Builder</a>
-        </div>
         {messages.length === 0 && !working && (
           <NewChatEntry name={user?.firstName} onSuggestion={value => {
             setInput(value);
@@ -1638,11 +1608,6 @@ export default function AgentPage() {
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline ml-1">Attach</span>
             </Button>
-
-            <span title="Planning is automatic. Ask for 'plan only' when you do not want implementation. Project-file edits still require review."
-              className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-2.5 h-9 text-xs font-medium text-zinc-300" data-testid="automatic-planning">
-              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />Auto plan
-            </span>
           </div>
 
           {working ? (
@@ -1657,43 +1622,6 @@ export default function AgentPage() {
         </div>
       </div>
 
-      {/* Bottom nav */}
-      <nav aria-label="Builder navigation" className="hidden md:flex md:col-span-2 md:row-start-7 items-center justify-around px-2 py-2 border-t border-zinc-800/80 bg-zinc-950 flex-shrink-0">
-        {[
-          { icon: Square, key: "code", label: t("chat.nav.classic"), testid: "nav-code", action: goToCode },
-          { icon: Monitor, key: "preview", label: isFullstack ? "Preview unavailable · source-only full-stack project" : activeProjectId ? t("chat.nav.preview") : "Preview (open a project first)", testid: "nav-preview", action: activeProjectId && !staticControlsBlocked ? goToProjectPreview : undefined },
-          { icon: Sparkles, key: "agent", label: t("chat.agent"), active: true, testid: "nav-agent", action: undefined },
-          { icon: Globe, key: "web", label: t("chat.nav.openSite"), testid: "nav-web", action: staticControlsBlocked ? undefined : goToWeb },
-          { divider: true, key: "div" },
-          { icon: Terminal, key: "shell", label: t("chat.nav.shell"), testid: "nav-shell", action: goToShell },
-          { icon: ListChecks, key: "tasks", label: t("chat.nav.dashboard"), testid: "nav-tasks", action: goToTasks },
-          { icon: PanelRightOpen, key: "panel", label: "Project files & review", testid: "nav-panel", action: () => setProjectPanelOpen(true) },
-        ].map(item => (item as any).divider ? (
-          <div key={item.key} className="w-px h-5 bg-zinc-800" />
-        ) : (
-          <button
-            key={item.key}
-            aria-label={(item as any).label}
-            title={(item as any).label}
-            data-hint={(item as any).label}
-            aria-current={(item as any).active ? "page" : undefined}
-            onClick={(item as any).action}
-            disabled={!(item as any).action}
-            data-testid={(item as any).testid}
-            className={`agent-tooltip relative h-9 w-9 flex items-center justify-center rounded-md hover:bg-zinc-800 transition-colors ${(item as any).active ? "text-violet-400" : "text-zinc-400"}`}
-          >
-            {(item as any).icon && (() => { const I = (item as any).icon; return <I className="w-4 h-4" />; })()}
-            <span className="sr-only">{(item as any).label}</span>
-            {(item as any).active && <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-0.5 bg-violet-400 rounded-full" />}
-          </button>
-        ))}
-      </nav>
-      <nav aria-label="Builder navigation" className="md:hidden flex items-stretch justify-around gap-1 px-2 py-2 border-t border-zinc-800/80 bg-zinc-950 shrink-0">
-        <button onClick={() => setLocation("/dashboard")} className="agent-control flex-1 min-w-0 flex flex-col items-center gap-1 rounded-md py-1 text-xs text-zinc-300"><ListChecks className="w-4 h-4" />Dashboard</button>
-        <button aria-current="page" className="agent-control flex-1 min-w-0 flex flex-col items-center gap-1 rounded-md py-1 text-xs text-amber-300" disabled><Sparkles className="w-4 h-4" />Builder</button>
-        <button onClick={goToProjectPreview} disabled={!activeProjectId || staticControlsBlocked} title={isFullstack ? "No runtime provisioned; database status is separate" : activeProjectId ? "Preview project" : "Open a project first to preview"} className="agent-control flex-1 min-w-0 flex flex-col items-center gap-1 rounded-md py-1 text-xs text-zinc-300 disabled:opacity-40"><Monitor className="w-4 h-4" />Preview</button>
-        <button onClick={() => setProjectPanelOpen(true)} className="agent-control flex-1 min-w-0 flex flex-col items-center gap-1 rounded-md py-1 text-xs text-zinc-300"><FileEdit className="w-4 h-4" />{projectProposal ? "Review" : "Files"}</button>
-      </nav>
 
       <PublishDialog
         projectId={activeProjectId ?? undefined}

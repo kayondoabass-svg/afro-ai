@@ -42,6 +42,24 @@ const activity = {
 };
 
 describe("active /chat Agent search", () => {
+  it("keeps advanced desktop actions accessible without a permanent toolbar", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<AgentPage />);
+    fireEvent.change(screen.getByTestId("input-prompt"), { target: { value: "Keep my draft" } });
+    expect(screen.queryByTestId("banner-agent-template-builder")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("status-working-header")).not.toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByTestId("button-menu"), { button: 0, ctrlKey: false });
+    const files = await screen.findByTestId("menu-project-files");
+    for (const action of ["menu-history", "menu-versions", "menu-project-agent", "menu-shell", "menu-dashboard"]) {
+      expect(screen.getByTestId(action)).toBeInTheDocument();
+    }
+    fireEvent.click(files);
+    expect(await screen.findByText("Project file tree")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByTestId("input-prompt")).toHaveValue("Keep my draft");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("shows real request icons in ordinary chat without pretending project tools ran", async () => {
     let resolveResponse!: (response: Response) => void;
     let stream!: ReadableStreamDefaultController<Uint8Array>;
@@ -135,14 +153,17 @@ describe("active /chat Agent search", () => {
     expect(screen.getByTestId("agent-shell")).toHaveClass("agent-shell");
     expect(screen.getByTestId("agent-messages")).toHaveClass("agent-scroll");
     expect(screen.queryByRole("button", { name: "Search the web" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("button-project-agent"));
-    expect(screen.getByTestId("button-project-agent")).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByTestId("button-project-agent"));
-    expect(screen.getByTestId("button-project-agent")).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByTestId("automatic-planning")).toHaveTextContent("Auto plan");
+    expect(screen.queryByTestId("button-project-agent")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("automatic-planning")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("banner-agent-template-builder")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Builder navigation" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("checkbox-plan-mode")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("button-mobile-menu"));
     expect(await screen.findByRole("button", { name: "Project files & review" })).toBeInTheDocument();
+    expect(screen.getByTestId("button-mobile-project-agent")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByTestId("button-mobile-project-agent"));
+    expect(screen.getByTestId("button-mobile-project-agent")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("button-mobile-project-agent"));
     expect(screen.getByTestId("button-mobile-project-agent")).toHaveAttribute("aria-pressed", "false");
   });
   it("opts into review-only project tools and displays actual activity", async () => {
@@ -162,7 +183,9 @@ describe("active /chat Agent search", () => {
     vi.stubGlobal("fetch", fetchMock);
     Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
     render(<AgentPage />);
-    fireEvent.click(screen.getByTestId("button-project-agent"));
+    fireEvent.click(screen.getByTestId("button-mobile-menu"));
+    fireEvent.click(screen.getByTestId("button-mobile-project-agent"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.change(screen.getByTestId("input-prompt"), { target: { value: "Review my project" } });
     fireEvent.click(screen.getByTestId("button-send"));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
@@ -269,7 +292,9 @@ describe("active /chat Agent search", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.change(input, { target: { value: "Chat prompt" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.click(screen.getByTestId("button-project-agent"));
+    fireEvent.click(screen.getByTestId("button-mobile-menu"));
+    fireEvent.click(screen.getByTestId("button-mobile-project-agent"));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await act(async () => finishFirst());
     await waitFor(() => expect(bodies).toEqual([
       { content: "First prompt" },

@@ -93,12 +93,12 @@ describe("full-stack agent workspace", () => {
     expect(screen.getByTestId("fullstack-source-notice")).toHaveTextContent("a ready database does not mean the app is running");
     expect(screen.getByTestId("fullstack-infrastructure")).toBeInTheDocument();
     expect(screen.getByText("Saved starter files")).toBeInTheDocument();
-    expect(screen.getByTestId("button-project-agent")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("button-project-agent")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-publish")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("button-github-export")).toBeEnabled());
-    expect(screen.getByTestId("nav-preview")).toBeDisabled();
+    expect(screen.queryByRole("navigation", { name: "Builder navigation" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("checkbox-plan-mode")).not.toBeInTheDocument();
-    expect(screen.getByTestId("automatic-planning")).toHaveTextContent("Auto plan");
+    expect(screen.queryByTestId("automatic-planning")).not.toBeInTheDocument();
     // Close the file drawer to interact with the underlying composer.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Message to Afro AI" }), { target: { value: "Add a health endpoint" } });
@@ -136,8 +136,8 @@ describe("full-stack agent workspace", () => {
     render(<AgentPage />);
     expect(screen.queryByTestId("fullstack-source-notice")).not.toBeInTheDocument();
     expect(screen.getByTestId("button-publish")).not.toBeDisabled();
-    expect(screen.getByTestId("nav-preview")).not.toBeDisabled();
-    expect(screen.getByTestId("button-project-agent")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("region", { name: "Preview" })).toBeInTheDocument();
+    expect(screen.queryByTestId("button-project-agent")).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-github-export")).not.toBeInTheDocument();
   });
 

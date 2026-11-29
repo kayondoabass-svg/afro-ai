@@ -7,7 +7,7 @@
   .workspace-divider {
     position: absolute;
     top: 48px;
-    bottom: 50px;
+    bottom: 0;
     left: calc(var(--studio-chat-width, 52%) - 4px);
     width: 8px;
     z-index: 10;

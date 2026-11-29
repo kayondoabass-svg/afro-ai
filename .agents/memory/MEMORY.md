@@ -71,3 +71,4 @@
 - [Recovery backup policy](recovery-backup-policy.md) — user chose daily backups with seven-day retention.
 - [Browser testing environment](browser-test-environment.md) — verify the actual app target; anonymous browser checks do not prove signed-in production flows.
 - [Infrastructure preservation](infrastructure-preservation.md) — extend existing Afro AI services; audit preservation rather than replacing working infrastructure.
+- [Chat experience](chat-experience.md) — focused creator UI; contextual warnings and discoverable advanced actions, without permanent developer clutter.
