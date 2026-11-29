@@ -24,6 +24,11 @@ try {
     const data = JSON.parse(event.data);
     if (data.id) { const item = pending.get(data.id); if (item) { pending.delete(data.id); data.error ? item.reject(new Error(data.error.message)) : item.resolve(data.result); } }
     if (data.method === "Runtime.exceptionThrown") errors.push(data.params.exceptionDetails.text);
+    if (data.method === "Runtime.consoleAPICalled" && data.params.type === "error") {
+      const messages = data.params.args.map(arg => arg.description || arg.value || "").join(" ");
+      // React error boundaries catch exceptions before exceptionThrown fires.
+      if (/No QueryClient set|Invalid hook call|Minified React error/.test(messages)) errors.push(messages.slice(0,1500));
+    }
     if (data.method === "Network.requestWillBeSent") requests.push(data.params.request.url);
     if (data.method === "Page.downloadWillBegin") downloads++;
   });

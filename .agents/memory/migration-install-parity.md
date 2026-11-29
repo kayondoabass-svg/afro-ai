@@ -3,6 +3,19 @@ name: Migration install parity
 description: Why frontend preview success alone does not establish a safe package-layout migration.
 ---
 
+## Verify the production build configuration
+
+Artifact preview and the legacy VPS build can use different Vite configurations.
+Shared workspace hooks must resolve the same React and query context as the app
+in both configurations.
+
+**Why:** A passing artifact browser journey did not catch a production-only
+duplicate query context; the real production page rendered its error boundary.
+
+**How to apply:** Exercise the actual production-built frontend, not just the
+development server. Capture React console errors as well as uncaught exceptions,
+since an error boundary can consume the latter.
+
 # Deployment runner transitions
 
 Run the new deployment script when changing package managers, without advancing

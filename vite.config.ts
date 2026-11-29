@@ -21,6 +21,9 @@ export default defineConfig({
       : []),
   ],
   resolve: {
+    // The legacy VPS build and artifact preview must share one React/query
+    // context, including hooks imported from workspace packages.
+    dedupe: ["react", "react-dom", "@tanstack/react-query"],
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
       "@shared": path.resolve(import.meta.dirname, "shared"),
