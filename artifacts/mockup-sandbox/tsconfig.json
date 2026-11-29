@@ -12,6 +12,11 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "vite/client"],
     "paths": {
+      "vite": ["./node_modules/vite"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
       "@/*": ["./src/*"]
     }
   }
