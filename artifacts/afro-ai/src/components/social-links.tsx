@@ -1,8 +1,9 @@
-import { Facebook, Instagram } from "lucide-react";
+import { Facebook, Instagram, Youtube } from "lucide-react";
 
 const profiles = [
   { name: "Facebook", href: "https://www.facebook.com/afroaigroup", Icon: Facebook },
   { name: "Instagram", href: "https://www.instagram.com/afroaigroup/", Icon: Instagram },
+  { name: "YouTube", href: "https://www.youtube.com/@afro-ai", Icon: Youtube },
 ];
 
 export function SocialLinks() {
