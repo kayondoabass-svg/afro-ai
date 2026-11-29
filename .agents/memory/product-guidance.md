@@ -63,3 +63,19 @@ backend, never Afro AI providers or internal services. Credential-dependent
 checks belong on that backend; ownership/connection claims need real authorized
 evidence. Explain current capability limits rather than claiming the planned
 encrypted vault or site-connection tool already exists.
+
+## API-independent website operations
+
+The user wants a harness so supported simple website operations continue when
+Gemini runs out of credit, without excessive API expenses. This includes
+homepages, photos, templates, local fonts without Google Fonts, headers,
+footers, blogs, colors, security checks and other supported designs.
+
+**Why:** The user explicitly asked to remember this requirement.
+
+**How to apply:** Plan deterministic operations using executable registered
+blocks and structured assets, not a large Markdown prompt or an AI-dependent
+RAG call for every action. Keep supported no-model operations distinct from
+custom generation, image generation and other model-dependent features. Never
+promise that a model-credit fallback also protects against hosting, storage,
+authentication or network outages.
