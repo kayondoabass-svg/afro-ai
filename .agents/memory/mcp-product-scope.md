@@ -20,3 +20,16 @@ the plan before implementation.
 **How to apply:** Keep the broader agent-discoverability vision, but do not add
 other product tool sets to this rollout. Preserve existing infrastructure and
 operational dependencies such as Auth verification emails.
+
+## Research and review completeness
+
+Read the user's supplied MCP research and account for its recommendations
+explicitly. When asked for all proposed code, do not substitute a read-only
+foundation for the complete Auth, chatbot and USSD integration.
+
+**Why:** The user repeatedly said their research and required capabilities were
+being ignored, and rejected empty promises.
+
+**How to apply:** Distinguish useful recommendations from incompatible or unsafe
+sample code. State what is proposed, implemented, tested and deployed separately;
+do not label a partial draft as the full deliverable.
