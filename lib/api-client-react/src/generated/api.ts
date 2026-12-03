@@ -29,6 +29,13 @@ import type {
   GetFounderOperationsHealth200,
   HealthStatus,
   ManualPaymentTrackingInput,
+  McpConsent,
+  McpConsentDecision,
+  McpConsentResult,
+  McpManagement,
+  McpOperation,
+  McpOperationDecision,
+  McpPaymentLink,
   ProjectImageInput,
   ProjectImages,
   ProjectWorkspace,
@@ -71,6 +78,703 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetMcpGuideUrl = () => {
+
+
+
+
+  return `/api/mcp/docs`
+}
+
+export const getMcpGuide = async ( options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getGetMcpGuideUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMcpGuideQueryKey = () => {
+    return [
+    `/api/mcp/docs`
+    ] as const;
+    }
+
+
+export const getGetMcpGuideQueryOptions = <TData = Awaited<ReturnType<typeof getMcpGuide>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMcpGuideQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpGuide>>> = ({ signal }) => getMcpGuide({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMcpGuideQueryResult = NonNullable<Awaited<ReturnType<typeof getMcpGuide>>>
+export type GetMcpGuideQueryError = ErrorType<unknown>
+
+
+export function useGetMcpGuide<TData = Awaited<ReturnType<typeof getMcpGuide>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpGuide>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpGuide<TData = Awaited<ReturnType<typeof getMcpGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpGuide>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpGuide>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpGuide<TData = Awaited<ReturnType<typeof getMcpGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMcpGuide<TData = Awaited<ReturnType<typeof getMcpGuide>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpGuide>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMcpGuideQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMcpManagementUrl = () => {
+
+
+
+
+  return `/api/mcp/manage`
+}
+
+export const getMcpManagement = async ( options?: Parameters<typeof customFetch>[1]): Promise<McpManagement> => {
+
+  return customFetch<McpManagement>(getGetMcpManagementUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMcpManagementQueryKey = () => {
+    return [
+    `/api/mcp/manage`
+    ] as const;
+    }
+
+
+export const getGetMcpManagementQueryOptions = <TData = Awaited<ReturnType<typeof getMcpManagement>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMcpManagementQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpManagement>>> = ({ signal }) => getMcpManagement({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMcpManagementQueryResult = NonNullable<Awaited<ReturnType<typeof getMcpManagement>>>
+export type GetMcpManagementQueryError = ErrorType<unknown>
+
+
+export function useGetMcpManagement<TData = Awaited<ReturnType<typeof getMcpManagement>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpManagement>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpManagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpManagement<TData = Awaited<ReturnType<typeof getMcpManagement>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpManagement>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpManagement>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpManagement<TData = Awaited<ReturnType<typeof getMcpManagement>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMcpManagement<TData = Awaited<ReturnType<typeof getMcpManagement>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpManagement>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMcpManagementQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRevokeMcpConnectionUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/connections/${id}`
+}
+
+export const revokeMcpConnection = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeMcpConnectionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeMcpConnectionMutationKey = () => ['revokeMcpConnection'] as const;
+
+export const getRevokeMcpConnectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeMcpConnection>>, TError,RevokeMcpConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeMcpConnection>>, TError,RevokeMcpConnectionMutationVariables, TContext> => {
+
+const mutationKey = getRevokeMcpConnectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeMcpConnection>>, RevokeMcpConnectionMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeMcpConnection(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeMcpConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof revokeMcpConnection>>>
+
+    export type RevokeMcpConnectionMutationError = ErrorType<unknown>
+    export type RevokeMcpConnectionMutationVariables = {id: string}
+
+    export const useRevokeMcpConnection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeMcpConnection>>, TError,RevokeMcpConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeMcpConnection>>,
+        TError,
+        RevokeMcpConnectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeMcpConnectionMutationOptions(options), queryClient);
+    }
+
+export const getGetMcpConsentUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/authorizations/${id}`
+}
+
+export const getMcpConsent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<McpConsent> => {
+
+  return customFetch<McpConsent>(getGetMcpConsentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMcpConsentQueryKey = (id: string,) => {
+    return [
+    `/api/mcp/authorizations/${id}`
+    ] as const;
+    }
+
+
+export const getGetMcpConsentQueryOptions = <TData = Awaited<ReturnType<typeof getMcpConsent>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMcpConsentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpConsent>>> = ({ signal }) => getMcpConsent(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMcpConsentQueryResult = NonNullable<Awaited<ReturnType<typeof getMcpConsent>>>
+export type GetMcpConsentQueryError = ErrorType<unknown>
+
+
+export function useGetMcpConsent<TData = Awaited<ReturnType<typeof getMcpConsent>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpConsent>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpConsent<TData = Awaited<ReturnType<typeof getMcpConsent>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpConsent>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpConsent<TData = Awaited<ReturnType<typeof getMcpConsent>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMcpConsent<TData = Awaited<ReturnType<typeof getMcpConsent>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMcpConsentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideMcpConsentUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/authorizations/${id}`
+}
+
+export const decideMcpConsent = async (id: string,
+    mcpConsentDecision: McpConsentDecision, options?: Parameters<typeof customFetch>[1]): Promise<McpConsentResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<McpConsentResult>(getDecideMcpConsentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mcpConsentDecision)
+  }
+);}
+
+
+
+
+
+export const getDecideMcpConsentMutationKey = () => ['decideMcpConsent'] as const;
+
+export const getDecideMcpConsentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMcpConsent>>, TError,DecideMcpConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideMcpConsent>>, TError,DecideMcpConsentMutationVariables, TContext> => {
+
+const mutationKey = getDecideMcpConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideMcpConsent>>, DecideMcpConsentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideMcpConsent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideMcpConsentMutationResult = NonNullable<Awaited<ReturnType<typeof decideMcpConsent>>>
+    export type DecideMcpConsentMutationBody = BodyType<McpConsentDecision>
+    export type DecideMcpConsentMutationError = ErrorType<unknown>
+    export type DecideMcpConsentMutationVariables = {id: string;data: BodyType<McpConsentDecision>}
+
+    export const useDecideMcpConsent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMcpConsent>>, TError,DecideMcpConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideMcpConsent>>,
+        TError,
+        DecideMcpConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideMcpConsentMutationOptions(options), queryClient);
+    }
+
+export const getGetMcpOperationUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/operations/${id}`
+}
+
+export const getMcpOperation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<McpOperation> => {
+
+  return customFetch<McpOperation>(getGetMcpOperationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMcpOperationQueryKey = (id: string,) => {
+    return [
+    `/api/mcp/operations/${id}`
+    ] as const;
+    }
+
+
+export const getGetMcpOperationQueryOptions = <TData = Awaited<ReturnType<typeof getMcpOperation>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMcpOperationQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpOperation>>> = ({ signal }) => getMcpOperation(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMcpOperationQueryResult = NonNullable<Awaited<ReturnType<typeof getMcpOperation>>>
+export type GetMcpOperationQueryError = ErrorType<unknown>
+
+
+export function useGetMcpOperation<TData = Awaited<ReturnType<typeof getMcpOperation>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpOperation>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpOperation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpOperation<TData = Awaited<ReturnType<typeof getMcpOperation>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMcpOperation>>,
+          TError,
+          Awaited<ReturnType<typeof getMcpOperation>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMcpOperation<TData = Awaited<ReturnType<typeof getMcpOperation>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMcpOperation<TData = Awaited<ReturnType<typeof getMcpOperation>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMcpOperation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMcpOperationQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDecideMcpOperationUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/operations/${id}`
+}
+
+export const decideMcpOperation = async (id: string,
+    mcpOperationDecision: McpOperationDecision, options?: Parameters<typeof customFetch>[1]): Promise<McpOperation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<McpOperation>(getDecideMcpOperationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mcpOperationDecision)
+  }
+);}
+
+
+
+
+
+export const getDecideMcpOperationMutationKey = () => ['decideMcpOperation'] as const;
+
+export const getDecideMcpOperationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMcpOperation>>, TError,DecideMcpOperationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideMcpOperation>>, TError,DecideMcpOperationMutationVariables, TContext> => {
+
+const mutationKey = getDecideMcpOperationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideMcpOperation>>, DecideMcpOperationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideMcpOperation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideMcpOperationMutationResult = NonNullable<Awaited<ReturnType<typeof decideMcpOperation>>>
+    export type DecideMcpOperationMutationBody = BodyType<McpOperationDecision>
+    export type DecideMcpOperationMutationError = ErrorType<unknown>
+    export type DecideMcpOperationMutationVariables = {id: string;data: BodyType<McpOperationDecision>}
+
+    export const useDecideMcpOperation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideMcpOperation>>, TError,DecideMcpOperationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof decideMcpOperation>>,
+        TError,
+        DecideMcpOperationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideMcpOperationMutationOptions(options), queryClient);
+    }
+
+export const getLinkMcpPaymentUrl = (id: string,) => {
+
+
+
+
+  return `/api/mcp/operations/${id}/payment`
+}
+
+export const linkMcpPayment = async (id: string,
+    mcpPaymentLink: McpPaymentLink, options?: Parameters<typeof customFetch>[1]): Promise<McpOperation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<McpOperation>(getLinkMcpPaymentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(mcpPaymentLink)
+  }
+);}
+
+
+
+
+
+export const getLinkMcpPaymentMutationKey = () => ['linkMcpPayment'] as const;
+
+export const getLinkMcpPaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMcpPayment>>, TError,LinkMcpPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkMcpPayment>>, TError,LinkMcpPaymentMutationVariables, TContext> => {
+
+const mutationKey = getLinkMcpPaymentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkMcpPayment>>, LinkMcpPaymentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  linkMcpPayment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkMcpPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof linkMcpPayment>>>
+    export type LinkMcpPaymentMutationBody = BodyType<McpPaymentLink>
+    export type LinkMcpPaymentMutationError = ErrorType<unknown>
+    export type LinkMcpPaymentMutationVariables = {id: string;data: BodyType<McpPaymentLink>}
+
+    export const useLinkMcpPayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMcpPayment>>, TError,LinkMcpPaymentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof linkMcpPayment>>,
+        TError,
+        LinkMcpPaymentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLinkMcpPaymentMutationOptions(options), queryClient);
+    }
 
 export const getOpenProjectWorkspaceUrl = (projectId: number,) => {
 

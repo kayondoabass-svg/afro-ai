@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import { MCP_PUBLIC_GUIDE } from "./mcp-product-guide";
 
 const base = "https://afroaigroup.com";
 const intro = "Afro Auth is authentication for developers in Africa and worldwide, built by Afro AI. Integrate email/password login, email verification, password recovery, revocable sessions, and Google or GitHub sign-in through a tenant-scoped REST API.";
@@ -115,7 +116,8 @@ export function enhancePublicHtml(html: string, pathname: string) {
   return html.replace("</head>", `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
 }
 export function registerPublicAuthDocs(app: Express) {
+  app.get("/api/mcp/docs", (_req, res) => res.type("text/plain").send(MCP_PUBLIC_GUIDE));
   app.get("/openapi.json", (_req, res) => res.json(authOpenApi()));
-  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(`# Afro AI / Afro Auth\n\n> ${intro}\n\n## Public developer resources\n- [Authentication](${base}/afro-auth)\n- [Developer guide](${base}/docs/auth)\n- [Plain-text guide](${base}/docs/auth.md)\n- [OpenAPI](${base}/openapi.json)\n- [API versioning](${base}/docs/api/versioning)\n- [API version catalog](${base}/api/versions)\n- [About](${base}/about)\n\nRead limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.\n`));
+  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(`# Afro AI / Afro Auth\n\n> ${intro}\n\n## Public developer resources\n- [Authentication](${base}/afro-auth)\n- [Developer guide](${base}/docs/auth)\n- [Plain-text guide](${base}/docs/auth.md)\n- [OpenAPI](${base}/openapi.json)\n- [API versioning](${base}/docs/api/versioning)\n- [API version catalog](${base}/api/versions)\n- [About](${base}/about)\n- [MCP setup and safety guide](/api/mcp/docs)\n- [MCP resource discovery](/.well-known/oauth-protected-resource/api/mcp)\n\nMCP supports Afro Auth, chatbots and USSD only, with scoped OAuth and separate owner approval for changes and purchases. Compatibility and payment verification limitations are in the MCP guide.\n\nRead limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.\n`));
   app.get("/docs/auth.md", (_req, res) => res.type("text/markdown").send(`# Afro Auth\n\n${intro}\n\n${sections.map(([h,p])=>`## ${h}\n\n${p}`).join("\n\n")}\n\nOpenAPI: ${base}/openapi.json\n`));
 }

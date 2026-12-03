@@ -46,7 +46,11 @@ beforeEach(() => {
   state.resume = false;
   window.history.replaceState({}, "", "/chat?projectId=81&project=Kampala%20Studio");
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    // Authoritative workspace resolvers (generated client). Only a successful reply permits loading.
+    const workspace = { projectId: 81, conversationId: 91, editor: "legacy", href: "/chat?projectId=81&conversation=91", name: "Kampala Studio" };
+    if (url === "/api/projects/81/workspace" && init?.method === "POST") return Response.json(workspace);
+    if (url === "/api/conversations/91/workspace" && (!init?.method || init.method === "GET")) return Response.json(workspace);
     if (url === "/api/conversations/project/81") return Response.json(state.resume ? [{ id: 91 }] : []);
     if (url === "/api/conversations") return state.saved ? Response.json({ id: 91 }) : new Promise<Response>(() => {});
     if (url === "/api/conversations/91/messages") return new Response('data: {"type":"model-fallback","from":"gemini-2.5-pro","to":"gemini-2.5-flash"}\n\ndata: {"type":"text","content":"Review ready."}\n\ndata: {"done":true}\n\n');
@@ -71,6 +75,9 @@ describe("full-stack agent workspace", () => {
       return original(...args);
     });
     render(<AgentPage />);
+    // Let the authoritative project workspace resolve and load before sending.
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u]) => u === "/api/projects/81/workspace")).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("button-github-export")).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Message to Afro AI" }), { target: { value: "Read the project files" } });
     fireEvent.click(screen.getByTestId("button-send"));
@@ -208,5 +215,19 @@ describe("full-stack agent workspace", () => {
     expect(divider).toHaveAttribute("aria-valuenow", "52");
     fireEvent.keyDown(divider, { key: "ArrowRight" });
     expect(divider).toHaveAttribute("aria-valuenow", "57");
+  });
+
+  it("loads nothing and offers Retry when the project workspace resolver fails", async () => {
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (...args) => {
+      if (args[0] === "/api/projects/81/workspace") return Response.json({ error: "unavailable" }, { status: 500 });
+      return original(...args);
+    });
+    render(<AgentPage />);
+    expect(await screen.findByTestId("alert-workspace-error")).toBeInTheDocument();
+    expect(screen.getByTestId("button-retry-workspace")).toBeInTheDocument();
+    const urls = vi.mocked(fetch).mock.calls.map(([u]) => u);
+    expect(urls).not.toContain("/api/conversations/91");
+    expect(urls).not.toContain("/api/conversations");
   });
 });

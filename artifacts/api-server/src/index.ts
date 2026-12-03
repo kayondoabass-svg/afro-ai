@@ -24,6 +24,9 @@ import { preparePaymentSchema } from "./payment-schema";
 import { prepareAuthBrandingSchema } from "./auth-branding-schema";
 import { reconcileAuthEntitlements } from "./auth-branding";
 import { privateResponseCache } from "./private-response-cache";
+import { registerMcpProtocol } from "./mcp/server";
+import { prepareMcpSchema } from "./mcp/schema";
+import { cleanupMcpEphemera } from "./mcp/operations";
 import { prepareFounderAlerts, startFounderAlertMonitor } from "./founder-alerts";
 import { prepareAppSuspensions, startAppSuspensionEmails } from "./app-suspension";
 import { prepareProgrammes } from "./programmes/schema";
@@ -67,6 +70,9 @@ app.use(requestTracingMiddleware);
 
 app.use(compression());
 app.use(securityHeaders);
+// Must precede generic CORS and the legacy 50 MB JSON parser.
+registerMcpProtocol(app, pool);
+app.use("/api/mcp", express.json({ limit: "32kb" }));
 
 // CORS — allow the Replit origin, Cloudflare Pages domains, and any custom frontend URL
 app.use((req, res, next) => {
@@ -201,7 +207,13 @@ httpServer.listen(
   log("✓ Integration schema ready");
   await preparePaymentSchema(pool);
   await prepareAuthBrandingSchema(pool);
+  await prepareMcpSchema(pool);
   await registerRoutes(httpServer, app);
+  const mcpCleanup = setInterval(() => {
+    void cleanupMcpEphemera(pool).catch(() => console.warn("[mcp] Temporary connection cleanup will retry."));
+  }, 300_000);
+  mcpCleanup.unref();
+  httpServer.once("close", () => clearInterval(mcpCleanup));
   markRoutesReady();
   startFounderAlertMonitor(founderOverview);
   startAppSuspensionEmails();

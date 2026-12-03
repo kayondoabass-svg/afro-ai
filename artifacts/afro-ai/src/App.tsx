@@ -99,6 +99,9 @@ const AfroAuthLandingPage = lazy(() => import("@/pages/afro-auth-landing"));
 const AfroAuthDashboardPage = lazy(() => import("@/pages/afro-auth-dashboard"));
 const AfroAuthProjectPage = lazy(() => import("@/pages/afro-auth-project"));
 const AuthDocsPage = lazy(() => import("@/pages/docs-auth"));
+const McpPage = lazy(() => import("@/pages/mcp"));
+const McpConnectPage = lazy(() => import("@/pages/mcp-connect"));
+const McpActionPage = lazy(() => import("@/pages/mcp-action"));
 
 function RouteFallback() {
   return (
@@ -179,6 +182,9 @@ function AuthenticatedLayout() {
                 <Route path="/afro-auth" component={AfroAuthLandingPage} />
                 <Route path="/dashboard/auth/:id" component={AfroAuthProjectPage} />
                 <Route path="/dashboard/auth" component={AfroAuthDashboardPage} />
+                <Route path="/mcp/connect" component={McpConnectPage} />
+                <Route path="/mcp/action/:id" component={McpActionPage} />
+                <Route path="/mcp" component={McpPage} />
                 <Route path="/email-api" component={EmailApiPage} />
                 <Route path="/email-audit" component={EmailAuditPage} />
                 <Route path="/partners" component={PartnersPage} />
@@ -253,6 +259,8 @@ const PAGE_TITLES: Record<string, string> = {
    "/afro-auth": "Afro Auth — Customer-App Authentication | Built in Africa for the World",
    "/docs/auth": "Afro Auth Documentation — Signup, Sessions & OAuth | Afro AI",
   "/dashboard/auth": "Afro Auth Projects — Afro AI",
+  "/mcp": "Assistant Access — Afro AI",
+  "/mcp/connect": "Connect an Assistant — Afro AI",
 };
 
 function PageTitleUpdater() {
@@ -326,7 +334,7 @@ const AUTH_REQUIRED_EXACT = new Set<string>([
 // Normalised prefixes (no trailing slash). A path matches if it equals the
 // prefix exactly OR sits inside the prefix as a child segment — never as an
 // unrelated namespace like `/dashboard/authentication`.
-const AUTH_REQUIRED_PREFIXES = ["/preview", "/dashboard/auth"];
+const AUTH_REQUIRED_PREFIXES = ["/preview", "/dashboard/auth", "/mcp"];
 
 function isAuthRequiredPath(p: string): boolean {
   if (AUTH_REQUIRED_EXACT.has(p)) return true;

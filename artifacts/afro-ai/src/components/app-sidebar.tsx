@@ -55,6 +55,7 @@ import {
   Handshake,
   Images,
   ChevronDown,
+  Cable,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import afroLogo from "@assets/IMG_5719_1771852498362.png";
@@ -83,6 +84,7 @@ export const ALL_MENU_ITEMS = [
   { titleKey: "sidebar.webhooks", title: "Webhooks", url: "/webhooks", icon: Zap },
   { titleKey: "sidebar.emailApi", title: "Email API", url: "/email-api", icon: Send },
   { titleKey: "sidebar.afroAuth", title: "Afro Auth", url: "/dashboard/auth", icon: KeyRound },
+  { titleKey: "sidebar.mcp", title: "Assistant Access (MCP)", url: "/mcp", icon: Cable },
   { titleKey: "sidebar.chatbotApi", title: "Chatbot API", url: "/chatbots", icon: Bot },
   { titleKey: "sidebar.knowledge", title: "Knowledge", url: "/knowledge", icon: Brain },
   { titleKey: "sidebar.ussd", title: "USSD Builder", url: "/ussd", icon: PhoneCall },
@@ -113,7 +115,7 @@ export const MENU_GROUPS = [
   { id: "ussd", titleKey: "sidebar.groupUssd", title: "USSD", icon: PhoneCall, urls: ["/ussd", "/ussd/apps"] },
   { id: "domains", titleKey: "sidebar.groupDomains", title: "Domains", icon: Globe, urls: ["/domains?tab=search", "/domains?tab=mydomains"] },
   { id: "marketing", titleKey: "sidebar.groupMarketing", title: "Marketing & Content", icon: BarChart3, urls: ["/blog", "/email", "/analytics", "/seo"] },
-  { id: "developer", titleKey: "sidebar.groupDeveloper", title: "Developer Tools", icon: Terminal, urls: ["/keyo-studio", "/playground", "/integrations", "/webhooks", "/email-api", "/dashboard/auth", "/chatbots", "/knowledge", "/files", "/secrets", "/console", "/logs"] },
+  { id: "developer", titleKey: "sidebar.groupDeveloper", title: "Developer Tools", icon: Terminal, urls: ["/keyo-studio", "/playground", "/integrations", "/webhooks", "/email-api", "/dashboard/auth", "/mcp", "/chatbots", "/knowledge", "/files", "/secrets", "/console", "/logs"] },
   { id: "billing", titleKey: "sidebar.billing", title: "Billing & Usage", icon: Receipt, urls: ["/billing", "/pricing"] },
   { id: "partners", titleKey: "sidebar.groupPartners", title: "Partners & Referrals", icon: Handshake, urls: ["/become-partner", "/referrals", "/partner-portal"] },
 ];

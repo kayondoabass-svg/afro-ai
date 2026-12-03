@@ -11,6 +11,99 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /mcp/docs:
+    get:
+      operationId: getMcpGuide
+      responses:
+        "200":
+          description: Public MCP setup and safety guide
+          content:
+            text/plain:
+              schema: { type: string }
+  /mcp/manage:
+    get:
+      operationId: getMcpManagement
+      responses:
+        "200":
+          description: Owned connections, resources and approvals
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpManagement" }
+  /mcp/connections/{id}:
+    delete:
+      operationId: revokeMcpConnection
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Revoked }
+  /mcp/authorizations/{id}:
+    get:
+      operationId: getMcpConsent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Requested consent and owned resource options
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpConsent" }
+    post:
+      operationId: decideMcpConsent
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/McpConsentDecision" }
+      responses:
+        "200":
+          description: Approved exact registered callback or denied
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpConsentResult" }
+  /mcp/operations/{id}:
+    get:
+      operationId: getMcpOperation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Owned operation approval and result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpOperation" }
+    post:
+      operationId: decideMcpOperation
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/McpOperationDecision" }
+      responses:
+        "200":
+          description: Verified action result or explicit unresolved outcome
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpOperation" }
+  /mcp/operations/{id}/payment:
+    post:
+      operationId: linkMcpPayment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/McpPaymentLink" }
+      responses:
+        "200":
+          description: Owned payment linked to the exact requested product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpOperation" }
   /projects/{projectId}/workspace:
     post:
       operationId: openProjectWorkspace
@@ -345,6 +438,91 @@ components:
         type: string
         format: uuid
   schemas:
+    McpResource:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    McpResources:
+      type: object
+      required: [auth, chatbots, ussd, create]
+      properties:
+        auth: { type: array, items: { $ref: "#/components/schemas/McpResource" } }
+        chatbots: { type: array, items: { $ref: "#/components/schemas/McpResource" } }
+        ussd: { type: array, items: { $ref: "#/components/schemas/McpResource" } }
+        create: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+    McpSelection:
+      type: object
+      required: [auth, chatbots, ussd, create]
+      properties:
+        auth: { type: array, maxItems: 100, items: { type: string } }
+        chatbots: { type: array, maxItems: 100, items: { type: string } }
+        ussd: { type: array, maxItems: 100, items: { type: string } }
+        create: { type: array, maxItems: 3, items: { type: string, enum: [auth, chatbots, ussd] } }
+    McpConnection:
+      type: object
+      required: [id, name, scopes, resources, expiresAt, revoked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scopes: { type: array, items: { type: string } }
+        resources: { $ref: "#/components/schemas/McpSelection" }
+        expiresAt: { type: string }
+        revoked: { type: boolean }
+    McpOperation:
+      type: object
+      required: [id, tool, argsJson, impact, status, expiresAt]
+      properties:
+        id: { type: string }
+        tool: { type: string }
+        argsJson: { type: string }
+        impact: { type: string }
+        status: { type: string }
+        expiresAt: { type: string }
+        resultJson: { type: string }
+        paymentId: { type: integer }
+    McpManagement:
+      type: object
+      required: [endpoint, connections, resources, operations]
+      properties:
+        endpoint: { type: string }
+        connections: { type: array, items: { $ref: "#/components/schemas/McpConnection" } }
+        resources: { $ref: "#/components/schemas/McpResources" }
+        operations: { type: array, items: { $ref: "#/components/schemas/McpOperation" } }
+    McpConsent:
+      type: object
+      required: [id, clientName, redirectUri, scopes, resources, expiresAt]
+      properties:
+        id: { type: string }
+        clientName: { type: string }
+        redirectUri: { type: string }
+        scopes: { type: array, items: { type: string } }
+        resources: { $ref: "#/components/schemas/McpResources" }
+        expiresAt: { type: string }
+    McpConsentDecision:
+      type: object
+      required: [approve, scopes, resources]
+      properties:
+        approve: { type: boolean }
+        scopes: { type: array, maxItems: 9, items: { type: string } }
+        resources: { $ref: "#/components/schemas/McpSelection" }
+    McpConsentResult:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl: { type: string }
+    McpOperationDecision:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean }
+    McpPaymentLink:
+      type: object
+      required: [paymentId]
+      properties:
+        paymentId: { type: integer, minimum: 1 }
     ManualPaymentTrackingInput:
       type: object
       required: [trackingId]

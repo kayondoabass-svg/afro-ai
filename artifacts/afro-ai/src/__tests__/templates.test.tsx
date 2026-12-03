@@ -1,14 +1,21 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 import TemplatesPage from "@/pages/templates";
+import { starters } from "@shared/site-harness/catalog";
 const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
-vi.mock("wouter", () => ({ useLocation: () => ["/templates", navigate] }));
+vi.mock("wouter", () => ({
+  useLocation: () => ["/templates", navigate],
+  Link: ({ children, href, ...props }: any) => <a href={href} {...props}>{children}</a>,
+}));
 vi.mock("@/hooks/use-language", () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
 
-it("every template button opens an editable, correctly encoded website prompt", () => {
+const byTitle = new Map<string, string>(starters.map(s => [s.title, s.id]));
+
+it("every template button opens its own starter in the manual template builder", () => {
   render(<TemplatesPage />);
   const buttons = screen.getAllByTestId(/^button-use-template-/);
   expect(buttons).toHaveLength(21);
+  const seen = new Set<string>();
   for (const button of buttons) {
     navigate.mockClear();
     const slug = button.getAttribute("data-testid")!.replace("button-use-template-", "");
@@ -16,20 +23,19 @@ it("every template button opens an editable, correctly encoded website prompt", 
     fireEvent.click(button);
     expect(navigate).toHaveBeenCalledTimes(1);
     const url = new URL(navigate.mock.calls[0][0], "https://example.com");
-    expect(url.pathname).toBe("/chat");
-    expect(url.searchParams.get("project")).toBe(title);
-    expect(url.searchParams.get("type")).toBe("website");
-    expect(url.searchParams.get("description")).toContain(title.toLowerCase());
-    expect(url.searchParams.get("description")!.length).toBeGreaterThan(40);
+    expect(url.pathname).toBe("/template-builder");
+    expect(url.searchParams.get("starter")).toBe(byTitle.get(title));
+    expect([...url.searchParams.keys()]).toEqual(["starter"]);
+    seen.add(url.searchParams.get("starter")!);
   }
+  expect(seen.size).toBe(21);
 });
-it("every template card also opens its own prompt, including names containing ampersands", () => {
+
+it("cards do not navigate on their own; only explicit buttons open a starter", () => {
   render(<TemplatesPage />);
   for (const card of screen.getAllByTestId(/^card-template-/)) {
     navigate.mockClear();
     fireEvent.click(card);
-    expect(navigate).toHaveBeenCalledTimes(1);
-    const url = new URL(navigate.mock.calls[0][0], "https://example.com");
-    expect(url.searchParams.get("project")).toBe(card.querySelector("h3")?.textContent);
+    expect(navigate).not.toHaveBeenCalled();
   }
 });

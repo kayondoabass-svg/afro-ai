@@ -6,6 +6,12 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toast: vi.fn(),
   apiRequest: vi.fn(),
+  openProjectWorkspace: vi.fn(),
+}));
+
+vi.mock("@workspace/api-client-react", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  openProjectWorkspace: mocks.openProjectWorkspace,
 }));
 
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "library-owner" } }) }));
@@ -49,6 +55,7 @@ beforeEach(() => {
     { key: "orphan-75", project: null, conversationId: null, publishedApps: [orphan] },
   ] }) });
   mocks.navigate.mockReset();
+  mocks.openProjectWorkspace.mockReset();
   mocks.toast.mockReset();
   mocks.apiRequest.mockReset().mockImplementation(async (method: string, path: string) => {
     if (method === "POST" && path === "/api/projects/reconcile-published") return Response.json({ failures: 0 });
@@ -74,15 +81,29 @@ describe("unified My Apps library", () => {
   });
 
   it("opens the linked project conversation and retains publication management controls", async () => {
+    let resolve!: (ws: unknown) => void;
+    mocks.openProjectWorkspace.mockReturnValueOnce(new Promise(r => { resolve = r; }));
     renderDeployments();
     fireEvent.click(await screen.findByTestId("button-open-build-project-41"));
+    await waitFor(() => expect(mocks.openProjectWorkspace).toHaveBeenCalledWith(41));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    resolve({ projectId: 41, conversationId: 902, editor: "legacy", href: "/chat?projectId=41&conversation=902", name: "Lakeside Market" });
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith("/chat?projectId=41&conversation=902"));
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("button-history-73")).toBeInTheDocument();
     expect(screen.getByTestId("button-connect-domain-73")).toBeInTheDocument();
     expect(screen.getByTestId("button-details-project-41")).toBeInTheDocument();
     expect(screen.getByTestId("button-add-auth-73")).toBeInTheDocument();
     expect(screen.getByTestId("button-delete-project-41")).toBeInTheDocument();
     expect(mocks.apiRequest).not.toHaveBeenCalledWith("POST", "/api/published-apps/73/project");
+  });
+
+  it("stays put and reports an error when the workspace resolver fails", async () => {
+    mocks.openProjectWorkspace.mockRejectedValueOnce(new Error("Workspace unavailable"));
+    renderDeployments();
+    fireEvent.click(await screen.findByTestId("button-open-build-project-41"));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not open project", variant: "destructive" })));
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
   it("recovers an orphan through the published-app project endpoint with project-scoped navigation", async () => {

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), request: vi.fn(), toast: vi.fn(), user: { isFounder: true } }));
-vi.mock("wouter", () => ({ useLocation: () => ["/templates", mocks.navigate], useSearch: () => window.location.search.slice(1) }));
+vi.mock("wouter", () => ({ useLocation: () => ["/templates", mocks.navigate], useSearch: () => window.location.search.slice(1), Link: ({ children, href, ...props }: any) => <a href={href} {...props}>{children}</a> }));
 vi.mock("@/hooks/use-language", () => ({ useLanguage: () => ({ t: (key: string) => key }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: mocks.user, isLoading: false }) }));
@@ -47,14 +47,20 @@ it("rejects invalid integration records without crashing", async () => {
   mount(<Integrations />);
   await screen.findByText("Could not load integrations");
 });
-it("previews the real brief without navigating and preserves the use-template action", () => {
+it("previews the real starter without navigating and preserves the use-template action", () => {
   mount(<Templates />);
-  fireEvent.click(screen.getAllByRole("button", { name: "View Template" })[0]);
+  const first = screen.getAllByTestId(/^button-preview-template-/)[0];
+  const slug = first.getAttribute("data-testid")!.replace("button-preview-template-", "");
+  const title = screen.getByTestId(`text-template-title-${slug}`).textContent!;
+  fireEvent.click(first);
   const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByText(/Build a restaurant website:/)).toBeTruthy();
+  expect(within(dialog).getByText("tpls.dialogTitle")).toBeTruthy();
+  expect(within(dialog).getByTestId("text-preview-integration")).toBeTruthy();
   expect(mocks.navigate).not.toHaveBeenCalled();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Use Template" }));
-  expect(mocks.navigate).toHaveBeenCalledWith(expect.stringContaining("/chat?project=Restaurant"));
+  fireEvent.click(within(dialog).getByTestId("button-use-template-dialog"));
+  expect(mocks.navigate).toHaveBeenCalledTimes(1);
+  expect(mocks.navigate.mock.calls[0][0]).toMatch(/^\/template-builder\?starter=[^&]+$/);
+  expect(title.length).toBeGreaterThan(0);
 });
 it("leaves domain contact location and phone blank", async () => {
   mocks.request.mockResolvedValue({ json: async () => [{ domainName: "example.com", available: true, purchasable: true, purchasePrice: 17.54, currency: "USD" }] });

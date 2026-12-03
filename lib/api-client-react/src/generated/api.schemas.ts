@@ -5,6 +5,95 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface McpResource {
+  id: string;
+  name: string;
+}
+
+export interface McpResources {
+  auth: McpResource[];
+  chatbots: McpResource[];
+  ussd: McpResource[];
+  create: string[];
+  errors?: string[];
+}
+
+export type McpSelectionCreateItem = typeof McpSelectionCreateItem[keyof typeof McpSelectionCreateItem];
+
+
+export const McpSelectionCreateItem = {
+  auth: 'auth',
+  chatbots: 'chatbots',
+  ussd: 'ussd',
+} as const;
+
+export interface McpSelection {
+  /** @maxItems 100 */
+  auth: string[];
+  /** @maxItems 100 */
+  chatbots: string[];
+  /** @maxItems 100 */
+  ussd: string[];
+  /** @maxItems 3 */
+  create: McpSelectionCreateItem[];
+}
+
+export interface McpConnection {
+  id: string;
+  name: string;
+  scopes: string[];
+  resources: McpSelection;
+  expiresAt: string;
+  revoked: boolean;
+}
+
+export interface McpOperation {
+  id: string;
+  tool: string;
+  argsJson: string;
+  impact: string;
+  status: string;
+  expiresAt: string;
+  resultJson?: string;
+  paymentId?: number;
+}
+
+export interface McpManagement {
+  endpoint: string;
+  connections: McpConnection[];
+  resources: McpResources;
+  operations: McpOperation[];
+}
+
+export interface McpConsent {
+  id: string;
+  clientName: string;
+  redirectUri: string;
+  scopes: string[];
+  resources: McpResources;
+  expiresAt: string;
+}
+
+export interface McpConsentDecision {
+  approve: boolean;
+  /** @maxItems 9 */
+  scopes: string[];
+  resources: McpSelection;
+}
+
+export interface McpConsentResult {
+  redirectUrl: string;
+}
+
+export interface McpOperationDecision {
+  approve: boolean;
+}
+
+export interface McpPaymentLink {
+  /** @minimum 1 */
+  paymentId: number;
+}
+
 export interface ManualPaymentTrackingInput {
   trackingId: string;
 }

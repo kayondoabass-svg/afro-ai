@@ -7,7 +7,7 @@ id = "3B4_FFSkEVBkAeYMFRJ2e"
 [[services]]
 localPort = 8080
 name = "API Server"
-paths = ["/api", "/socket.io", "/shell-ws", "/_health", "/keyo-studio", "/downloads", "/uploads", "/site", "/widget.js", "/ussd", "/robots.txt", "/sitemap.xml", "/openapi.json", "/llms.txt", "/docs/auth.md", "/docs/api/versioning"]
+paths = ["/api", "/socket.io", "/shell-ws", "/_health", "/keyo-studio", "/downloads", "/uploads", "/site", "/widget.js", "/ussd", "/robots.txt", "/sitemap.xml", "/openapi.json", "/llms.txt", "/docs/auth.md", "/docs/api/versioning", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/api/mcp", "/authorize", "/token", "/register", "/revoke"]
 
 [services.development]
 run = "pnpm --filter @workspace/api-server run dev"

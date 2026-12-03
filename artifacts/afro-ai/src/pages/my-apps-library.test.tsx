@@ -11,14 +11,20 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   invalidateQueries: vi.fn(),
   apiRequest: vi.fn(async () => ({ json: async () => ({}) })),
+  lastMutation: null as any,
+  openProjectWorkspace: vi.fn(),
 }));
+vi.mock("@workspace/api-client-react", () => ({ openProjectWorkspace: mocks.openProjectWorkspace }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
   return {
     ...actual,
     useQuery: () => ({ data: mocks.library, isLoading: false, isError: false, refetch: vi.fn() }),
-    useMutation: () => ({ mutate: mocks.mutate, isPending: false }),
+    useMutation: (options: any) => ({
+      mutate: (...args: any[]) => { mocks.lastMutation = options; return mocks.mutate(...args); },
+      isPending: false,
+    }),
   };
 });
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "owner-1" } }) }));
@@ -55,10 +61,28 @@ describe("My Apps library", () => {
     expect(screen.getByTestId("button-recover-orphan-20")).toHaveTextContent("Recover source");
   });
 
-  it("opens a linked project with the required projectId and conversation parameters", () => {
+  it("opens a linked project only after the server resolves its canonical workspace", async () => {
+    const ws = { projectId: 7, conversationId: 31, editor: "legacy", href: "/chat?projectId=7&conversation=31", name: "Kampala Pantry" };
+    mocks.openProjectWorkspace.mockResolvedValueOnce(ws);
     render(<MyAppsLibraryPage />);
     fireEvent.click(screen.getByTestId("button-open-build-project-7"));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    const resolved = await mocks.lastMutation.mutationFn(mocks.mutate.mock.calls[0][0]);
+    expect(mocks.openProjectWorkspace).toHaveBeenCalledWith(7);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    mocks.lastMutation.onSuccess(resolved);
+    expect(mocks.navigate).toHaveBeenCalledTimes(1);
     expect(mocks.navigate).toHaveBeenCalledWith("/chat?projectId=7&conversation=31");
+  });
+
+  it("does not navigate when the workspace resolver fails", async () => {
+    mocks.openProjectWorkspace.mockRejectedValueOnce(new Error("Workspace unavailable"));
+    render(<MyAppsLibraryPage />);
+    fireEvent.click(screen.getByTestId("button-open-build-project-7"));
+    const error = await mocks.lastMutation.mutationFn(mocks.mutate.mock.calls[0][0]).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    mocks.lastMutation.onError(error);
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
   it("filters the combined library into drafts and publications and searches names", () => {

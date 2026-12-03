@@ -23,6 +23,8 @@ import { pool } from "./db";
 import { settlePayment, verifyPaymentIdentity, reviewPaymentReversal } from "./payment-settlement";
 import { recoverableCheckout } from "./payment-recovery";
 import { purchaseDetails } from "@shared/purchase-details";
+import { PRODUCT_PRICES } from "@shared/product-catalog";
+import { registerMcpManagement } from "./mcp/server";
 import { presentPayment } from "./payment-presentation";
 import { domainCheckoutHandler, lockDomainCheckout } from "./domain-checkout";
 import { paymentBrowserGuard, checkoutResponse, paymentReturnPage, registerPaymentCheckoutStatus } from "./payment-checkout";
@@ -2272,10 +2274,10 @@ export async function registerRoutes(
   });
 
   registerAuthBranding(app, isAuthenticated);
+  registerMcpManagement(app, isAuthenticated, pool);
   let cachedIpnId: string | null = null;
 
-  const PLAN_PRICES_USD: Record<string, number> = { pro: 15, business: 29.90, "chatbot-starter": 19, "chatbot-business": 49, "chatbot-agency": 99, "ussd-starter": 29, "ussd-growth": 79, "ussd-enterprise": 199,
-    ...Object.fromEntries(AUTH_PACKAGES.filter(p=>p.usd>0).map(p=>[`auth-${p.key}`,p.usd])) };
+  const PLAN_PRICES_USD: Record<string, number> = { pro: 15, business: 29.90, ...PRODUCT_PRICES };
   const CHATBOT_PLAN_CONFIG: Record<string, { repliesLimit: number; botsLimit: number }> = {
     "chatbot-starter":  { repliesLimit: 1000,  botsLimit: 1 },
     "chatbot-business": { repliesLimit: 5000,  botsLimit: 5 },

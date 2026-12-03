@@ -1,0 +1,323 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID, createHash } from "node:crypto";
+import { Pool } from "pg";
+import express from "express";
+import { createServer, type Server } from "node:http";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+const state=vi.hoisted(()=>({db:null as any,providerFailure:false,aiCalls:0,orders:0,mirrorFailure:false,tenants:new Map<string,any>()}));
+const camel=(r:Record<string,any>|undefined)=>r&&Object.fromEntries(Object.entries(r).map(([k,v])=>[k.replace(/_([a-z])/g,(_,c:string)=>c.toUpperCase()),v]));
+vi.mock("../db",()=>({pool:{query:(...a:any[])=>state.db.query(...a),connect:()=>state.db.connect()}}));
+vi.mock("../replit_integrations/quota",()=>({COST_CENTS:{chat:2},DAILY_REQUEST_LIMITS:{chat:{starter:100,pro:1000,business:3000,payg:10000}}}));
+vi.mock("../storage",()=>({storage:{
+  getUser:async(id:string)=>camel((await state.db.query("SELECT * FROM users WHERE id=$1",[id])).rows[0]),
+  getChatbotWidgetsByUser:async(owner:string)=>(await state.db.query("SELECT * FROM chatbot_widgets WHERE user_id=$1",[owner])).rows.map(camel),
+  getChatbotWidgetById:async(id:number)=>camel((await state.db.query("SELECT * FROM chatbot_widgets WHERE id=$1",[id])).rows[0]),
+  getUssdAppsByUser:async(owner:string)=>(await state.db.query("SELECT * FROM ussd_apps WHERE user_id=$1",[owner])).rows.map(camel),
+  getUssdApp:async(id:number)=>camel((await state.db.query("SELECT * FROM ussd_apps WHERE id=$1",[id])).rows[0]),
+  getChatbotSubscription:async(owner:string)=>camel((await state.db.query("SELECT * FROM chatbot_subscriptions WHERE user_id=$1",[owner])).rows[0]),
+  getUssdSubscription:async(owner:string)=>camel((await state.db.query("SELECT * FROM ussd_subscriptions WHERE user_id=$1",[owner])).rows[0]),
+}}));
+vi.mock("../founder-auth-records",()=>({authQuery:async(sql:string,args:any[])=>{
+  if(sql.includes("FROM tenant_domains"))return [];
+  if(sql.includes("FROM api_keys"))return [{n:0}];
+  if(sql.includes("FROM tenants"))return [...state.tenants.values()].filter(t=>/WHERE id=\?/.test(sql)?t.id===args[0]&&t.owner_user_id===args[1]:t.owner_user_id===args[0]);
+  throw new Error("Unmocked Auth D1 operation");
+}}));
+vi.mock("../auth-branding",()=>({
+  ownedAuthProject:async(owner:string,id:string)=>{
+    const p=state.tenants.get(id);if(!p||p.owner_user_id!==owner)throw new Error("Not found");return p;
+  },
+  resolveAuthEntitlement:async(owner:string,c=state.db)=>{
+    const e=(await c.query("SELECT * FROM auth_branding_subscriptions WHERE user_id=$1 AND expires_at>now()",[owner])).rows[0];
+    return e?{plan:e.plan,source:"payment",expiresAt:e.expires_at}:{plan:"free",source:"free",expiresAt:null};
+  },
+  syncAuthEntitlement:async()=>{if(state.mirrorFailure)throw new Error("Isolated D1 mirror failure");},
+}));
+vi.mock("../chatbot-knowledge-files",()=>({
+  listKnowledgeFiles:async()=>[],writeKnowledgeFile:async()=>{throw new Error("Not used in this test");},
+  createWidgetWithPrivateKnowledge:async(data:any)=>{
+    const r=(await state.db.query("INSERT INTO chatbot_widgets(user_id,name,api_key,is_active) VALUES($1,$2,$3,true) RETURNING *",[data.userId,data.name,data.apiKey])).rows[0];
+    return camel(r);
+  },
+}));
+vi.mock("../ai-chat-provider",()=>({aiChatComplete:async()=>{
+  state.aiCalls++;return {text:"A safe simulated answer.",model:"isolated-test",usage:{}};
+}}));
+vi.mock("../pesapal",()=>({
+  registerIpnUrl:async()=>"isolated-ipn",
+  submitOrder:async(order:any)=>{
+    state.orders++;if(state.providerFailure)throw new Error("Unknown isolated provider outcome");
+    return {redirect_url:"https://pay.pesapal.com/iframe/PesapalIframe3/Index?OrderTrackingId=isolated",
+      order_tracking_id:randomUUID(),merchant_reference:order.id};
+  },
+  getTransactionStatus:async()=>{throw new Error("No live provider requests are allowed");},
+  isPaymentComplete:(s:any)=>s.status_code===1,isPaymentFailed:(s:any)=>s.status_code===2,
+}));
+import { prepareMcpSchema } from "./schema";
+import { registerMcpManagement, registerMcpProtocol } from "./server";
+import { MCP_TOOLS } from "./catalog";
+import { SCOPES, digest } from "./policy";
+import { McpOAuth } from "./oauth";
+import { decideOperation, ownerRateLimit, readOperation, cleanupMcpEphemera } from "./operations";
+import { PRODUCT_RUNTIME_SCHEMA } from "../product-runtime-schema";
+import { settlePayment } from "../payment-settlement";
+const suite=process.env.DATABASE_URL&&!process.env.DATABASE_URL.includes("example.invalid")?describe:describe.skip;
+suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
+  const schema=`mcp_test_${randomUUID().replaceAll("-","")}`;
+  let db:Pool,admin:Pool,http:Server,origin:string;
+  const clients:Client[]=[];
+  const selections={auth:["tnt_owner"],chatbots:["1"],ussd:["1"],create:["auth","chatbots","ussd"]};
+  beforeAll(async()=>{
+    admin=new Pool({connectionString:process.env.DATABASE_URL,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
+    db=new Pool({connectionString:process.env.DATABASE_URL,max:12,options:`-c search_path=${schema}`});state.db=db;
+    await db.query(`
+      CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
+        payg_balance INTEGER DEFAULT 100,payg_spent INTEGER DEFAULT 0,payg_limit INTEGER DEFAULT 100,updated_at TIMESTAMPTZ DEFAULT now());
+      CREATE TABLE payments(id SERIAL PRIMARY KEY,user_id VARCHAR,plan TEXT,amount NUMERIC,currency TEXT,status TEXT,
+        merchant_reference TEXT UNIQUE,pesapal_tracking_id TEXT,purchase_details JSONB,created_at TIMESTAMPTZ DEFAULT now(),
+        completed_at TIMESTAMPTZ,payment_method TEXT,confirmation_code TEXT);
+      CREATE TABLE ussd_subscriptions(id SERIAL PRIMARY KEY,user_id VARCHAR UNIQUE,plan TEXT,status TEXT,
+        activated_at TIMESTAMPTZ DEFAULT now(),expires_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT now());
+      CREATE TABLE chatbot_subscriptions(id SERIAL PRIMARY KEY,user_id VARCHAR UNIQUE,plan TEXT,status TEXT,replies_used INTEGER DEFAULT 0,
+        replies_limit INTEGER DEFAULT 1000,bots_limit INTEGER DEFAULT 1,activated_at TIMESTAMPTZ DEFAULT now(),
+        period_starts_at TIMESTAMPTZ DEFAULT now(),expires_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT now());
+      CREATE TABLE auth_branding_subscriptions(user_id VARCHAR PRIMARY KEY,plan TEXT,source TEXT,expires_at TIMESTAMPTZ,
+        payment_id INTEGER,updated_at TIMESTAMPTZ DEFAULT now());
+      CREATE TABLE chatbot_widgets(id SERIAL PRIMARY KEY,user_id VARCHAR,name TEXT,api_key TEXT,is_active BOOLEAN DEFAULT true,
+        knowledge_base TEXT,website_url TEXT,greeting TEXT,primary_color TEXT);
+      CREATE TABLE ussd_apps(id SERIAL PRIMARY KEY,user_id VARCHAR,name TEXT,description TEXT,api_key TEXT,
+        knowledge_base TEXT,is_active BOOLEAN DEFAULT true);
+      CREATE TABLE usage_logs(id SERIAL PRIMARY KEY,user_id VARCHAR,kind TEXT,model TEXT,tokens_used INTEGER,cost_cents INTEGER,
+        created_at TIMESTAMPTZ DEFAULT now());
+    `);
+    await db.query(PRODUCT_RUNTIME_SCHEMA);await prepareMcpSchema(db);
+    const app=express();registerMcpProtocol(app,db,()=>origin);
+    app.use("/api/mcp",express.json({limit:"32kb"}));app.use(express.json());
+    registerMcpManagement(app,((req:any,res:any,next:any)=>{
+      const owner=req.get("x-test-owner");
+      if(!["owner","other"].includes(owner)){res.sendStatus(401);return;}
+      req.user={claims:{sub:owner}};next();
+    }),db,()=>origin);
+    http=createServer(app);await new Promise<void>(r=>http.listen(0,"127.0.0.1",r));
+    origin=`http://127.0.0.1:${(http.address() as any).port}`;
+  });
+  afterAll(async()=>{
+    for(const c of clients)await c.close().catch(()=>{});
+    if(http)await new Promise<void>(r=>http.close(()=>r()));
+    await db?.end();if(admin){await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await admin.end();}
+  });
+  beforeEach(async()=>{
+    for(const c of clients.splice(0))await c.close().catch(()=>{});
+    await db.query("TRUNCATE mcp_clients,users,payments,ussd_subscriptions,chatbot_subscriptions,auth_branding_subscriptions,chatbot_widgets,ussd_apps,usage_logs,product_ai_operations,ussd_session_usage,payment_reversal_reviews,mcp_public_buckets RESTART IDENTITY CASCADE");
+    await db.query("INSERT INTO users(id,email) VALUES('owner','owner@example.invalid'),('other','other@example.invalid')");
+    await db.query("INSERT INTO ussd_subscriptions(user_id,plan,status,expires_at) VALUES('owner','starter','active',now()+interval '30 days')");
+    await db.query("INSERT INTO chatbot_subscriptions(user_id,plan,status,expires_at) VALUES('owner','starter','active',now()+interval '30 days')");
+    await db.query(`INSERT INTO ussd_apps(user_id,name,api_key,knowledge_base) VALUES('owner','Owned menu','private-ussd-canary','Test knowledge'),('other','Other menu','foreign-secret','Private other data');
+      INSERT INTO chatbot_widgets(user_id,name,api_key,knowledge_base) VALUES('owner','Owned chatbot','private-chatbot-canary','Test knowledge'),('other','Other chatbot','foreign-chatbot-secret','Private other data')`);
+    state.tenants.clear();state.tenants.set("tnt_owner",{id:"tnt_owner",name:"Owned Auth",slug:"owned-auth",owner_user_id:"owner",plan:"free",setup_required:1,updated_at:1});
+    state.tenants.set("tnt_other",{id:"tnt_other",name:"Other Auth",slug:"other-auth",owner_user_id:"other",plan:"free",setup_required:1,updated_at:1});
+    state.aiCalls=0;state.orders=0;state.providerFailure=false;state.mirrorFailure=false;
+  });
+  async function browser(path:string,owner="owner",body?:unknown,method=body?"POST":"GET") {
+    return fetch(`${origin}${path}`,{method,headers:{"x-test-owner":owner,Origin:origin,...(body?{"Content-Type":"application/json"}:{})},
+      ...(body?{body:JSON.stringify(body)}:{})});
+  }
+  async function connect(scopes=SCOPES,resources=selections) {
+    const callback=`${origin}/test/callback`,verifier="a".repeat(64);
+    const reg=await fetch(`${origin}/register`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      client_name:"Isolated SDK client",redirect_uris:[callback],token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"]})});
+    expect(reg.status).toBe(201);const client=await reg.json() as any;
+    const params=new URLSearchParams({client_id:client.client_id,response_type:"code",code_challenge_method:"S256",
+      code_challenge:createHash("sha256").update(verifier).digest("base64url"),redirect_uri:callback,
+      scope:scopes.join(" "),resource:`${origin}/api/mcp`,state:"isolated-state"});
+    const auth=await fetch(`${origin}/authorize?${params}`,{redirect:"manual"});
+    expect(auth.status).toBe(302);
+    const requestId=new URL(auth.headers.get("location")!).searchParams.get("request")!;
+    const decision=await browser(`/api/mcp/authorizations/${requestId}`,"owner",{approve:true,scopes,resources});
+    expect(decision.status).toBe(200);
+    const result=await decision.json() as any,code=new URL(result.redirectUrl).searchParams.get("code")!;
+    const tokenForm=new URLSearchParams({grant_type:"authorization_code",client_id:client.client_id,code,code_verifier:verifier,redirect_uri:callback,resource:`${origin}/api/mcp`});
+    const response=await fetch(`${origin}/token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:tokenForm});
+    expect(response.status).toBe(200);
+    const tokens=await response.json() as any;
+    const sdk=new Client({name:"isolated-test",version:"1.0.0"});
+    await sdk.connect(new StreamableHTTPClientTransport(new URL(`${origin}/api/mcp`),{requestInit:{headers:{Authorization:`Bearer ${tokens.access_token}`}}}));
+    clients.push(sdk);
+    const grant=(await db.query("SELECT g.* FROM mcp_grants g WHERE client_id=$1",[client.client_id])).rows[0];
+    return {sdk,tokens,client,grant,code,callback,tokenForm};
+  }
+  async function call(sdk:Client,name:string,args:Record<string,unknown>={}) {
+    const result=await sdk.callTool({name,arguments:args});const text=(result.content as any[])[0]?.text;
+    let value:any;try{value=JSON.parse(text);}catch{value={message:text};}
+    return {error:!!result.isError,value};
+  }
+  it("discovers OAuth and requires MCP bearer authentication, never browser cookies",async()=>{
+    const meta=await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
+    expect((await meta.json() as any).resource).toBe(`${origin}/api/mcp`);
+    const r=await fetch(`${origin}/api/mcp`,{headers:{Cookie:"afroai_session=not-a-valid-MCP-token"}});
+    expect(r.status).toBe(401);expect(r.headers.get("www-authenticate")).toContain("resource_metadata=");
+    const authorization=await fetch(`${origin}/.well-known/oauth-authorization-server`);
+    expect((await authorization.json() as any).revocation_endpoint_auth_methods_supported).toEqual(["none"]);
+  });
+  it("negotiates the real SDK, lists only the three product tools and keeps private values out",async()=>{
+    const {sdk,tokens}=await connect();const list=await sdk.listTools();
+    expect(list.tools.map(t=>t.name)).toContain("ussd_simulate");
+    expect(list.tools.every(t=>!/email_|domain_buy|publish_website/.test(t.name))).toBe(true);
+    for(const [name,args] of [["auth_get_project",{projectId:"tnt_owner"}],["chatbot_get_setup",{chatbotId:1}],["ussd_get_setup",{appId:1}]] as const){
+      const r=await call(sdk,name,args);expect(r.error).toBe(false);
+      expect(/private-.*-canary|Test knowledge|Other Auth/.test(JSON.stringify(r.value))).toBe(false);
+    }
+    const stored=JSON.stringify((await db.query("SELECT * FROM mcp_tokens")).rows);
+    expect(stored.includes(tokens.access_token)||stored.includes(tokens.refresh_token)).toBe(false);
+  });
+  it("denies cross-owner resource IDs before creating an approval",async()=>{
+    const {sdk}=await connect();
+    expect((await call(sdk,"chatbot_get_setup",{chatbotId:2})).error).toBe(true);
+    expect((await call(sdk,"auth_get_project",{projectId:"tnt_other"})).error).toBe(true);
+    expect((await call(sdk,"ussd_update",{appId:2,name:"Hacked",expectedRevision:"a".repeat(64),idempotencyKey:randomUUID()})).error).toBe(true);
+    expect(Number((await db.query("SELECT count(*) AS n FROM mcp_operations")).rows[0].n)).toBe(0);
+  });
+  it("runs deterministic simulation with zero AI, wallet or live-session effects",async()=>{
+    const {sdk}=await connect();const r=await call(sdk,"ussd_simulate",{appId:1,text:""});
+    expect(r.value).toMatchObject({simulation:true,walletCharged:false,telecomContacted:false,aiCalled:false});
+    expect(state.aiCalls).toBe(0);
+    expect((await db.query("SELECT payg_balance FROM users WHERE id='owner'")).rows[0].payg_balance).toBe(100);
+    expect(Number((await db.query("SELECT count(*) n FROM ussd_session_usage")).rows[0].n)).toBe(0);
+  });
+  it("requires exact owner approval once, then deducts the existing wallet only once",async()=>{
+    const {sdk}=await connect();
+    const setup=await call(sdk,"ussd_get_setup",{appId:1}),key=randomUUID();
+    const args={appId:1,expectedRevision:setup.value.revision,message:"What can you do?",idempotencyKey:key};
+    const op=(await call(sdk,"ussd_test_ai",args)).value;
+    expect(op.status).toBe("pending");expect(state.aiCalls).toBe(0);
+    expect((await browser(`/api/mcp/operations/${op.id}`,"other",{approve:true})).status).toBe(404);
+    const approvals=await Promise.all([browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true}),browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true})]);
+    expect(approvals.every(r=>r.status===200)).toBe(true);expect(state.aiCalls).toBe(1);
+    expect((await db.query("SELECT payg_balance FROM users WHERE id='owner'")).rows[0].payg_balance).toBe(98);
+    expect((await call(sdk,"ussd_test_ai",args)).value.id).toBe(op.id);expect(state.aiCalls).toBe(1);
+    expect((await call(sdk,"ussd_test_ai",{...args,message:"Different"})).error).toBe(true);
+  });
+  it("binds configuration revisions and refuses changed arguments before provider work",async()=>{
+    const {sdk}=await connect();
+    const setup=(await call(sdk,"ussd_get_setup",{appId:1})).value;
+    const op=(await call(sdk,"ussd_test_ai",{appId:1,expectedRevision:setup.revision,message:"Hi",idempotencyKey:randomUUID()})).value;
+    await db.query("UPDATE ussd_apps SET name='Changed' WHERE id=1");
+    const r=await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});
+    expect((await r.json() as any).status).toBe("failed");expect(state.aiCalls).toBe(0);
+  });
+  it("does not let an agent approve itself or submit arbitrary credentials",async()=>{
+    const {sdk}=await connect();
+    const bad=await sdk.callTool({name:"chatbot_create",arguments:{name:"Test",approved:true,idempotencyKey:randomUUID()}});
+    expect(bad.isError).toBe(true);
+    const secret=await call(sdk,"chatbot_create",{name:"sk_live_"+"a".repeat(45),idempotencyKey:randomUUID()});
+    expect(secret.error).toBe(true);expect(Number((await db.query("SELECT count(*) n FROM mcp_operations")).rows[0].n)).toBe(0);
+  });
+  it("redacts SDK-generated validation errors before any application tool callback",async()=>{
+    const {sdk}=await connect(),privateValue="sk_live_"+"c".repeat(45);
+    const result=await sdk.callTool({name:"ussd_simulate",arguments:{appId:1,text:privateValue}});
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result).includes(privateValue)).toBe(false);
+    const fieldResult=await sdk.callTool({name:"chatbot_create",arguments:{name:"Test",[privateValue]:"ignored",idempotencyKey:randomUUID()}});
+    expect(fieldResult.isError).toBe(true);expect(JSON.stringify(fieldResult).includes(privateValue)).toBe(false);
+  });
+  it("hides ungranted product tools and refuses cross-site browser approval",async()=>{
+    const {sdk}=await connect(["chatbots:read"],{auth:[],chatbots:["1"],ussd:[],create:[]});
+    const names=(await sdk.listTools()).tools.map(t=>t.name);
+    expect(names).toContain("chatbot_get_setup");expect(names).not.toContain("chatbot_create");expect(names).not.toContain("ussd_get_setup");
+    const response=await fetch(`${origin}/api/mcp/operations/${randomUUID()}`,{method:"POST",
+      headers:{"x-test-owner":"owner",Origin:"https://attacker.invalid","Content-Type":"application/json"},body:JSON.stringify({approve:true})});
+    expect(response.status).toBe(403);
+  });
+  it("shares only an individually approved new project with its requesting connection",async()=>{
+    const {sdk}=await connect();
+    const op=(await call(sdk,"chatbot_create",{name:"New owned bot",idempotencyKey:randomUUID()})).value;
+    const approved=await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});
+    const row=await approved.json() as any;expect(row.status).toBe("succeeded");
+    const id=JSON.parse(row.resultJson).id;
+    expect((await call(sdk,"chatbot_get_setup",{chatbotId:Number(id)})).error).toBe(false);
+    expect((await call(sdk,"chatbot_get_setup",{chatbotId:2})).error).toBe(true);
+  });
+  it("rejects a replayed OAuth code and a wrong resource audience",async()=>{
+    const {tokens,tokenForm}=await connect();
+    const replay=await fetch(`${origin}/token`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:tokenForm});
+    expect(replay.status).toBe(400);
+    await expect(new McpOAuth(db,"https://other.example").grant(tokens.access_token)).rejects.toBeDefined();
+  });
+  it("rotates refresh tokens and revokes the whole connection when an old token is reused",async()=>{
+    const {client,tokens,sdk}=await connect();
+    const form=new URLSearchParams({grant_type:"refresh_token",client_id:client.client_id,refresh_token:tokens.refresh_token,resource:`${origin}/api/mcp`});
+    const rotate=await fetch(`${origin}/token`,{method:"POST",body:form});expect(rotate.status).toBe(200);
+    const reuse=await fetch(`${origin}/token`,{method:"POST",body:form});expect(reuse.status).toBe(400);
+    await expect(new McpOAuth(db,origin).grant(tokens.access_token)).rejects.toBeDefined();
+  });
+  it("revokes existing tokens and unexecuted approvals immediately",async()=>{
+    const {sdk,tokens,grant}=await connect();
+    const op=(await call(sdk,"chatbot_create",{name:"Not created",idempotencyKey:randomUUID()})).value;
+    const r=await browser(`/api/mcp/connections/${grant.id}`,"owner",undefined,"DELETE");expect(r.status).toBe(204);
+    await expect(new McpOAuth(db,origin).grant(tokens.access_token)).rejects.toBeDefined();
+    expect((await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true})).status).toBe(403);
+  });
+  it("supports the advertised OAuth revocation method for public clients",async()=>{
+    const {tokens,client}=await connect();
+    const response=await fetch(`${origin}/revoke`,{method:"POST",body:new URLSearchParams({
+      client_id:client.client_id,token:tokens.refresh_token,token_type_hint:"refresh_token",
+    })});
+    expect(response.status).toBe(200);
+    await expect(new McpOAuth(db,origin).grant(tokens.access_token)).rejects.toBeDefined();
+  });
+  it("rejects stale approvals, foreign action reads and oversized MCP payloads",async()=>{
+    const {sdk,tokens}=await connect();
+    const op=(await call(sdk,"chatbot_create",{name:"Expired",idempotencyKey:randomUUID()})).value;
+    expect((await browser(`/api/mcp/operations/${op.id}`,"other")).status).toBe(404);
+    await db.query("UPDATE mcp_operations SET expires_at=now()-interval '1 second' WHERE id=$1",[op.id]);
+    expect((await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true})).status).toBe(410);
+    const large=await fetch(`${origin}/api/mcp`,{method:"POST",headers:{Authorization:`Bearer ${tokens.access_token}`,"Content-Type":"application/json"},body:JSON.stringify({text:"a".repeat(34000)})});
+    expect(large.status).toBe(413);
+  });
+  it("uses atomic account rate buckets under concurrent requests and cleans expired buckets",async()=>{
+    await Promise.all(Array.from({length:60},()=>ownerRateLimit(db,"owner")));
+    await expect(ownerRateLimit(db,"owner")).rejects.toMatchObject({status:429});
+    await db.query("UPDATE mcp_request_buckets SET minute_start=now()-interval '2 days'");
+    await cleanupMcpEphemera(db);
+    expect(Number((await db.query("SELECT count(*) n FROM mcp_request_buckets")).rows[0].n)).toBe(0);
+  });
+  for(const plan of ["auth-builder","chatbot-business","ussd-growth"])it(`uses existing Pesapal checkout and verified one-time settlement for ${plan}`,async()=>{
+    const {sdk}=await connect();
+    const op=(await call(sdk,"billing_request_checkout",{plan,...(plan.startsWith("auth-")?{projectId:"tnt_owner"}:{}),idempotencyKey:randomUUID()})).value;
+    expect(state.orders).toBe(0);
+    const approved=await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});
+    const row=await approved.json() as any;expect(row.status).toBe("waiting_payment");expect(state.orders).toBe(1);
+    const payment=(await db.query("SELECT * FROM payments")).rows[0];
+    const verified={status_code:1,merchant_reference:payment.merchant_reference,amount:Number(payment.amount),currency:payment.currency};
+    await expect(settlePayment(db,payment.merchant_reference,payment.pesapal_tracking_id,{...verified,amount:0.01},()=>false)).rejects.toBeDefined();
+    expect((await readOperation(db,op.id,"owner")).status).toBe("waiting_payment");
+    await settlePayment(db,payment.merchant_reference,payment.pesapal_tracking_id,verified,()=>false);
+    await settlePayment(db,payment.merchant_reference,payment.pesapal_tracking_id,verified,()=>false);
+    expect((await readOperation(db,op.id,"owner")).status).toBe("succeeded");
+    expect(Number((await db.query("SELECT count(*) n FROM payments")).rows[0].n)).toBe(1);
+    await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});expect(state.orders).toBe(1);
+  });
+  it("never reports Auth activated while the entitlement mirror is unavailable",async()=>{
+    const {sdk}=await connect();
+    const op=(await call(sdk,"billing_request_checkout",{plan:"auth-builder",projectId:"tnt_owner",idempotencyKey:randomUUID()})).value;
+    await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});
+    const p=(await db.query("SELECT * FROM payments")).rows[0];
+    await settlePayment(db,p.merchant_reference,p.pesapal_tracking_id,{status_code:1,merchant_reference:p.merchant_reference,amount:Number(p.amount),currency:p.currency},()=>false);
+    state.mirrorFailure=true;
+    const pending=await readOperation(db,op.id,"owner");
+    expect(pending.status).toBe("waiting_payment");expect(pending.outcome?.activation).toBe("activation_pending");
+  });
+  it("preserves unknown provider orders and blocks another checkout with a different action key",async()=>{
+    const {sdk}=await connect();state.providerFailure=true;
+    const first=(await call(sdk,"billing_request_checkout",{plan:"ussd-starter",idempotencyKey:randomUUID()})).value;
+    const decision=await browser(`/api/mcp/operations/${first.id}`,"owner",{approve:true});
+    expect((await decision.json() as any).status).toBe("unknown");
+    expect((await readOperation(db,first.id,"owner")).status).toBe("unknown");
+    const next=(await call(sdk,"billing_request_checkout",{plan:"ussd-growth",idempotencyKey:randomUUID()})).value;
+    await browser(`/api/mcp/operations/${next.id}`,"owner",{approve:true});
+    expect(state.orders).toBe(1);
+    expect(Number((await db.query("SELECT count(*) n FROM payments")).rows[0].n)).toBe(1);
+  });
+});

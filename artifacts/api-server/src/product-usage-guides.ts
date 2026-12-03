@@ -3,6 +3,7 @@ import { WEBSITE_IMAGE_PRODUCT_GUIDE } from "./website-image-product-guide";
 import { SECRET_HANDLING_PRODUCT_GUIDE } from "./secret-handling-product-guide";
 import { PROJECT_API_PRODUCT_GUIDE } from "./project-api-product-guide";
 import { TEMPLATE_BUILDER_PRODUCT_GUIDE } from "./template-builder-product-guide";
+import { MCP_PRODUCT_GUIDE } from "./mcp-product-guide";
 
 /** Trusted instructions, not customer knowledge or permission to execute actions. */
 export const PRODUCT_USAGE_GUIDES = `
@@ -12,6 +13,7 @@ Never invent buttons, endpoints, credentials, supported hardware, successful act
 ${SECRET_HANDLING_PRODUCT_GUIDE}
 ${PROJECT_API_PRODUCT_GUIDE}
 ${TEMPLATE_BUILDER_PRODUCT_GUIDE}
+${MCP_PRODUCT_GUIDE}
 
 - KEYO Studio browser: (1) Open /keyo-studio/portable/ on a modern secure browser with OPFS/Web Locks and sufficient free storage. (2) Open Model library; choose the pinned SmolLM2-135M-Instruct (about 269 MB weights) or Qwen2.5-0.5B-Instruct (about 988 MB weights); read and accept its licence. (3) Download / resume, or import ALL exact files listed for that model; wait for integrity verification. Random model files are not supported imports. (4) Load the model and wait for Ready. (5) Create New conversation, enter a short prompt and Generate; output streams into the saved chat. (6) Stop cancels generation and unloads the worker; Load again before continuing. (7) Once the app and model are installed, check offline by reopening the app without a network connection. Chats and weights stay on that device/browser profile, not the Afro AI account; do not promise cross-device sync or encrypted storage. If storage/load fails, check browser support, quota, full file integrity and the displayed error; do not silently delete chats/models. The 512-token context includes prompt/history/template/output; shorten history/output if needed.
 - KEYO Android and desktop: start at /keyo-studio and select the correct platform instructions. Explain that Android's current APK is debug-signed and physical-device testing/production signing are pending; obtain it from the official GitHub release, never an unknown mirror. Models download separately after installation. Desktop users must extract the whole platform archive and keep its files together; follow its README/platform instructions. Desktop archives and portable source have independent versions. Developers should follow the source release README's runtime/build requirements, not assume a source ZIP is an executable installer. Do not give iOS installation or GPU instructions as supported features.

@@ -8,6 +8,190 @@
 import * as zod from 'zod';
 
 
+export const GetMcpGuideResponse = zod.string()
+
+
+export const getMcpManagementResponseConnectionsItemResourcesAuthMax = 100;
+
+export const getMcpManagementResponseConnectionsItemResourcesChatbotsMax = 100;
+
+export const getMcpManagementResponseConnectionsItemResourcesUssdMax = 100;
+
+export const getMcpManagementResponseConnectionsItemResourcesCreateMax = 3;
+
+
+
+export const GetMcpManagementResponse = zod.object({
+  "endpoint": zod.string(),
+  "connections": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "scopes": zod.array(zod.string()),
+  "resources": zod.object({
+  "auth": zod.array(zod.string()).max(getMcpManagementResponseConnectionsItemResourcesAuthMax),
+  "chatbots": zod.array(zod.string()).max(getMcpManagementResponseConnectionsItemResourcesChatbotsMax),
+  "ussd": zod.array(zod.string()).max(getMcpManagementResponseConnectionsItemResourcesUssdMax),
+  "create": zod.array(zod.enum(['auth', 'chatbots', 'ussd'])).max(getMcpManagementResponseConnectionsItemResourcesCreateMax)
+}),
+  "expiresAt": zod.string(),
+  "revoked": zod.boolean()
+})),
+  "resources": zod.object({
+  "auth": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "chatbots": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "ussd": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "create": zod.array(zod.string()),
+  "errors": zod.array(zod.string()).optional()
+}),
+  "operations": zod.array(zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+}))
+})
+
+
+export const RevokeMcpConnectionParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const RevokeMcpConnectionResponse = zod.void()
+
+
+export const GetMcpConsentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetMcpConsentResponse = zod.object({
+  "id": zod.string(),
+  "clientName": zod.string(),
+  "redirectUri": zod.string(),
+  "scopes": zod.array(zod.string()),
+  "resources": zod.object({
+  "auth": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "chatbots": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "ussd": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})),
+  "create": zod.array(zod.string()),
+  "errors": zod.array(zod.string()).optional()
+}),
+  "expiresAt": zod.string()
+})
+
+
+export const DecideMcpConsentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const decideMcpConsentBodyScopesMax = 9;
+
+export const decideMcpConsentBodyResourcesAuthMax = 100;
+
+export const decideMcpConsentBodyResourcesChatbotsMax = 100;
+
+export const decideMcpConsentBodyResourcesUssdMax = 100;
+
+export const decideMcpConsentBodyResourcesCreateMax = 3;
+
+
+
+export const DecideMcpConsentBody = zod.object({
+  "approve": zod.boolean(),
+  "scopes": zod.array(zod.string()).max(decideMcpConsentBodyScopesMax),
+  "resources": zod.object({
+  "auth": zod.array(zod.string()).max(decideMcpConsentBodyResourcesAuthMax),
+  "chatbots": zod.array(zod.string()).max(decideMcpConsentBodyResourcesChatbotsMax),
+  "ussd": zod.array(zod.string()).max(decideMcpConsentBodyResourcesUssdMax),
+  "create": zod.array(zod.enum(['auth', 'chatbots', 'ussd'])).max(decideMcpConsentBodyResourcesCreateMax)
+})
+})
+
+export const DecideMcpConsentResponse = zod.object({
+  "redirectUrl": zod.string()
+})
+
+
+export const GetMcpOperationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetMcpOperationResponse = zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+})
+
+
+export const DecideMcpOperationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DecideMcpOperationBody = zod.object({
+  "approve": zod.boolean()
+})
+
+export const DecideMcpOperationResponse = zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+})
+
+
+export const LinkMcpPaymentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+
+
+export const LinkMcpPaymentBody = zod.object({
+  "paymentId": zod.number().int().min(1)
+})
+
+export const LinkMcpPaymentResponse = zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+})
+
+
 
 
 
