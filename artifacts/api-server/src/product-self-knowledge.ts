@@ -19,6 +19,8 @@ export function productLanguageName(code?: string): string | undefined {
 type Channel = "builder" | "founder" | "selected-file" | "project-agent" | "knowledge" | "voice";
 export interface ProductKnowledgeOptions {
   afroAuthorized: boolean;
+  /** File-tool reviews need the capability catalogue, not every installation manual. */
+  includeUsageGuides?: boolean;
   /** Set by the server route, never taken from a client-supplied role. */
   channel?: Channel;
   languageCode?: string;
@@ -66,7 +68,9 @@ This catalogue overrides stale capability claims elsewhere in the prompt, old an
 When asked "what can you do?" or "what's new?" (in any language), give a concise useful summary INCLUDING newer reviewed project-file editing, workbench/checkpoints/local validation and KEYO Studio alongside relevant core services. Explain the current mode and the most relevant limits without dumping this entire catalogue. Expand a product when asked; do not advertise restricted features as generally accessible.
 Use Agent 1, Agent 2 or Agent 3 for customer-facing AI routing descriptions rather than supplier/model names. Numbers are display aliases, not proof of three parallel autonomous agents. Never invent the active alias; use a supplied alias or simply "the agent". Actual supplier/model attribution belongs in private diagnostics and accounting, not a generic self-introduction.
 ${currentChatContext(options)}
-${PRODUCT_USAGE_GUIDES}
+${options.includeUsageGuides === false
+  ? "Detailed product setup guides are available in the main assistant and the product dashboards. Use current documentation for integration code; never invent endpoints, request private credentials in chat, or claim configuration was verified without evidence."
+  : PRODUCT_USAGE_GUIDES}
 
 === CORE PLATFORM FEATURES ===
 - Website builder: draft and refine static websites, browser games, dashboards, booking interfaces and other tools through chat. Generated UI alone does not implement real payments, accounts or a backend. Preserve existing source; customer branding and reviewed-change safeguards still apply.

@@ -63,15 +63,17 @@ import { McpOAuth } from "./oauth";
 import { decideOperation, ownerRateLimit, readOperation, cleanupMcpEphemera } from "./operations";
 import { PRODUCT_RUNTIME_SCHEMA } from "../product-runtime-schema";
 import { settlePayment } from "../payment-settlement";
-const suite=process.env.DATABASE_URL&&!process.env.DATABASE_URL.includes("example.invalid")?describe:describe.skip;
+// Never mistake the global unit-test DATABASE_URL placeholder for a real database.
+const databaseUrl=process.env.MCP_TEST_DATABASE_URL;
+const suite=databaseUrl?describe:describe.skip;
 suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
   const schema=`mcp_test_${randomUUID().replaceAll("-","")}`;
   let db:Pool,admin:Pool,http:Server,origin:string;
   const clients:Client[]=[];
   const selections={auth:["tnt_owner"],chatbots:["1"],ussd:["1"],create:["auth","chatbots","ussd"]};
   beforeAll(async()=>{
-    admin=new Pool({connectionString:process.env.DATABASE_URL,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
-    db=new Pool({connectionString:process.env.DATABASE_URL,max:12,options:`-c search_path=${schema}`});state.db=db;
+    admin=new Pool({connectionString:databaseUrl,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
+    db=new Pool({connectionString:databaseUrl,max:12,options:`-c search_path=${schema}`});state.db=db;
     await db.query(`
       CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
         payg_balance INTEGER DEFAULT 100,payg_spent INTEGER DEFAULT 0,payg_limit INTEGER DEFAULT 100,updated_at TIMESTAMPTZ DEFAULT now());

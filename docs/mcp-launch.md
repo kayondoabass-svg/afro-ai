@@ -83,8 +83,10 @@ pnpm exec vitest run server/mcp/mcp.integration.test.ts \
   server/mcp/policy.test.ts client/src/pages/mcp.test.tsx
 ```
 
-The database integration suite skips when no usable PostgreSQL URL is supplied.
-CI must provide an isolated PostgreSQL service to enforce that suite there.
+The database integration suite requires an explicit `MCP_TEST_DATABASE_URL`;
+it skips when that variable is absent rather than connecting to the global
+unit-test placeholder. CI supplies its own temporary PostgreSQL service and
+passes that URL only to the test step.
 Policy and UI tests run without a database.
 
 Tests cover discovery, SDK negotiation, owner/resource denials, strict tool

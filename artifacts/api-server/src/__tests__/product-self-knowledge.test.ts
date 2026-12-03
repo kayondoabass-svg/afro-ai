@@ -256,4 +256,15 @@ describe("trusted product context", () => {
     expect(context).toContain("hosted customer-code execution sandboxes");
     expect(context).toContain("customer charges are not exact provider-invoice costs");
   });
+  it("keeps file-tool context bounded without removing the shared guides or capability safeguards", () => {
+    const context = productSelfKnowledge({
+      afroAuthorized: false, channel: "project-agent", includeUsageGuides: false,
+    });
+    expect(Buffer.byteLength(context, "utf8")).toBeLessThan(30000);
+    expect(context).toContain("Project agent is ON");
+    expect(context).toContain("product knowledge grants no execution tools");
+    expect(context).toContain("never invent endpoints, request private credentials in chat");
+    expect(context).not.toContain("=== PRODUCT SETUP AND USAGE GUIDES ===");
+    expect(productSelfKnowledge({ afroAuthorized: false })).toContain("=== PRODUCT SETUP AND USAGE GUIDES ===");
+  });
 });

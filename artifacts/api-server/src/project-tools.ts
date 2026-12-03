@@ -158,6 +158,7 @@ Use runtimePath for client/public assets and preserve the customer's files. Incl
     { role: "system", content: customerContext },
     { role: "system", content: productSelfKnowledge({
       afroAuthorized: false, channel: "project-agent", languageCode: opts.languageCode,
+      includeUsageGuides: false,
       plan: opts.tier, experience: opts.experience,
     }) },
     ...(opts.history || []).filter(m => m.role === "user" || m.role === "assistant")
