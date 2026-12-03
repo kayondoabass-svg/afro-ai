@@ -1243,6 +1243,13 @@ export async function registerRoutes(
         releaseSourceProjectLock = await lockProject(source.project.id);
         const currentProject = await storage.getProject(source.project.id);
         if (!currentProject || currentProject.status === DELETE_PENDING) return sendError("This source project is being deleted.");
+        if (currentProject.type === "template-site") {
+          const { loadTemplateSite } = await import("./site-harness/service");
+          const doc = await loadTemplateSite(userId, sourceConversationId);
+          if (!doc.revision || req.body.expectedRevision !== doc.revision || htmlContent !== doc.html) {
+            return sendError("The saved template source changed. Reopen and save the current revision before publishing. Your live site is unchanged.");
+          }
+        }
       }
       let restoreUnpublished = false;
       if (existing && existing.userId === userId) {

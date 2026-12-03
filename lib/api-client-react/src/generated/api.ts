@@ -31,12 +31,15 @@ import type {
   ManualPaymentTrackingInput,
   ProjectImageInput,
   ProjectImages,
+  ProjectWorkspace,
   RetryFounderUnpublish200,
   SaveProjectImage201,
   TemplateCatalog,
   TemplateHarnessDiagnostics,
   TemplateSiteDocument,
   TemplateSiteInput,
+  TemplateSuggestion,
+  TemplateSuggestionInput,
   TemplateWorkspace,
   TemplateWorkspaceInput,
   VerifyPaymentTracking200
@@ -68,6 +71,252 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getOpenProjectWorkspaceUrl = (projectId: number,) => {
+
+
+
+
+  return `/api/projects/${projectId}/workspace`
+}
+
+export const openProjectWorkspace = async (projectId: number, options?: Parameters<typeof customFetch>[1]): Promise<ProjectWorkspace> => {
+
+  return customFetch<ProjectWorkspace>(getOpenProjectWorkspaceUrl(projectId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenProjectWorkspaceMutationKey = () => ['openProjectWorkspace'] as const;
+
+export const getOpenProjectWorkspaceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openProjectWorkspace>>, TError,OpenProjectWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openProjectWorkspace>>, TError,OpenProjectWorkspaceMutationVariables, TContext> => {
+
+const mutationKey = getOpenProjectWorkspaceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openProjectWorkspace>>, OpenProjectWorkspaceMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  openProjectWorkspace(projectId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenProjectWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof openProjectWorkspace>>>
+
+    export type OpenProjectWorkspaceMutationError = ErrorType<unknown>
+    export type OpenProjectWorkspaceMutationVariables = {projectId: number}
+
+    export const useOpenProjectWorkspace = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openProjectWorkspace>>, TError,OpenProjectWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof openProjectWorkspace>>,
+        TError,
+        OpenProjectWorkspaceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenProjectWorkspaceMutationOptions(options), queryClient);
+    }
+
+export const getResolveConversationWorkspaceUrl = (conversationId: number,) => {
+
+
+
+
+  return `/api/conversations/${conversationId}/workspace`
+}
+
+export const resolveConversationWorkspace = async (conversationId: number, options?: Parameters<typeof customFetch>[1]): Promise<ProjectWorkspace> => {
+
+  return customFetch<ProjectWorkspace>(getResolveConversationWorkspaceUrl(conversationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getResolveConversationWorkspaceQueryKey = (conversationId: number,) => {
+    return [
+    `/api/conversations/${conversationId}/workspace`
+    ] as const;
+    }
+
+
+export const getResolveConversationWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError = ErrorType<unknown>>(conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getResolveConversationWorkspaceQueryKey(conversationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof resolveConversationWorkspace>>> = ({ signal }) => resolveConversationWorkspace(conversationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: conversationId !== null && conversationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ResolveConversationWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof resolveConversationWorkspace>>>
+export type ResolveConversationWorkspaceQueryError = ErrorType<unknown>
+
+
+export function useResolveConversationWorkspace<TData = Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError = ErrorType<unknown>>(
+ conversationId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveConversationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof resolveConversationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useResolveConversationWorkspace<TData = Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof resolveConversationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof resolveConversationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useResolveConversationWorkspace<TData = Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useResolveConversationWorkspace<TData = Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError = ErrorType<unknown>>(
+ conversationId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof resolveConversationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getResolveConversationWorkspaceQueryOptions(conversationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getProposeTemplateEditUrl = (conversationId: number,) => {
+
+
+
+
+  return `/api/conversations/${conversationId}/template-site/proposal`
+}
+
+export const proposeTemplateEdit = async (conversationId: number,
+    templateSuggestionInput: TemplateSuggestionInput, options?: Parameters<typeof customFetch>[1]): Promise<TemplateSuggestion> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TemplateSuggestion>(getProposeTemplateEditUrl(conversationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(templateSuggestionInput)
+  }
+);}
+
+
+
+
+
+export const getProposeTemplateEditMutationKey = () => ['proposeTemplateEdit'] as const;
+
+export const getProposeTemplateEditMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeTemplateEdit>>, TError,ProposeTemplateEditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof proposeTemplateEdit>>, TError,ProposeTemplateEditMutationVariables, TContext> => {
+
+const mutationKey = getProposeTemplateEditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof proposeTemplateEdit>>, ProposeTemplateEditMutationVariables> = (props) => {
+          const {conversationId,data} = props ?? {};
+
+          return  proposeTemplateEdit(conversationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProposeTemplateEditMutationResult = NonNullable<Awaited<ReturnType<typeof proposeTemplateEdit>>>
+    export type ProposeTemplateEditMutationBody = BodyType<TemplateSuggestionInput>
+    export type ProposeTemplateEditMutationError = ErrorType<unknown>
+    export type ProposeTemplateEditMutationVariables = {conversationId: number;data: BodyType<TemplateSuggestionInput>}
+
+    export const useProposeTemplateEdit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeTemplateEdit>>, TError,ProposeTemplateEditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof proposeTemplateEdit>>,
+        TError,
+        ProposeTemplateEditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getProposeTemplateEditMutationOptions(options), queryClient);
+    }
 
 export const getVerifyPaymentTrackingUrl = (id: number,) => {
 

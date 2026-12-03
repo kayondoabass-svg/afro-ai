@@ -8,10 +8,16 @@ import { chatStorage } from "../replit_integrations/chat/storage";
 import { listProjectFiles, ProjectFileError } from "../project-files";
 import { templateCatalog, createTemplateSite, loadTemplateSite, saveTemplateSite } from "./service";
 import { recordTemplateOperation } from "./diagnostics";
+import { projectWorkspace, conversationWorkspace } from "../workspace-continuity";
+import { aiQuotaGuard } from "../replit_integrations/quota";
+import { proposeTemplateSuggestion } from "./proposal";
 
 const createInput = z.object({
   name: z.string().trim().min(1).max(80),
   template: z.enum(["business", "portfolio", "restaurant", "services", "community"]),
+  starterId: z.string().regex(/^[a-z][a-z0-9-]{0,60}$/).optional(),
+  manifestJson: z.string().max(120000).optional(),
+  importKey: z.string().uuid().optional(),
 }).strict();
 const saveInput = z.object({
   manifestJson: z.string().max(120000),
@@ -35,6 +41,17 @@ function endpoint(run: (req: Request, res: Response, owner: string) => Promise<u
 }
 export function registerTemplateSiteRoutes(app: Express) {
   const writeLimit = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false });
+  app.post("/api/projects/:projectId/workspace", isAuthenticated, endpoint(async (req, res, owner) => {
+    res.json(await projectWorkspace(owner, positive.parse(req.params.projectId), true));
+  }));
+  app.get("/api/conversations/:conversationId/workspace", isAuthenticated, endpoint(async (req, res, owner) => {
+    res.json(await conversationWorkspace(owner, positive.parse(req.params.conversationId)));
+  }));
+  app.post("/api/conversations/:conversationId/template-site/proposal", isAuthenticated, writeLimit, aiQuotaGuard("chat"), endpoint(async (req, res, owner) => {
+    const body = z.object({ instruction: z.string().trim().min(3).max(2000), expectedRevision: z.string().min(1).max(100) }).strict().parse(req.body);
+    res.json(await proposeTemplateSuggestion(owner, positive.parse(req.params.conversationId), body.instruction,
+      body.expectedRevision, (req as any).aiContext.plan, (req as any).user?.claims?.email));
+  }));
   app.get("/api/template-sites/catalog", async (_req, res) => {
     try { res.setHeader("Cache-Control", "public, max-age=3600"); res.json(await templateCatalog()); }
     catch { res.status(503).json({ error: "The local font catalog is unavailable. System fonts remain available." }); }
@@ -50,7 +67,7 @@ export function registerTemplateSiteRoutes(app: Express) {
   }));
   app.post("/api/template-sites", isAuthenticated, writeLimit, endpoint(async (req, res, owner) => {
     const body = createInput.parse(req.body);
-    const doc = await createTemplateSite(owner, body.name, body.template);
+    const doc = await createTemplateSite(owner, body.name, body.template, body);
     recordTemplateOperation("created");
     (req as any).log?.info({ operation: "template.create", providerRequests: 0 }, "Template operation");
     res.status(201).json(doc);

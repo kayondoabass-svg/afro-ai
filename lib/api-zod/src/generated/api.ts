@@ -8,6 +8,69 @@
 import * as zod from 'zod';
 
 
+
+
+
+export const OpenProjectWorkspaceParams = zod.object({
+  "projectId": zod.coerce.number().int().min(1)
+})
+
+export const OpenProjectWorkspaceResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "editor": zod.enum(['structured', 'legacy', 'fullstack', 'mobile']),
+  "href": zod.string(),
+  "name": zod.string(),
+  "revision": zod.string().optional(),
+  "publishedUrl": zod.string().optional()
+})
+
+
+
+
+
+export const ResolveConversationWorkspaceParams = zod.object({
+  "conversationId": zod.coerce.number().int().min(1)
+})
+
+export const ResolveConversationWorkspaceResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "editor": zod.enum(['structured', 'legacy', 'fullstack', 'mobile']),
+  "href": zod.string(),
+  "name": zod.string(),
+  "revision": zod.string().optional(),
+  "publishedUrl": zod.string().optional()
+})
+
+
+
+
+
+export const ProposeTemplateEditParams = zod.object({
+  "conversationId": zod.coerce.number().int().min(1)
+})
+
+export const proposeTemplateEditBodyInstructionMin = 3;
+export const proposeTemplateEditBodyInstructionMax = 2000;
+
+export const proposeTemplateEditBodyExpectedRevisionMax = 100;
+
+
+
+export const ProposeTemplateEditBody = zod.object({
+  "instruction": zod.string().min(proposeTemplateEditBodyInstructionMin).max(proposeTemplateEditBodyInstructionMax),
+  "expectedRevision": zod.string().min(1).max(proposeTemplateEditBodyExpectedRevisionMax)
+})
+
+export const ProposeTemplateEditResponse = zod.object({
+  "projectId": zod.number().int(),
+  "conversationId": zod.number().int(),
+  "expectedRevision": zod.string(),
+  "manifestJson": zod.string()
+})
+
+
 /**
  * Founder-only recovery using a merchant-portal tracking ID; provider identity and amount must match the saved purchase.
  */
@@ -62,11 +125,16 @@ export const ListTemplateSitesResponse = zod.array(ListTemplateSitesResponseItem
 
 export const createTemplateSiteBodyNameMax = 80;
 
+export const createTemplateSiteBodyManifestJsonMax = 120000;
+
 
 
 export const CreateTemplateSiteBody = zod.object({
   "name": zod.string().min(1).max(createTemplateSiteBodyNameMax),
-  "template": zod.enum(['business', 'portfolio', 'restaurant', 'services', 'community'])
+  "template": zod.enum(['business', 'portfolio', 'restaurant', 'services', 'community']),
+  "starterId": zod.string().optional(),
+  "manifestJson": zod.string().max(createTemplateSiteBodyManifestJsonMax).optional(),
+  "importKey": zod.string().uuid().optional()
 })
 
 export const CreateTemplateSiteResponse = zod.object({
@@ -75,6 +143,7 @@ export const CreateTemplateSiteResponse = zod.object({
   "manifestJson": zod.string(),
   "revision": zod.string(),
   "html": zod.string(),
+  "publishedUrl": zod.string().optional(),
   "formAction": zod.string().optional(),
   "warnings": zod.array(zod.string()),
   "aiRequests": zod.number().int(),
@@ -99,6 +168,7 @@ export const GetTemplateSiteResponse = zod.object({
   "manifestJson": zod.string(),
   "revision": zod.string(),
   "html": zod.string(),
+  "publishedUrl": zod.string().optional(),
   "formAction": zod.string().optional(),
   "warnings": zod.array(zod.string()),
   "aiRequests": zod.number().int(),
@@ -134,6 +204,7 @@ export const SaveTemplateSiteResponse = zod.object({
   "manifestJson": zod.string(),
   "revision": zod.string(),
   "html": zod.string(),
+  "publishedUrl": zod.string().optional(),
   "formAction": zod.string().optional(),
   "warnings": zod.array(zod.string()),
   "aiRequests": zod.number().int(),

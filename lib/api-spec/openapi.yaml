@@ -11,6 +11,44 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /projects/{projectId}/workspace:
+    post:
+      operationId: openProjectWorkspace
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Owned canonical workspace, creating its first conversation only if missing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectWorkspace" }
+  /conversations/{conversationId}/workspace:
+    get:
+      operationId: resolveConversationWorkspace
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Existing owned canonical workspace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectWorkspace" }
+  /conversations/{conversationId}/template-site/proposal:
+    post:
+      operationId: proposeTemplateEdit
+      parameters:
+        - { name: conversationId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TemplateSuggestionInput" }
+      responses:
+        "200":
+          description: Validated proposed document for explicit review, never automatically saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateSuggestion" }
   /admin/payments/{id}/verify-tracking:
     post:
       operationId: verifyPaymentTracking
@@ -351,6 +389,34 @@ components:
         template:
           type: string
           enum: [business, portfolio, restaurant, services, community]
+        starterId: { type: string }
+        manifestJson: { type: string, maxLength: 120000 }
+        importKey: { type: string, format: uuid }
+    ProjectWorkspace:
+      type: object
+      required: [projectId, conversationId, editor, href, name]
+      properties:
+        projectId: { type: integer }
+        conversationId: { type: integer }
+        editor: { type: string, enum: [structured, legacy, fullstack, mobile] }
+        href: { type: string }
+        name: { type: string }
+        revision: { type: string }
+        publishedUrl: { type: string }
+    TemplateSuggestionInput:
+      type: object
+      required: [instruction, expectedRevision]
+      properties:
+        instruction: { type: string, minLength: 3, maxLength: 2000 }
+        expectedRevision: { type: string, minLength: 1, maxLength: 100 }
+    TemplateSuggestion:
+      type: object
+      required: [projectId, conversationId, expectedRevision, manifestJson]
+      properties:
+        projectId: { type: integer }
+        conversationId: { type: integer }
+        expectedRevision: { type: string }
+        manifestJson: { type: string }
     TemplateWorkspace:
       type: object
       required: [projectId, conversationId, name]
@@ -373,6 +439,7 @@ components:
         manifestJson: { type: string }
         revision: { type: string }
         html: { type: string }
+        publishedUrl: { type: string }
         formAction: { type: string }
         warnings:
           type: array

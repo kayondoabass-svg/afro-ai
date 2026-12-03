@@ -1565,6 +1565,9 @@ export function registerChatRoutes(app: Express): void {
           if (!existing) return res.status(409).json({ error: "Finish project setup from the dashboard first." });
           return res.status(200).json(existing);
         }
+        const { projectWorkspace } = await import("../../workspace-continuity");
+        const workspace = await projectWorkspace(userId, id, true);
+        return res.status(200).json(await chatStorage.getConversation(workspace.conversationId));
       }
       const conversation = await chatStorage.createConversation(
         title || "New Chat",
@@ -1645,6 +1648,13 @@ export function registerChatRoutes(app: Express): void {
         ? await chatStorage.getConversation(conversationId) : undefined;
       if (!conversation || !userId || conversation.userId !== userId) {
         return res.status(404).json({ error: "Conversation not found" });
+      }
+      if (conversation.projectId) {
+        const { storage } = await import("../../storage");
+        const project = await storage.getProject(conversation.projectId);
+        if (project?.type === "template-site") {
+          return res.status(409).json({ error: "Open this project's manual editor to review a structured AI suggestion. Its saved source has not been changed.", code: "STRUCTURED_EDITOR_REQUIRED" });
+        }
       }
       try {
         if (await guardFullstackProject(userId, conversation.projectId)) {

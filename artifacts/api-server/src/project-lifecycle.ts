@@ -135,6 +135,10 @@ export async function recoverPublishedProject(userId: string, publishedAppId: nu
     const { listProjectFiles } = await import("./project-files");
     const files = await listProjectFiles(userId, linked.conversationId);
     if (!files.some(file => file.path.toLowerCase() === "index.html")) {
+      if (linked.project.type !== "website") {
+        linked.sourceSyncWarning = "Open this project's original editor to recover its source. The published HTML cannot replace its structured, mobile or full-stack files.";
+        return linked;
+      }
       const { syncGeneratedSource } = await import("./project-source-sync");
       await syncGeneratedSource(userId, linked.conversationId);
     }

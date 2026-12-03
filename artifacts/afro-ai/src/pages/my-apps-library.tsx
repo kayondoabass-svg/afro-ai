@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { Project, PublishedApp } from "@shared/schema";
 import { isSetupBlocked, projectChatUrl, projectRequestError } from "@/lib/fullstack-project";
 import { FullstackInfrastructure } from "@/components/fullstack-infrastructure";
+import { openProjectWorkspace } from "@workspace/api-client-react";
+import { workspaceHref } from "@/lib/workspace-routing";
 import {
   AlertTriangle, ArrowRight, Check, Clock, Copy, ExternalLink, Globe,
   History, Link2, QrCode, Rocket, RotateCcw, Search, Shield, Trash2, Upload,
@@ -206,27 +208,19 @@ export default function MyAppsLibraryPage() {
       toast({ title: "Restore failed", description: err.message, variant: "destructive" });
     },
   });
+  // The server resolves the canonical workspace (and editor) for a project; its href is authoritative.
   const createConversationMutation = useMutation({
-    mutationFn: async (entry: AppLibraryEntry) => {
-      const project = entry.project!;
-      const response = await apiRequest("POST", "/api/conversations", { title: project.name, projectId: project.id });
-      const conversation = await response.json() as { id?: number };
-      if (!conversation.id) throw new Error("A conversation could not be created for this project.");
-      return { projectId: project.id, conversationId: conversation.id };
-    },
-    onSuccess: ({ projectId, conversationId }) => {
+    mutationFn: (entry: AppLibraryEntry) => openProjectWorkspace(entry.project!.id),
+    onSuccess: (ws) => {
       void queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
-      invalidateLibrary();
-      navigate(`/chat?projectId=${projectId}&conversation=${conversationId}`);
+      navigate(workspaceHref(ws));
     },
     onError: (err: Error) => toast({ title: "Could not open project", description: err.message, variant: "destructive" }),
   });
 
   const openBuild = (entry: AppLibraryEntry) => {
-    if (!entry.project) return;
-    const conversation = entry.conversationId;
-    if (conversation) navigate(`/chat?projectId=${entry.project.id}&conversation=${conversation}`);
-    else createConversationMutation.mutate(entry);
+    if (!entry.project || isSetupBlocked(entry.project)) return;
+    createConversationMutation.mutate(entry);
   };
   const copyUrl = async (app: PublishedApp) => {
     try {
@@ -348,7 +342,7 @@ export default function MyAppsLibraryPage() {
                               </div>
                             ) : (
                               <Button size="sm" onClick={() => openBuild(entry)} disabled={createConversationMutation.isPending} data-testid={`button-open-build-${entry.key}`}>
-                                <Rocket className="mr-1.5 h-4 w-4" />{createConversationMutation.isPending ? "Opening…" : "Open & Build"}
+                                <Rocket className="mr-1.5 h-4 w-4" />{createConversationMutation.isPending && createConversationMutation.variables?.key === entry.key ? "Opening…" : "Open & Build"}
                               </Button>
                             )
                           ) : entry.publishedApps[0] ? (

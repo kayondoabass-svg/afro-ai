@@ -70,12 +70,15 @@ export default function LoginPage() {
   }, [now, loginLock, signupLock]);
 
   function preserveRef() {
-    if (refCode) sessionStorage.setItem("ref_code", refCode);
+    if (refCode) { try { sessionStorage.setItem("ref_code", refCode); } catch { /* storage blocked */ } }
   }
 
   function redirectAfterAuth() {
-    const stored = sessionStorage.getItem("after_login_redirect");
-    if (stored) sessionStorage.removeItem("after_login_redirect");
+    let stored: string | null = null;
+    try {
+      stored = sessionStorage.getItem("after_login_redirect");
+      if (stored) sessionStorage.removeItem("after_login_redirect");
+    } catch { /* storage blocked: default destination */ }
     // Default to /chat (the main product surface) rather than "/" so users
     // see proof of being logged in instead of bouncing back to the marketing
     // landing page.
@@ -232,7 +235,8 @@ export default function LoginPage() {
     preserveRef();
     // Forward the post-login destination to the Worker so OAuth lands on the
     // same page as the email/password flow (sanitized server-side).
-    const stored = sessionStorage.getItem("after_login_redirect");
+    let stored: string | null = null;
+    try { stored = sessionStorage.getItem("after_login_redirect"); } catch { /* storage blocked */ }
     let url = `${AUTH_BASE}/${provider}/start`;
     const dest = authDestination(stored);
     const target = `${window.location.origin}${dest}`;

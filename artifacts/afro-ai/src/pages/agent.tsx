@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,6 +39,8 @@ import "./agent.css";
 import { NewChatEntry } from "@/components/new-chat-entry";
 import { NEW_CHAT_EVENT } from "@/lib/chat-entry";
 import { DailyQuotaError, inspectQuota } from "@/lib/quota-response";
+import { openProjectWorkspace, resolveConversationWorkspace, type ProjectWorkspace } from "@workspace/api-client-react";
+import { decideConversation, decideProject, isStructuredEditorRequired } from "@/lib/workspace-routing";
 
 // ---------- Types ----------
 
@@ -238,6 +240,8 @@ export default function AgentPage() {
     if (!working && activeProjectId) void qc.invalidateQueries({ queryKey: ["/api/projects", activeProjectId, "preview"] });
   }, [working, activeProjectId, qc]);
   useEffect(() => { setProjectUsage(null); setProviderNotice(null); }, [conversationId]);
+  const [workspaceError, setWorkspaceError] = useState<{ message: string; retry?: () => void; editorHref?: string } | null>(null);
+  const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const conversationRef = useRef<number | null>(null);
   conversationRef.current = conversationId;
   const loadSequenceRef = useRef(0);
@@ -418,45 +422,45 @@ export default function AgentPage() {
     }
     if (initialProjectLoadStartedRef.current) return;
     initialProjectLoadStartedRef.current = true;
+    setWorkspaceError(null);
     const initialSequence = loadSequenceRef.current;
     let cancelled = false;
     (async () => {
       try {
         if (conversationParam && Number(conversationParam) > 0) {
+          // loadConversation resolves the canonical workspace first (structured -> manual editor).
           await loadConversation(Number(conversationParam));
           return;
         }
         if (projectIdParam) {
           const pid = parseInt(projectIdParam);
-          const res = await fetch(`/api/conversations/project/${pid}`, { credentials: "include" });
-          if (!cancelled && res.ok) {
-            const list: any[] = await res.json();
-            if (cancelled || initialSequence !== loadSequenceRef.current) return;
-            if (Array.isArray(list) && list.length > 0) {
-              // Newest first if backend already sorts; otherwise pick by createdAt desc
-              const sorted = [...list].sort((a, b) =>
-                new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-              );
-              const latest = sorted[0];
-              if (latest?.id) {
-                resumedExistingRef.current = true;
-                // Mark initial-description as already handled so it never repopulates
-                initialDescriptionSentRef.current = true;
-                await loadConversation(latest.id, pid);
-                return;
-              }
-            }
+          let result: { ws?: ProjectWorkspace; error?: unknown };
+          try { result = { ws: await openProjectWorkspace(pid) }; } catch (error) { result = { error }; }
+          if (cancelled || initialSequence !== loadSequenceRef.current) return;
+          const outcome = decideProject(result);
+          if (outcome.kind === "navigate") { setLocation(outcome.href, { replace: true }); return; }
+          if (outcome.kind === "chat") {
+            resumedExistingRef.current = true;
+            initialDescriptionSentRef.current = true;
+            await loadConversation(outcome.conversationId, outcome.projectId ?? pid, true);
+            return;
           }
+          // Read failure: never create a duplicate conversation for an existing project.
+          setWorkspaceError({
+            message: `${t("ws.projectOpenFailed")}. ${outcome.message}`,
+            retry: () => { initialProjectLoadStartedRef.current = false; setWorkspaceRetry(n => n + 1); },
+          });
+          return;
         }
         if (cancelled) return;
         await ensureConversation();
       } catch {
-        if (!cancelled) await ensureConversation();
+        if (!cancelled && !projectIdParam && !conversationParam) await ensureConversation();
       }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectIdParam, conversationParam, projectBlocked]);
+  }, [projectIdParam, conversationParam, projectBlocked, workspaceRetry]);
 
   // Pre-fill (don't auto-send) the initial description from URL so the user
   // can review/edit it before pressing Send. Skipped when an existing
@@ -663,6 +667,13 @@ export default function AgentPage() {
       });
       if (!res.ok || !res.body) {
         const errorText = await res.text().catch(() => "");
+        if (isStructuredEditorRequired(res.status, errorText)) {
+          setMessages(m => m.filter(x => x.id !== userMsg.id));
+          setInput(text);
+          setRequestActivity(null);
+          setWorkspaceError({ message: t("ws.structuredRequired"), editorHref: `/template-builder?site=${convoId}` });
+          return;
+        }
         if (inspectQuota(res, errorText)) throw new DailyQuotaError("Your daily allowance is used up.");
         let detail = errorText;
         try { detail = JSON.parse(errorText).message || JSON.parse(errorText).error || errorText; } catch {}
@@ -883,8 +894,24 @@ export default function AgentPage() {
 
   // ---------- History ----------
 
-  const loadConversation = async (id: number, knownProjectId?: number | null) => {
+  const loadConversation = async (id: number, knownProjectId?: number | null, alreadyResolved = false) => {
     const sequence = ++loadSequenceRef.current;
+    if (!alreadyResolved) {
+      let result: { ws?: ProjectWorkspace; error?: unknown };
+      try { result = { ws: await resolveConversationWorkspace(id) }; } catch (error) { result = { error }; }
+      if (sequence !== loadSequenceRef.current) return;
+      const outcome = decideConversation(result);
+      if (outcome.kind === "navigate") { setHistoryOpen(false); setLocation(outcome.href, { replace: !!conversationParam }); return; }
+      if (outcome.kind === "error") {
+        // Nothing is loaded from an unverified conversation; offer a visible retry.
+        setHistoryOpen(false);
+        setWorkspaceError({ message: `${t("ws.openFailed")} ${outcome.message}`, retry: () => { setWorkspaceError(null); void loadConversation(id, knownProjectId); } });
+        return;
+      }
+      setWorkspaceError(null);
+      if (outcome.conversationId !== id) id = outcome.conversationId;
+      knownProjectId = outcome.projectId;
+    }
     try {
       const res = await fetch(`/api/conversations/${id}`, { credentials: "include" });
       if (!res.ok) throw new Error(t("chat.errFailedLoad"));
@@ -1439,6 +1466,11 @@ export default function AgentPage() {
         {setupBlocked && <Button size="sm" variant="ghost" className="ml-2" onClick={() => setLocation("/dashboard")}>Back to dashboard</Button>}
       </div>}
 
+      {workspaceError && <div className="shrink-0 border-b border-red-500/30 bg-red-500/5 px-4 py-3 text-xs text-zinc-200 md:col-span-2 md:row-start-2 flex flex-wrap items-center gap-2" role="alert" data-testid="alert-workspace-error">
+        <span className="flex-1 min-w-[12rem]">{workspaceError.message}</span>
+        {workspaceError.editorHref && <Button size="sm" variant="outline" asChild><Link href={workspaceError.editorHref} data-testid="link-back-to-editor">{t("ws.backToEditor")}</Link></Button>}
+        {workspaceError.retry && <Button size="sm" variant="outline" onClick={workspaceError.retry} data-testid="button-retry-workspace">{t("ws.retry")}</Button>}
+      </div>}
       <div className="flex shrink-0 border-b border-zinc-800 bg-[#171923] px-2 py-1.5 md:hidden" role="group" aria-label="Workspace view">
         {(["chat", "preview"] as const).map(view => <button key={view} type="button" aria-pressed={workspaceMobileView === view} onClick={() => setWorkspaceMobileView(view)} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold capitalize ${workspaceMobileView === view ? "bg-amber-200 text-zinc-950" : "text-zinc-400 hover:text-zinc-100"}`}>{view === "chat" ? "Chat" : "Preview"}</button>)}
         <button type="button" onClick={() => setProjectPanelOpen(true)} className="flex-1 rounded-md px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100" data-testid="button-mobile-files">{projectProposal ? "Review" : "Files"}</button>

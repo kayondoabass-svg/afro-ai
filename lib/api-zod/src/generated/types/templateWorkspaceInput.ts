@@ -14,4 +14,8 @@ export interface TemplateWorkspaceInput {
      */
   name: string;
   template: TemplateWorkspaceInputTemplate;
+  starterId?: string;
+  /** @maxLength 120000 */
+  manifestJson?: string;
+  importKey?: string;
 }

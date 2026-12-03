@@ -10,7 +10,7 @@ vi.mock("../storage", () => ({ storage: {
   getForm: vi.fn(async () => state.form),
 } }));
 vi.mock("../replit_integrations/chat/storage", () => ({ chatStorage: { getConversation: vi.fn(async () => ({ id: 7, projectId: 11, userId: state.owner })) } }));
-vi.mock("../app-management", () => ({ lockProject: vi.fn(async () => vi.fn(async () => {})) }));
+vi.mock("../app-management", () => ({ lockProject: vi.fn(async () => vi.fn(async () => {})), getAppLibrary: vi.fn(async () => ({ apps: [] })) }));
 vi.mock("../project-files", async () => {
   const { ProjectFileError } = await import("../project-file-policy");
   return { ProjectFileError,
@@ -19,8 +19,9 @@ vi.mock("../project-files", async () => {
       return "7";
     }),
     listProjectFiles: vi.fn(async () => state.files),
-    saveProjectFiles: vi.fn(async (_owner, _id, input) => {
-      state.files = [...new Map([...state.files, ...input].map(f => [f.path, f])).values()];
+    replaceProjectFilesIfUnchanged: vi.fn(async (_owner, _id, before, input) => {
+      if (JSON.stringify(before) !== JSON.stringify(state.files)) throw new ProjectFileError(409, "workspace changed");
+      state.files = input;
       return state.files;
     }),
   };

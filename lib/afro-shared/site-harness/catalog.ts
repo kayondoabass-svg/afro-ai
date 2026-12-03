@@ -20,6 +20,7 @@ const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 export const siteManifestSchema = z.object({
   version: z.literal(1),
   template: z.enum(["business", "portfolio", "restaurant", "services", "community"]),
+  starterId: z.string().regex(/^[a-z][a-z0-9-]{0,60}$/).optional(),
   name: text(80),
   palette: z.enum(["forest", "ocean", "plum", "sand", "midnight"]),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -58,6 +59,46 @@ export function createSite(template: SiteManifest["template"], name: string): Si
     sections: ["hero", "features", "contact"],
     features: [{ title: "What we offer", text: "Add your first service or highlight." }, { title: "How we work", text: "Explain what customers can expect." }, { title: "Why it matters", text: "Tell your visitors what makes your work different." }],
     images: [], posts: [],
+  });
+}
+// The existing 21-template library uses the same bounded renderer, not another
+// document format. Integrations are disclosed rather than simulated in HTML.
+export const starters = [
+  { id: "restaurant", category: "Business", title: "Restaurant", template: "restaurant", summary: "Menu, opening hours and directions.", integration: "Ordering, reservations and payments need connected services." },
+  { id: "salon-barbershop", category: "Business", title: "Salon & Barbershop", template: "services", summary: "Services, prices and a style gallery.", integration: "Appointment scheduling needs a connected booking service." },
+  { id: "retail-shop", category: "Business", title: "Retail Shop", template: "business", summary: "Product highlights and shop information.", integration: "Live inventory and checkout need connected services." },
+  { id: "farm-agribusiness", category: "Business", title: "Farm & Agribusiness", template: "business", summary: "Produce, seasonal information and buyer enquiries.", integration: "Enquiry collection needs an active form." },
+  { id: "transport-logistics", category: "Business", title: "Transport & Logistics", template: "services", summary: "Routes, fleet and service information.", integration: "Fare calculations and bookings need connected services." },
+  { id: "hotel-guesthouse", category: "Business", title: "Hotel & Guesthouse", template: "services", summary: "Rooms, rates and visitor information.", integration: "Availability, booking and payments need connected services." },
+  { id: "fashion-store", category: "E-Commerce", title: "Fashion Store", template: "business", summary: "Collection highlights and a lookbook.", integration: "Cart, checkout and stock need connected commerce services." },
+  { id: "electronics-shop", category: "E-Commerce", title: "Electronics Shop", template: "business", summary: "Product specifications and service highlights.", integration: "Comparison tools, credit and payments need connected services." },
+  { id: "food-delivery", category: "E-Commerce", title: "Food Delivery", template: "restaurant", summary: "Menu highlights and delivery area information.", integration: "Orders, tracking and payments need connected services." },
+  { id: "crafts-art-market", category: "E-Commerce", title: "Crafts & Art Market", template: "portfolio", summary: "Craft collections and the makers' stories.", integration: "Custom orders, shipping and checkout need connected services." },
+  { id: "photography", category: "Portfolio", title: "Photography", template: "portfolio", summary: "A selected-work gallery and package information.", integration: "Client booking needs a connected service." },
+  { id: "design-studio", category: "Portfolio", title: "Design Studio", template: "portfolio", summary: "Selected projects, process and studio information.", integration: "Enquiry collection needs an active form." },
+  { id: "music-artist", category: "Portfolio", title: "Music Artist", template: "portfolio", summary: "Releases, artist information and event highlights.", integration: "Streaming players and bookings need connected services." },
+  { id: "writer-blogger", category: "Portfolio", title: "Writer & Blogger", template: "portfolio", summary: "Author information and editable static articles.", integration: "Newsletter subscriptions and a live CMS need connected services." },
+  { id: "church-ministry", category: "Community", title: "Church & Ministry", template: "community", summary: "Service information, mission and announcements.", integration: "Donations and sermon streaming need connected services." },
+  { id: "school-academy", category: "Community", title: "School & Academy", template: "community", summary: "Courses, admissions information and school news.", integration: "Parent portals and fee payments need connected services." },
+  { id: "ngo-charity", category: "Community", title: "NGO & Charity", template: "community", summary: "Mission, impact stories and volunteering information.", integration: "Volunteer registration and donations need connected services." },
+  { id: "sports-club", category: "Community", title: "Sports Club", template: "community", summary: "Team information, event highlights and a gallery.", integration: "Live results and membership registration need connected services." },
+  { id: "wedding", category: "Events", title: "Wedding", template: "community", summary: "Celebration details, venue information and photos.", integration: "RSVP collection and gift registries need connected services." },
+  { id: "conference-summit", category: "Events", title: "Conference & Summit", template: "business", summary: "Agenda, speaker highlights and venue information.", integration: "Ticket sales and registration need connected services." },
+  { id: "festival-concert", category: "Events", title: "Festival & Concert", template: "portfolio", summary: "Lineup highlights, venue details and event information.", integration: "Ticket sales and live schedules need connected services." },
+] as const;
+export function createStarter(starterId: string, name: string): SiteManifest {
+  const starter = starters.find(s => s.id === starterId);
+  if (!starter) throw new Error("Choose a template from the existing library.");
+  const m = createSite(starter.template, name);
+  const i = starters.indexOf(starter);
+  return siteManifestSchema.parse({
+    ...m, starterId, headline: name, subtitle: starter.summary,
+    palette: (["forest", "ocean", "plum", "sand", "midnight"] as const)[i % 5],
+    header: i % 2 ? "centered" : "action", footer: i % 2 ? "columns" : "simple",
+    featureLayout: (["cards", "list", "grid"] as const)[i % 3],
+    sections: starter.category === "Portfolio" ? ["hero", "gallery", "features", "blog", "contact"] : ["hero", "features", "gallery", "contact"],
+    features: [{ title: "Discover", text: starter.summary }, { title: "Our story", text: `Tell visitors about ${name}.` }, { title: "Get in touch", text: "Add your contact details and next steps." }],
+    images: [{ id: starter.category === "Portfolio" ? "orbit" : starter.category === "Community" ? "landscape" : "architecture", alt: `${starter.title} illustration` }],
   });
 }
 export const stockIllustrations = [

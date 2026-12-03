@@ -4,6 +4,9 @@ import express from "express";
 import type { Server } from "node:http";
 import AdmZip from "adm-zip";
 import { ProjectFileError } from "../project-file-policy";
+vi.mock("../workspace-continuity", () => ({ projectWorkspace: vi.fn(), conversationWorkspace: vi.fn() }));
+vi.mock("./proposal", () => ({ proposeTemplateSuggestion: vi.fn() }));
+vi.mock("../replit_integrations/quota", () => ({ aiQuotaGuard: () => (_req: any, _res: any, next: any) => next() }));
 
 vi.mock("../replit_integrations/auth/replitAuth", () => ({
   isAuthenticated: (req: any, res: any, next: any) => {

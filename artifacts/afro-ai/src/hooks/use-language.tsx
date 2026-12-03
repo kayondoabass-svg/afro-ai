@@ -1,6 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import { translations, languages, countryToLanguage, type LanguageCode } from "@/lib/translations";
 import { authHomeTranslations } from "@/lib/auth-home-translations";
+import { workspaceTranslationsEn } from "@/lib/workspace-translations";
+
+// Storage can throw (blocked cookies, private mode). Never let that crash the app shell.
+function readLang(): string | null { try { return window.localStorage.getItem("africa-ai-lang"); } catch { return null; } }
+function writeLang(code: string) { try { window.localStorage.setItem("africa-ai-lang", code); } catch { /* ignore */ } }
 
 type TranslationParams = Record<string, string | number>;
 
@@ -12,7 +17,7 @@ interface LanguageContextType {
 
 function lookup(language: LanguageCode, key: string): string | undefined {
   if (key === "auth.backHome") return authHomeTranslations[language] ?? authHomeTranslations.en;
-  return translations[language]?.[key] ?? translations.en[key];
+  return translations[language]?.[key] ?? translations.en[key] ?? workspaceTranslationsEn[key];
 }
 
 function interpolate(template: string, params?: TranslationParams): string {
@@ -54,14 +59,14 @@ async function detectCountryLanguage(): Promise<LanguageCode> {
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<LanguageCode>(() => {
-    const saved = localStorage.getItem("africa-ai-lang");
+    const saved = readLang();
     if (saved && saved in translations) return saved as LanguageCode;
     return "en";
   });
   const [detected, setDetected] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("africa-ai-lang");
+    const saved = readLang();
     // Hydrate from server profile if logged-in (overrides localStorage on first load)
     fetch("/api/auth/user", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -69,14 +74,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         const serverLang = user?.preferredLanguage as LanguageCode | undefined;
         if (serverLang && serverLang in translations) {
           setLanguageState(serverLang);
-          localStorage.setItem("africa-ai-lang", serverLang);
+          writeLang(serverLang);
           setDetected(true);
           return;
         }
         if (!saved) {
           detectCountryLanguage().then((code) => {
             setLanguageState(code);
-            localStorage.setItem("africa-ai-lang", code);
+            writeLang(code);
             setDetected(true);
           });
         } else {
@@ -87,7 +92,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         if (!saved) {
           detectCountryLanguage().then((code) => {
             setLanguageState(code);
-            localStorage.setItem("africa-ai-lang", code);
+            writeLang(code);
             setDetected(true);
           });
         } else {
@@ -104,7 +109,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = useCallback((code: LanguageCode) => {
     setLanguageState(code);
-    localStorage.setItem("africa-ai-lang", code);
+    writeLang(code);
     // Best-effort persist to server profile (silent on failure / when logged out)
     fetch("/api/auth/user/language", {
       method: "PATCH",

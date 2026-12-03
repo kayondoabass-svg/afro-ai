@@ -55,6 +55,50 @@ export interface TemplateWorkspaceInput {
      */
   name: string;
   template: TemplateWorkspaceInputTemplate;
+  starterId?: string;
+  /** @maxLength 120000 */
+  manifestJson?: string;
+  importKey?: string;
+}
+
+export type ProjectWorkspaceEditor = typeof ProjectWorkspaceEditor[keyof typeof ProjectWorkspaceEditor];
+
+
+export const ProjectWorkspaceEditor = {
+  structured: 'structured',
+  legacy: 'legacy',
+  fullstack: 'fullstack',
+  mobile: 'mobile',
+} as const;
+
+export interface ProjectWorkspace {
+  projectId: number;
+  conversationId: number;
+  editor: ProjectWorkspaceEditor;
+  href: string;
+  name: string;
+  revision?: string;
+  publishedUrl?: string;
+}
+
+export interface TemplateSuggestionInput {
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  instruction: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  expectedRevision: string;
+}
+
+export interface TemplateSuggestion {
+  projectId: number;
+  conversationId: number;
+  expectedRevision: string;
+  manifestJson: string;
 }
 
 export interface TemplateWorkspace {
@@ -83,6 +127,7 @@ export interface TemplateSiteDocument {
   manifestJson: string;
   revision: string;
   html: string;
+  publishedUrl?: string;
   formAction?: string;
   warnings: string[];
   aiRequests: number;

@@ -19,6 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { ArrowRight, Folder, Globe, Plus, Rocket, Sparkles } from "lucide-react";
 import afroLogo from "@assets/IMG_5719_1771852498362.png";
+import { openProjectWorkspace } from "@workspace/api-client-react";
+import { workspaceHref } from "@/lib/workspace-routing";
 import { FULLSTACK_SOURCE_NOTICE, isSetupBlocked, projectChatUrl, projectRequestError } from "@/lib/fullstack-project";
 
 export default function DashboardPage() {
@@ -106,6 +108,14 @@ export default function DashboardPage() {
       });
     },
   });
+  const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const openEntry = async (entry: AppLibraryResponse["apps"][number]) => {
+    if (!entry.project || isSetupBlocked(entry.project) || entry.project.status === "deletion-pending") { navigate("/deployments"); return; }
+    setOpeningKey(entry.key);
+    try { navigate(workspaceHref(await openProjectWorkspace(entry.project.id))); }
+    catch (err) { toast({ title: "Could not open project", description: (err as Error).message, variant: "destructive" }); }
+    finally { setOpeningKey(null); }
+  };
   const onSubmit = (data: { name: string; description: string; type: string }) => {
     if (data.type === "fullstack" && !canCreateFullstack) {
       toast({ title: "Full-stack access required", description: accessExplanation, variant: "destructive" });
@@ -141,7 +151,7 @@ export default function DashboardPage() {
               {entries.slice(0, 4).map((entry) => {
                 const projectName = entry.project?.name || entry.publishedApps[0]?.title || "Recovered app";
                 const live = entry.publishedApps.some((app) => app.appStatus === "active" && !["customer-unpublished", "deletion-pending", "unpublish-pending"].includes(app.suspendReason || ""));
-                return <Link key={entry.key} href="/deployments" className="group block" data-testid={`card-recent-app-${entry.key}`}><Card className="h-full transition-colors group-hover:border-primary/40"><CardContent className="flex items-start gap-4 p-5"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${live ? "bg-emerald-500/10 text-emerald-500" : "bg-primary/10 text-primary"}`}>{live ? <Globe className="h-5 w-5" /> : <Rocket className="h-5 w-5" />}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{projectName}</h3><Badge variant="secondary" className="text-[10px]">{entry.publishedApps.length ? (live ? "Published" : "Offline") : "Draft"}</Badge></div><p className="mt-1 truncate text-sm text-muted-foreground">{entry.project?.description || entry.publishedApps[0]?.subdomain || "Open in My Apps to manage this project."}</p></div><ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" /></CardContent></Card></Link>;
+                return <button type="button" key={entry.key} onClick={() => void openEntry(entry)} disabled={openingKey === entry.key} aria-label={`Open ${projectName}`} className="group block w-full text-left disabled:opacity-60" data-testid={`card-recent-app-${entry.key}`}><Card className="h-full transition-colors group-hover:border-primary/40"><CardContent className="flex items-start gap-4 p-5"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${live ? "bg-emerald-500/10 text-emerald-500" : "bg-primary/10 text-primary"}`}>{live ? <Globe className="h-5 w-5" /> : <Rocket className="h-5 w-5" />}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-semibold">{projectName}</h3><Badge variant="secondary" className="text-[10px]">{entry.publishedApps.length ? (live ? "Published" : "Offline") : "Draft"}</Badge></div><p className="mt-1 truncate text-sm text-muted-foreground">{entry.project?.description || entry.publishedApps[0]?.subdomain || "Open in My Apps to manage this project."}</p></div><ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary" /></CardContent></Card></button>;
               })}
             </div> : <Card className="border-dashed"><CardContent className="p-8 text-center"><Sparkles className="mx-auto mb-3 h-7 w-7 text-primary" /><h3 className="font-semibold">{t("dashboard.noProjects")}</h3><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{t("dashboard.noProjectsDesc")}</p><Button className="mt-4" onClick={() => setShowNewProject(true)}>{t("dashboard.createFirst")}</Button></CardContent></Card>}
         </section>

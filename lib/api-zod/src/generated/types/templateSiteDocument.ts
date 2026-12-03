@@ -14,6 +14,7 @@ export interface TemplateSiteDocument {
   manifestJson: string;
   revision: string;
   html: string;
+  publishedUrl?: string;
   formAction?: string;
   warnings: string[];
   aiRequests: number;

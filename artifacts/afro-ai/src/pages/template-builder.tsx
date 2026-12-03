@@ -5,10 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetTemplateSiteCatalog, useListTemplateSites, getListTemplateSitesQueryKey, useCreateTemplateSite,
   useGetTemplateSite, getGetTemplateSiteQueryKey, useSaveTemplateSite, getTemplateSite, getExportTemplateSiteUrl,
-  type TemplateSiteDocument,
+  proposeTemplateEdit, type TemplateSiteDocument,
 } from "@workspace/api-client-react";
 import {
-  templates, palettes, sectionTypes, stockIllustrations, illustrationData, createSite, type SiteManifest, type SiteResources,
+  templates, starters, createStarter, palettes, sectionTypes, stockIllustrations, illustrationData, createSite, type SiteManifest, type SiteResources,
 } from "@shared/site-harness/catalog";
 import { renderSite, checkSite } from "@shared/site-harness/render";
 import { useAuth } from "@/hooks/use-auth";
@@ -23,13 +23,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   ArrowDown, ArrowUp, Check, CloudUpload, Download, FileArchive, History, ImagePlus, Globe, Plus, Save, Trash2,
-  AlertTriangle, ShieldCheck, Monitor, Smartphone, FolderOpen, MessageSquare, Search, Loader2,
+  AlertTriangle, ShieldCheck, Monitor, Smartphone, FolderOpen, MessageSquare, Search, Loader2, LayoutTemplate, Wand2, X,
 } from "lucide-react";
+import { readDraft, writeDraft, clearDraft, newImportKey, ownerKey, downloadManifest, type DraftSlot } from "@/lib/template-draft-storage";
+import { deriveStatus, STATUS_KEY, diffManifest, checkSuggestion, type FieldChange } from "@/lib/template-status";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
+import { useLanguage } from "@/hooks/use-language";
+import { parseDraftFile, DRAFT_MAX_BYTES } from "@/lib/template-draft-storage";
 import {
   MAX_IMAGES, parseManifest, validateDraft, moveItem, newPostId, sameManifest, parseSseChunk, slugify, isConflict, errorMessage,
 } from "@/lib/template-builder";
 
-type Tpl = SiteManifest["template"];
 type ProjectAsset = { id: string; alt: string };
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -63,23 +67,47 @@ export default function TemplateBuilderPage() {
   const siteId = Number(new URLSearchParams(search).get("site")) || 0;
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
+  // Query keys are scoped by account so one user's cached workspace can never initialise another's editor.
+  const ownerScope = userKey || "anon";
+  const docKey = (id: number) => [...getGetTemplateSiteQueryKey(id), { owner: ownerScope }] as const;
+  const listKey = [...getListTemplateSitesQueryKey(), { owner: ownerScope }] as const;
   const catalog = useGetTemplateSiteCatalog();
-  const list = useListTemplateSites({ query: { enabled: !!user, queryKey: getListTemplateSitesQueryKey() } });
-  const doc = useGetTemplateSite(siteId, { query: { enabled: !!user && !!siteId, queryKey: getGetTemplateSiteQueryKey(siteId) } });
+  const list = useListTemplateSites({ query: { enabled: !!user, queryKey: listKey } });
+  const doc = useGetTemplateSite(siteId, { query: { enabled: !!user && !!siteId, queryKey: docKey(siteId) } });
   const createWs = useCreateTemplateSite();
   const saveWs = useSaveTemplateSite();
 
   const [draft, setDraft] = useState<SiteManifest | null>(null);
   const [saved, setSaved] = useState<SiteManifest | null>(null);
   const [revision, setRevision] = useState("");
+  const revisionRef = useRef(revision);
+  revisionRef.current = revision;
   const [conflictRevision, setConflictRevision] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [pickName, setPickName] = useState("");
   const initFor = useRef<string>("");
+  const params = new URLSearchParams(search);
+  const starterParam = params.get("starter");
+  const legacyTemplateParam = params.get("template");
+  const owner = ownerKey(userKey);
+  const slot: DraftSlot = { owner, site: siteId || "new" };
+  const importKeyRef = useRef<string>(newImportKey());
+  const [storageIssue, setStorageIssue] = useState<null | "too-large" | "blocked" | "invalid">(null);
+  const [conflictServer, setConflictServer] = useState<SiteManifest | null>(null);
+  const [anonImport, setAnonImport] = useState<SiteManifest | null>(null);
+  const [recovery, setRecovery] = useState<{ manifest: SiteManifest; baseRevision?: string } | null>(null);
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const [orphan, setOrphan] = useState<SiteManifest | null>(null);
+  // A draft held in memory when the account changes belongs to the previous owner; never persist it under the new one.
+  const renderOwner = useRef(owner);
+  const staleDraft = useRef(false);
+  if (renderOwner.current !== owner) { renderOwner.current = owner; staleDraft.current = draft !== null; }
+  if (draft === null) staleDraft.current = false;
+  const prevSiteRef = useRef(siteId);
 
   const dirty = !!draft && !sameManifest(draft, saved);
   const dirtyRef = useRef(dirty);
@@ -89,32 +117,119 @@ export default function TemplateBuilderPage() {
   const prevUser = useRef(userKey);
   useEffect(() => {
     if (prevUser.current !== userKey) {
+      // Flush the previous owner's in-memory draft to their own slot; if storage is blocked keep it in memory for download.
+      const old = draftRef.current;
+      const oldSlot: DraftSlot = { owner: ownerKey(prevUser.current), site: prevSiteRef.current || "new" };
+      if (old && (dirtyRef.current || !prevSiteRef.current)) {
+        const res = writeDraft(oldSlot, old, { importKey: importKeyRef.current, baseRevision: revisionRef.current || undefined });
+        if (!res.ok) setOrphan(old);
+      }
+      const oldScope = prevUser.current || "anon";
+      qc.removeQueries({ predicate: q => q.queryKey.some(k => !!k && typeof k === "object" && (k as { owner?: string }).owner === oldScope) });
       prevUser.current = userKey;
       initFor.current = "";
       setDraft(null); setSaved(null); setRevision(""); setConflictRevision(null); setSaveError(null);
+      setConflictServer(null); setRecovery(null); setAnonImport(null); setPublishedUrl(null); setAi(null);
+      importKeyRef.current = newImportKey();
       lastGood.current = { html: "", warnings: [] };
-      if (siteId) navigate("/template-builder", { replace: true });
+      dirtyRef.current = false;
+      if (siteId) { allowNav(); navigate("/template-builder", { replace: true }); }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey, siteId, navigate]);
+  useEffect(() => { prevSiteRef.current = siteId; });
 
   // Initialise draft once per (account, workspace). Later refetches never overwrite the draft.
   useEffect(() => {
     const d = doc.data;
-    if (!d || !siteId || d.conversationId !== siteId) return;
+    if (!d || !siteId || d.conversationId !== siteId || !userKey || prevUser.current !== userKey) return;
     const key = `${userKey}:${siteId}`;
     if (initFor.current === key) return;
     const m = parseManifest(d.manifestJson);
-    if (!m) { setSaveError("The saved workspace could not be read."); return; }
+    if (!m) { setSaveError(t("ws.openFailed")); return; }
     initFor.current = key;
     setDraft(m); setSaved(m); setRevision(d.revision); setConflictRevision(null); setSaveError(null);
+    setPublishedUrl(d.publishedUrl || null);
+    // Unsaved local edits for this workspace (from a failed save, conflict or reload) are offered, never auto-applied.
+    const local = readDraft({ owner: ownerKey(userKey), site: siteId });
+    if (local && !sameManifest(local.manifest, m)) setRecovery({ manifest: local.manifest, baseRevision: local.baseRevision });
+    else if (local) clearDraft({ owner: ownerKey(userKey), site: siteId });
   }, [doc.data, siteId, userKey]);
 
-  // Unsaved navigation guard.
+  // Local (not yet created) draft: restore from this owner's slot, a starter link, or a legacy preset link.
+  const localInit = useRef("");
+  const lastSiteForLocal = useRef(siteId);
+  const keepMemoryDraft = useRef(false);
   useEffect(() => {
-    const h = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-  }, []);
+    const cameFromLocal = lastSiteForLocal.current === 0 || keepMemoryDraft.current;
+    if (!siteId) keepMemoryDraft.current = false;
+    lastSiteForLocal.current = siteId;
+    if (siteId) return;
+    const key = `${owner}:${starterParam || ""}:${legacyTemplateParam || ""}`;
+    if (localInit.current === key) return;
+    localInit.current = key;
+    const stored = readDraft({ owner, site: "new" });
+    // The in-memory local draft is newer than storage (debounced or blocked); never wipe it silently.
+    const memory = cameFromLocal && !staleDraft.current ? draftRef.current : null;
+    const local = memory ? { manifest: memory, importKey: importKeyRef.current } : stored;
+    if (owner !== "anon") {
+      const anon = readDraft({ owner: "anon", site: "new" });
+      if (anon) setAnonImport(anon.manifest);
+    }
+    const starter = starterParam && starters.find(x => x.id === starterParam);
+    const legacy = !starter && legacyTemplateParam && templates.find(x => x.id === legacyTemplateParam);
+    if (starter && !(local && local.manifest.starterId === starter.id)) {
+      if (local && !window.confirm(t("tpl.replaceLocalConfirm"))) {
+        if (!memory) { setDraft(local.manifest); importKeyRef.current = local.importKey; }
+        return;
+      }
+      importKeyRef.current = newImportKey();
+      setDraft(createStarter(starter.id, starter.title));
+    } else if (legacy && !local) {
+      importKeyRef.current = newImportKey();
+      setDraft(createSite(legacy.id, `${legacy.label} site`));
+    } else if (local && !memory) {
+      setDraft(local.manifest); importKeyRef.current = local.importKey;
+    }
+  }, [siteId, owner, starterParam, legacyTemplateParam]);
+
+  // Persist drafts locally: always for local drafts, and for unsaved edits of a saved workspace.
+  // Writes are debounced; pendingWrite lets sign-in, pagehide and unmount flush the last edits.
+  const pendingWrite = useRef<null | (() => void)>(null);
+  const flushDraft = useCallback(() => { const w = pendingWrite.current; pendingWrite.current = null; w?.(); }, []);
+  useEffect(() => {
+    if (!draft || staleDraft.current) return;
+    const s0: DraftSlot = { ...slot };
+    const write = () => {
+      if (siteId && !dirty) { clearDraft(s0); setStorageIssue(null); return; }
+      const res = writeDraft(s0, draft, { importKey: importKeyRef.current, baseRevision: revision || undefined });
+      setStorageIssue(res.ok ? null : res.reason === "invalid" ? null : res.reason);
+    };
+    pendingWrite.current = write;
+    const timer = window.setTimeout(flushDraft, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty, siteId, owner, revision]);
+  useEffect(() => {
+    const onHide = () => flushDraft();
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => { window.removeEventListener("pagehide", onHide); document.removeEventListener("visibilitychange", onHide); flushDraft(); };
+  }, [flushDraft]);
+
+  const allowNav = useUnsavedGuard(dirty || (!siteId && !!draft && !!storageIssue), () => window.confirm(t("tpl.leaveConfirm")));
+
+  // When the workspace in the URL changes (after navigation actually happened), reset per-workspace state.
+  // Transitions we started ourselves with a draft to keep (create, import) set preserveNextSite.
+  const preserveNextSite = useRef(false);
+  const lastSiteForReset = useRef(siteId);
+  useEffect(() => {
+    if (lastSiteForReset.current === siteId) return;
+    lastSiteForReset.current = siteId;
+    if (preserveNextSite.current) { preserveNextSite.current = false; return; }
+    if (!siteId) return; // local-draft init effect handles /template-builder
+    initFor.current = ""; setDraft(null); setSaved(null); setRevision(""); setRecovery(null); setConflictServer(null); setConflictRevision(null); setSaveError(null); setAi(null);
+  }, [siteId]);
 
   useEffect(() => {
     document.title = "Template Builder — Afro AI | Build a website without AI credits";
@@ -124,20 +239,11 @@ export default function TemplateBuilderPage() {
     return () => { if (prev != null) meta?.setAttribute("content", prev); };
   }, []);
 
-  const confirmLeave = () => !dirtyRef.current || window.confirm("You have unsaved changes. Leave them behind?");
-
   const openSite = (id: number) => {
-    if (id === siteId || !confirmLeave()) return;
-    initFor.current = ""; setDraft(null); setSaved(null);
+    if (id === siteId) return;
+    // The navigation guard asks (once) and may cancel; state is reset only once the URL really changes.
+    flushDraft();
     navigate(`/template-builder?site=${id}`);
-  };
-
-  const startLocal = (t: Tpl) => {
-    if (!confirmLeave()) return;
-    const name = pickName.trim() || templates.find(x => x.id === t)!.label + " site";
-    initFor.current = ""; setSaved(null); setRevision("");
-    setDraft(createSite(t, name.slice(0, 80)));
-    if (siteId) navigate("/template-builder");
   };
 
   const resources: SiteResources = useMemo(() => ({
@@ -159,19 +265,50 @@ export default function TemplateBuilderPage() {
   }, [draft, resources, issues.length]);
 
   const update = (patch: Partial<SiteManifest>) => setDraft(d => (d ? { ...d, ...patch } : d));
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const importingAnon = useRef(false);
+
+  // ---- optional AI suggestion on the same saved workspace ----
+  const [aiInstruction, setAiInstruction] = useState("");
+  const [ai, setAi] = useState<null | { state: "asking" } | { state: "review"; manifest: SiteManifest; changes: FieldChange[] } | { state: "error"; message: string }>(null);
+  const askAi = async () => {
+    if (!draft || !siteId || dirty || !revision || ai?.state === "asking") return;
+    const instruction = aiInstruction.trim();
+    if (instruction.length < 3) return;
+    const draftAtRequest = draft; const revisionAtRequest = revision;
+    setAi({ state: "asking" });
+    try {
+      // Single request, no automatic retries. The server returns a proposal only; nothing is saved.
+      const res = await proposeTemplateEdit(siteId, { instruction: instruction.slice(0, 2000), expectedRevision: revisionAtRequest });
+      const check = checkSuggestion({ response: res, siteId, revisionAtRequest, currentRevision: revisionRef.current, draftAtRequest, currentDraft: draftRef.current });
+      setAi(check.ok ? { state: "review", manifest: check.manifest, changes: check.changes } : { state: "error", message: check.reason });
+    } catch (err) {
+      setAi({ state: "error", message: isConflict(err) ? t("tpl.ai.stale") : errorMessage(err) });
+    }
+  };
+  const applyAi = () => {
+    if (ai?.state !== "review") return;
+    if (!draftRef.current || !sameManifest(draftRef.current, saved) ) { setAi({ state: "error", message: t("tpl.ai.draftChanged") }); return; }
+    setDraft(ai.manifest); setAi(null); setAiInstruction("");
+    toast({ title: t("tpl.ai.applied"), description: t("tpl.ai.appliedDesc") });
+  };
 
   const applySaved = (res: TemplateSiteDocument, sent: SiteManifest) => {
-    qc.setQueryData(getGetTemplateSiteQueryKey(res.conversationId), res);
-    qc.invalidateQueries({ queryKey: getListTemplateSitesQueryKey() });
+    qc.setQueryData(docKey(res.conversationId), res);
+    qc.invalidateQueries({ queryKey: listKey });
     setRevision(res.revision);
-    setSaved(parseManifest(res.manifestJson) ?? sent);
-    setConflictRevision(null); setSaveError(null);
+    const confirmed = parseManifest(res.manifestJson) ?? sent;
+    setSaved(confirmed);
+    if (draftRef.current && sameManifest(draftRef.current, confirmed)) clearDraft({ owner, site: res.conversationId });
+    if (res.publishedUrl !== undefined) setPublishedUrl(res.publishedUrl || null);
+    setConflictRevision(null); setConflictServer(null); setSaveError(null);
     setLastSavedAt(new Date().toLocaleTimeString());
   };
 
   const save = async (expected = revision) => {
     if (!draft || !siteId) return;
-    if (issues.length) { setSaveError("Fix the highlighted fields before saving."); return; }
+    if (issues.length) { setSaveError(t("tpl.fixFields")); return; }
     const sent = draft;
     setBusy("save"); setSaveError(null);
     try {
@@ -183,37 +320,47 @@ export default function TemplateBuilderPage() {
         try {
           const latest = await getTemplateSite(siteId);
           setConflictRevision(latest.revision);
-        } catch { setConflictRevision(""); }
-        setSaveError("This workspace changed somewhere else. Your draft is kept.");
+          setConflictServer(parseManifest(latest.manifestJson));
+        } catch { setConflictRevision(""); setConflictServer(null); }
+        setSaveError(t("tpl.conflict"));
       } else setSaveError(errorMessage(err));
     } finally { setBusy(null); }
   };
 
   const loadLatest = async () => {
     if (!window.confirm("Replace your draft with the latest saved version?")) return;
-    const latest = await qc.fetchQuery({ queryKey: getGetTemplateSiteQueryKey(siteId), queryFn: () => getTemplateSite(siteId) });
+    const latest = await qc.fetchQuery({ queryKey: docKey(siteId), queryFn: () => getTemplateSite(siteId) });
     const m = parseManifest(latest.manifestJson);
-    if (m) { setDraft(m); setSaved(m); setRevision(latest.revision); setConflictRevision(null); setSaveError(null); }
+    if (m) { setDraft(m); setSaved(m); setRevision(latest.revision); setConflictRevision(null); setConflictServer(null); setSaveError(null); clearDraft(slot); }
   };
 
   const createWorkspace = async () => {
     if (!draft) return;
+    if (issues.length) { setSaveError(t("tpl.fixFields")); return; }
     setBusy("create"); setSaveError(null);
+    const sent = draft;
+    const fromSlot: DraftSlot = { owner: importingAnon.current ? "anon" : owner, site: "new" };
+    // Persist first so a failed/duplicated request can be retried with the same importKey.
+    writeDraft({ owner, site: "new" }, sent, { importKey: importKeyRef.current });
     try {
-      const created = await createWs.mutateAsync({ data: { name: draft.name, template: draft.template } });
-      const sent = draft;
-      let final = created;
-      if (!sameManifest(parseManifest(created.manifestJson), sent) && !validateDraft(sent).length) {
-        final = await saveWs.mutateAsync({ conversationId: created.conversationId, data: { manifestJson: JSON.stringify(sent), expectedRevision: created.revision } });
-      }
-      qc.setQueryData(getGetTemplateSiteQueryKey(final.conversationId), final);
-      qc.invalidateQueries({ queryKey: getListTemplateSitesQueryKey() });
+      // Entire draft in one request; the stable importKey makes retries idempotent server-side.
+      const final = await createWs.mutateAsync({ data: {
+        name: sent.name, template: sent.template, starterId: sent.starterId,
+        manifestJson: JSON.stringify(sent), importKey: importKeyRef.current,
+      } });
+      clearDraft({ owner, site: "new" }); clearDraft(fromSlot);
+      importingAnon.current = false;
+      importKeyRef.current = newImportKey();
+      qc.setQueryData(docKey(final.conversationId), final);
+      qc.invalidateQueries({ queryKey: listKey });
       initFor.current = `${userKey}:${final.conversationId}`;
       setRevision(final.revision); setSaved(parseManifest(final.manifestJson) ?? sent);
       setLastSavedAt(new Date().toLocaleTimeString());
+      preserveNextSite.current = true;
+      allowNav();
       navigate(`/template-builder?site=${final.conversationId}`);
-      toast({ title: "Workspace saved", description: "Reopen it any time from your saved workspaces." });
-    } catch (err) { setSaveError(errorMessage(err)); } finally { setBusy(null); }
+      toast({ title: t("tpl.created"), description: t("tpl.createdDesc") });
+    } catch (err) { setSaveError(`${errorMessage(err)} ${t("tpl.createFailed")}`); } finally { setBusy(null); }
   };
 
   // ---- images ----
@@ -231,7 +378,7 @@ export default function TemplateBuilderPage() {
       if (!r.ok) throw new Error(data?.error || data?.message || `Image request failed (${r.status}).`);
       const assets: ProjectAsset[] = data.asset ? [data.asset] : Array.isArray(data.assets) ? data.assets : [];
       if (!assets.length) throw new Error(data?.message || "No image was returned.");
-      await qc.refetchQueries({ queryKey: getGetTemplateSiteQueryKey(siteId) });
+      await qc.refetchQueries({ queryKey: docKey(siteId) });
       addAssetToDraft(assets[0]);
       toast({ title: "Image added", description: "Saved to this project. Save the workspace to keep it in the gallery." });
     } catch (err) { toast({ title: "Image not added", description: errorMessage(err), variant: "destructive" }); }
@@ -276,10 +423,11 @@ export default function TemplateBuilderPage() {
   const [pubState, setPubState] = useState<{ status: "idle" | "running" | "done" | "error"; detail?: string; url?: string }>({ status: "idle" });
   const publish = async () => {
     const d = doc.data;
-    if (!d || dirty || !draft) return;
+    if (!d || dirty || !draft || !revision) return;
     setPubState({ status: "running", detail: "Starting" });
     try {
-      const r = await fetch("/api/publish", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subdomain, title: draft.name, htmlContent: d.html, conversationId: siteId }) });
+      const r = await fetch("/api/publish", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subdomain, title: draft.name, htmlContent: d.html, conversationId: siteId, expectedRevision: revision }) });
+      if (r.status === 409) throw new Error(t("tpl.publishStale"));
       if (!r.ok && !(r.headers.get("content-type") || "").includes("event-stream")) {
         const j = await r.json().catch(() => ({}));
         throw new Error(j?.error || j?.message || `Publishing failed (${r.status}).`);
@@ -298,7 +446,7 @@ export default function TemplateBuilderPage() {
         }
         if (done) break;
       }
-      if (outcome.url) setPubState({ status: "done", url: outcome.url });
+      if (outcome.url) { setPubState({ status: "done", url: outcome.url }); setPublishedUrl(outcome.url); qc.invalidateQueries({ queryKey: docKey(siteId) }); }
       else setPubState({ status: "error", detail: outcome.error || "The publisher finished without confirming a live address." });
     } catch (err) { setPubState({ status: "error", detail: errorMessage(err) }); }
   };
@@ -310,6 +458,38 @@ export default function TemplateBuilderPage() {
     toast({ title: "Revision loaded into draft", description: `From ${rev.slice(0, 10)}. Save to keep it as a new revision.` });
   };
 
+  const status = deriveStatus({
+    siteId, dirty, saving: busy === "save" || busy === "create", failed: !!saveError && conflictRevision === null,
+    conflict: conflictRevision !== null, publishing: pubState.status === "running",
+    publishedConfirmed: !!publishedUrl, revision,
+  });
+  const conflictChanges = conflictServer && draft ? diffManifest(conflictServer, draft) : [];
+  const downloadDraft = () => draft && downloadManifest(draft, `${slugify(draft.name) || "site"}-draft.json`);
+  // Import a downloaded draft file as a LOCAL draft only. Bounded, schema-validated; carries no project ids.
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > DRAFT_MAX_BYTES) { toast({ title: t("tpl.importTooLarge"), variant: "destructive" }); return; }
+    const m = parseDraftFile(await file.text());
+    if (!m) { toast({ title: t("tpl.importInvalid"), variant: "destructive" }); return; }
+    if (draft && (dirty || !siteId) && !window.confirm(t("tpl.replaceLocalConfirm"))) return;
+    if (siteId && dirty && !window.confirm(t("tpl.leaveConfirm"))) return;
+    importKeyRef.current = newImportKey();
+    importingAnon.current = false;
+    initFor.current = ""; setSaved(null); setRevision(""); setRecovery(null); setConflictServer(null); setConflictRevision(null); setAi(null);
+    dirtyRef.current = false;
+    setDraft(m);
+    if (siteId) { keepMemoryDraft.current = true; preserveNextSite.current = true; allowNav(); navigate("/template-builder"); }
+    toast({ title: t("tpl.importDone"), description: t("tpl.importDoneDesc") });
+  };
+  const importAnon = () => {
+    if (!anonImport) return;
+    if (draft && !sameManifest(draft, anonImport) && !window.confirm(t("tpl.anonReplaceConfirm"))) return;
+    importingAnon.current = true;
+    const local = readDraft({ owner: "anon", site: "new" });
+    importKeyRef.current = local?.importKey || newImportKey();
+    setDraft(anonImport); setAnonImport(null);
+    if (siteId) { keepMemoryDraft.current = true; preserveNextSite.current = true; allowNav(); navigate("/template-builder"); }
+  };
   const loadingDoc = !!siteId && !!user && doc.isLoading;
   const docError = !!siteId && !!user && doc.isError;
 
@@ -325,8 +505,8 @@ export default function TemplateBuilderPage() {
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {draft && (
-            <span data-testid="status-save" className={`text-xs px-2 py-1 rounded border font-mono ${dirty ? "border-primary/60 text-foreground bg-primary/10" : "text-muted-foreground"}`}>
-              {!siteId ? "Local draft" : !revision ? "Setup not saved" : dirty ? "Unsaved changes" : lastSavedAt ? `Saved ${lastSavedAt}` : "Saved"}
+            <span data-testid="status-save" role="status" aria-live="polite" data-status={status} className={`text-xs px-2 py-1 rounded border font-mono ${dirty ? "border-primary/60 text-foreground bg-primary/10" : "text-muted-foreground"}`}>
+              {status === "saved" && lastSavedAt ? t("tpl.status.savedAt", { time: lastSavedAt }) : t(STATUS_KEY[status])}
             </span>
           )}
           {draft && user && siteId > 0 && (
@@ -336,32 +516,83 @@ export default function TemplateBuilderPage() {
           )}
           {draft && user && !siteId && (
             <Button size="sm" onClick={createWorkspace} disabled={busy === "create" || issues.length > 0} data-testid="button-create-workspace">
-              <CloudUpload className="w-4 h-4" /> Save as workspace
+              {busy === "create" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudUpload className="w-4 h-4" />} {importingAnon.current ? t("tpl.importNew") : t("tpl.saveNew")}
             </Button>
           )}
           {draft && !user && (
-            <Button size="sm" variant="outline" asChild data-testid="link-signin-save"><Link href="/login">Sign in to save</Link></Button>
+            <Button size="sm" variant="outline" asChild data-testid="link-signin-save"><Link href="/login" onClick={() => { flushDraft(); allowNav(); try { sessionStorage.setItem("after_login_redirect", "/template-builder"); } catch { /* ignore */ } }}>Sign in to save</Link></Button>
           )}
+          {draft && (dirty || !siteId) && <Button size="sm" variant="ghost" onClick={downloadDraft} data-testid="button-download-draft-toolbar" aria-label={t("tpl.downloadDraft")}><Download className="w-4 h-4" /> JSON</Button>}
+          <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-xs font-medium cursor-pointer hover:bg-muted focus-within:ring-2 focus-within:ring-ring" data-testid="label-import-draft">
+            <FolderOpen className="w-4 h-4" /> {t("tpl.importDraft")}
+            <input type="file" accept="application/json,.json" className="sr-only" onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ""; }} data-testid="input-import-draft" />
+          </label>
           {draft && <Button size="sm" variant="outline" onClick={downloadHtml} disabled={issues.length > 0} data-testid="button-download-html"><Download className="w-4 h-4" /> HTML</Button>}
-          {draft && siteId > 0 && <Button size="sm" variant="outline" onClick={downloadZip} disabled={busy === "zip"} data-testid="button-download-zip"><FileArchive className="w-4 h-4" /> ZIP</Button>}
+          {draft && siteId > 0 && <Button size="sm" variant="outline" onClick={downloadZip} disabled={busy === "zip" || dirty || !revision} title={dirty ? t("tpl.zipNeedsSave") : undefined} data-testid="button-download-zip"><FileArchive className="w-4 h-4" /> ZIP</Button>}
           {draft && siteId > 0 && (
             <Button size="sm" variant="secondary" onClick={() => { setSubdomain(s => s || slugify(draft.name)); setPubState({ status: "idle" }); setPubOpen(true); }} data-testid="button-open-publish">
-              <Globe className="w-4 h-4" /> Publish
+              <Globe className="w-4 h-4" /> {publishedUrl ? t("tpl.updateLive") : t("tpl.publish")}
             </Button>
+          )}
+          {publishedUrl && !dirty && (
+            <a href={publishedUrl} target="_blank" rel="noreferrer" className="text-xs underline max-w-[14rem] truncate" data-testid="link-published-url">{publishedUrl.replace(/^https?:\/\//, "")}</a>
           )}
         </div>
       </div>
 
+      {storageIssue && draft && (
+        <div role="alert" className="mx-4 mt-3 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-storage">
+          <AlertTriangle className="w-4 h-4 text-primary" />
+          <span className="flex-1">{storageIssue === "too-large" ? t("tpl.storageTooLarge") : t("tpl.storageBlocked")} {t("tpl.downloadBeforeLeave")}</span>
+          <Button size="sm" variant="outline" onClick={downloadDraft} data-testid="button-download-draft"><Download className="w-4 h-4" /> {t("tpl.downloadDraft")}</Button>
+        </div>
+      )}
+      {orphan && (
+        <div role="alert" className="mx-4 mt-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-orphan-draft">
+          <AlertTriangle className="w-4 h-4 text-destructive" />
+          <span className="flex-1">{t("tpl.orphanFound")}</span>
+          <Button size="sm" variant="outline" onClick={() => downloadManifest(orphan, "previous-session-draft.json")} data-testid="button-download-orphan"><Download className="w-4 h-4" /> {t("tpl.download")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => setOrphan(null)} data-testid="button-discard-orphan">{t("tpl.discard")}</Button>
+        </div>
+      )}
+      {anonImport && user && (
+        <div className="mx-4 mt-3 rounded-md border border-primary/50 bg-primary/5 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-anon-import">
+          <CloudUpload className="w-4 h-4 text-primary" />
+          <span className="flex-1">{t("tpl.anonFound", { name: anonImport.name })}</span>
+          <Button size="sm" onClick={importAnon} data-testid="button-import-anon">{t("tpl.anonImport")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => downloadManifest(anonImport, `${slugify(anonImport.name) || "site"}-draft.json`)} data-testid="button-download-anon">{t("tpl.download")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(t("tpl.anonDiscardConfirm"))) { clearDraft({ owner: "anon", site: "new" }); setAnonImport(null); } }} data-testid="button-discard-anon">{t("tpl.discard")}</Button>
+        </div>
+      )}
+      {recovery && siteId > 0 && (
+        <div className="mx-4 mt-3 rounded-md border border-primary/50 bg-primary/5 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-recovery">
+          <History className="w-4 h-4 text-primary" />
+          <span className="flex-1">{recovery.baseRevision && recovery.baseRevision !== revision ? t("tpl.recoveryOlder") : t("tpl.recoveryFound")}</span>
+          <Button size="sm" onClick={() => { setDraft(recovery.manifest); setRecovery(null); }} data-testid="button-restore-recovery">{t("tpl.recoveryLoad")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => downloadManifest(recovery.manifest, "recovered-draft.json")} data-testid="button-download-recovery">{t("tpl.download")}</Button>
+          <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(t("tpl.recoveryDiscardConfirm"))) { clearDraft(slot); setRecovery(null); } }} data-testid="button-discard-recovery">{t("tpl.discard")}</Button>
+        </div>
+      )}
       {(saveError || conflictRevision !== null) && (
         <div className="mx-4 mt-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-save-error">
           <AlertTriangle className="w-4 h-4 text-destructive" /> <span className="flex-1">{saveError}</span>
           {conflictRevision !== null && (
             <>
-              <Button size="sm" variant="outline" onClick={loadLatest} data-testid="button-load-latest">Load saved version</Button>
-              {conflictRevision && <Button size="sm" onClick={() => save(conflictRevision)} data-testid="button-overwrite">Save my draft over it</Button>}
+              <Button size="sm" variant="outline" onClick={loadLatest} data-testid="button-load-latest">{t("tpl.loadSaved")}</Button>
+              {conflictRevision && <Button size="sm" onClick={() => save(conflictRevision)} data-testid="button-overwrite">{t("tpl.overwrite")}</Button>}
             </>
           )}
-          {conflictRevision === null && siteId > 0 && <Button size="sm" variant="outline" onClick={() => save()} data-testid="button-retry-save">Retry</Button>}
+          {conflictRevision === null && siteId > 0 && <Button size="sm" variant="outline" onClick={() => save()} data-testid="button-retry-save">{t("tpl.retry")}</Button>}
+          {conflictRevision === null && !siteId && user && <Button size="sm" variant="outline" onClick={createWorkspace} disabled={busy === "create"} data-testid="button-retry-create">{t("tpl.retry")}</Button>}
+          {conflictRevision !== null && <Button size="sm" variant="ghost" onClick={downloadDraft} data-testid="button-download-conflict-draft">{t("tpl.downloadMine")}</Button>}
+          {conflictChanges.length > 0 && (
+            <details className="w-full text-xs" data-testid="details-conflict">
+              <summary className="cursor-pointer">{t("tpl.compare", { n: conflictChanges.length })}</summary>
+              <ul className="mt-1 space-y-1">
+                {conflictChanges.map(c => <li key={c.key}><b>{c.label}</b>: saved "{c.before}" / yours "{c.after}"</li>)}
+              </ul>
+            </details>
+          )}
         </div>
       )}
 
@@ -370,19 +601,16 @@ export default function TemplateBuilderPage() {
         <aside className="border-r min-h-0 overflow-y-auto">
           {/* Workspaces */}
           <section className="p-4 border-b space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Start from a template</h2>
+              {draft && <span className="text-[11px] text-muted-foreground truncate">{draft.starterId ? starters.find(x => x.id === draft.starterId)?.title : templates.find(x => x.id === draft.template)?.label}</span>}
             </div>
-            <Input placeholder="Your site name" value={pickName} maxLength={80} onChange={e => setPickName(e.target.value)} data-testid="input-new-name" />
-            <div className="grid grid-cols-2 gap-2">
-              {templates.map(t => (
-                <button key={t.id} type="button" onClick={() => startLocal(t.id)} data-testid={`button-template-${t.id}`}
-                  className="text-left rounded-md border p-2.5 hover:border-primary hover:bg-primary/5 transition-colors">
-                  <div className="text-sm font-semibold">{t.label}</div>
-                  <div className="text-[11px] text-muted-foreground line-clamp-2">{t.headline}</div>
-                </button>
-              ))}
-            </div>
+            <Button variant="outline" className="w-full justify-between" asChild>
+              <Link href="/templates" data-testid="link-browse-templates"><span className="flex items-center gap-2"><LayoutTemplate className="w-4 h-4" /> {t("tpl.browseLibrary")}</span></Link>
+            </Button>
+            {draft?.starterId && (
+              <p className="text-[11px] text-muted-foreground" data-testid="text-starter-integration">{t("tpl.notIncluded", { text: starters.find(x => x.id === draft.starterId)?.integration ?? "" })}</p>
+            )}
             {user ? (
               <div className="space-y-1.5">
                 <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground flex items-center gap-1.5"><FolderOpen className="w-3.5 h-3.5" /> Saved workspaces</h3>
@@ -393,7 +621,7 @@ export default function TemplateBuilderPage() {
                     className={`w-full text-left text-sm px-2.5 py-1.5 rounded border ${w.conversationId === siteId ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted"}`}>
                     {w.name}
                   </button>
-                )) : <p className="text-xs text-muted-foreground">No saved workspaces yet. Pick a template, then Save as workspace.</p>}
+                )) : <p className="text-xs text-muted-foreground">No saved workspaces yet. Pick a template, then Save as new project.</p>}
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">Browsing, editing and HTML download work without an account. <Link href="/login" className="underline">Sign in</Link> to save, add photos, export ZIP and publish.</p>
@@ -412,6 +640,34 @@ export default function TemplateBuilderPage() {
           {draft && !loadingDoc && (
             <Tabs defaultValue="content" className="p-4">
               <div className="mb-4"><TemplateCommandBar manifest={draft} onChange={setDraft} /></div>
+              {user && siteId > 0 && (
+                <details className="mb-4 rounded-md border p-3 text-sm" data-testid="panel-ai-suggest">
+                  <summary className="cursor-pointer flex items-center gap-1.5 font-medium"><Wand2 className="w-4 h-4 text-primary" /> {t("tpl.ai.title")} <span className="text-xs text-muted-foreground font-normal">{t("tpl.ai.credits")}</span></summary>
+                  <div className="mt-2 space-y-2">
+                    <Label htmlFor="ai-instruction" className="text-xs text-muted-foreground">{t("tpl.ai.help")}</Label>
+                    <Textarea id="ai-instruction" rows={2} maxLength={2000} value={aiInstruction} onChange={e => setAiInstruction(e.target.value)} disabled={ai?.state === "asking"} data-testid="input-ai-instruction" />
+                    {dirty && <p className="text-xs text-muted-foreground">{t("tpl.ai.saveFirst")}</p>}
+                    <Button size="sm" onClick={askAi} disabled={dirty || !revision || aiInstruction.trim().length < 3 || ai?.state === "asking"} data-testid="button-ai-suggest">
+                      {ai?.state === "asking" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />} {t("tpl.ai.suggest")}
+                    </Button>
+                    {ai?.state === "error" && <p role="alert" className="text-xs text-destructive" data-testid="text-ai-error">{ai.message}</p>}
+                    {ai?.state === "review" && (
+                      <div className="space-y-2 rounded border bg-muted/40 p-2" data-testid="panel-ai-review">
+                        <p className="text-xs font-semibold">{t("tpl.ai.count", { n: ai.changes.length })}</p>
+                        <ul className="space-y-1.5 text-xs max-h-56 overflow-y-auto">
+                          {ai.changes.map(c => (
+                            <li key={c.key} className="break-words"><b>{c.label}</b><br /><span className="text-muted-foreground line-through">{c.before}</span><br /><span>{c.after}</span></li>
+                          ))}
+                        </ul>
+                        <div className="flex gap-2">
+                          <Button size="sm" onClick={applyAi} data-testid="button-ai-apply"><Check className="w-4 h-4" /> {t("tpl.ai.apply")}</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setAi(null)} data-testid="button-ai-reject"><X className="w-4 h-4" /> {t("tpl.ai.reject")}</Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
               <TabsList className="grid grid-cols-4 w-full">
                 <TabsTrigger value="content" data-testid="tab-content">Content</TabsTrigger>
                 <TabsTrigger value="style" data-testid="tab-style">Style</TabsTrigger>
@@ -526,7 +782,7 @@ export default function TemplateBuilderPage() {
                     </div>
                     <p className="text-[11px] text-muted-foreground">Photos are stored in this project. No image generation is used.</p>
                   </div>
-                ) : <p className="text-xs text-muted-foreground">Save as a workspace to add your own photos.</p>}
+                ) : <p className="text-xs text-muted-foreground">Save as a project to add your own photos.</p>}
                 {draft.images.map((im, i) => (
                   <div key={im.id} className="flex items-center gap-2">
                     <span className="text-[10px] font-mono w-20 truncate" title={im.id}>{im.id}</span>
@@ -613,7 +869,7 @@ export default function TemplateBuilderPage() {
       <Dialog open={pubOpen} onOpenChange={o => pubState.status !== "running" && setPubOpen(o)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Publish saved site</DialogTitle>
+            <DialogTitle>{publishedUrl ? "Update live site" : "Publish saved site"}</DialogTitle>
             <DialogDescription>Publishes the last saved, server-checked version. Your plan's hosting limits and security checks apply.</DialogDescription>
           </DialogHeader>
           {dirty ? (
@@ -633,7 +889,7 @@ export default function TemplateBuilderPage() {
               <Button onClick={() => save()} disabled={busy === "save"} data-testid="button-save-before-publish">Save now</Button>
             ) : (
               <Button onClick={publish} disabled={!subdomain || pubState.status === "running" || !doc.data} data-testid="button-publish">
-                <Globe className="w-4 h-4" /> Publish
+                <Globe className="w-4 h-4" /> {publishedUrl ? t("tpl.updateLive") : t("tpl.publish")}
               </Button>
             )}
           </DialogFooter>
