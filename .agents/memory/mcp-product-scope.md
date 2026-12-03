@@ -8,3 +8,15 @@ The user expects the future to be about agents and wants AI agents to discover a
 **Why:** The user explicitly asked to remember this requirement and apply it across these products.
 
 **How to apply:** Include MCP discovery and integration when scoping these products. Do not equate saving this requirement with implementing MCP; report actual implementation separately.
+
+## Current launch scope
+
+Focus the current MCP rollout only on Afro Auth, chatbots and USSD. Standalone
+email, domain and website/app-building MCP tools are outside this launch.
+
+**Why:** The user narrowed the launch to these three products and asked to review
+the plan before implementation.
+
+**How to apply:** Keep the broader agent-discoverability vision, but do not add
+other product tool sets to this rollout. Preserve existing infrastructure and
+operational dependencies such as Auth verification emails.
