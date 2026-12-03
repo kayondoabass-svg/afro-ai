@@ -77,13 +77,23 @@ export async function settlePayment(pool: Pick<Pool, "connect">, merchantRef: st
         payment_id=excluded.payment_id,updated_at=NOW()`,[payment.user_id,tier,payment.id]);
     } else if (["chatbot-starter", "chatbot-business", "chatbot-agency"].includes(plan)) {
       const [replies, bots] = plan === "chatbot-starter" ? [1000, 1] : plan === "chatbot-business" ? [5000, 5] : [20000, -1];
-      const updated = await conn.query(`UPDATE chatbot_subscriptions SET plan=$2,replies_limit=$3,bots_limit=$4,
-        replies_used=0,status='active' WHERE user_id=$1 RETURNING id`, [payment.user_id, plan, replies, bots]);
+      const updated = await conn.query(`UPDATE chatbot_subscriptions SET
+        replies_used=CASE WHEN status='active' AND replace(plan,'chatbot-','')=$2
+          AND (expires_at IS NULL OR expires_at>NOW()) THEN replies_used ELSE 0 END,
+        period_starts_at=CASE WHEN status='active' AND replace(plan,'chatbot-','')=$2
+          AND (expires_at IS NULL OR expires_at>NOW()) THEN period_starts_at ELSE NOW() END,
+        expires_at=CASE WHEN status='active' AND replace(plan,'chatbot-','')=$2
+          THEN GREATEST(COALESCE(expires_at,NOW()),NOW()) ELSE NOW() END+INTERVAL '30 days',
+        plan=$2,replies_limit=$3,bots_limit=$4,status='active' WHERE user_id=$1 RETURNING id`,
+        [payment.user_id, plan.slice(8), replies, bots]);
       if (!updated.rowCount) await conn.query(`INSERT INTO chatbot_subscriptions
-        (user_id,plan,replies_limit,bots_limit,replies_used,status) VALUES($1,$2,$3,$4,0,'active')`, [payment.user_id, plan, replies, bots]);
+        (user_id,plan,replies_limit,bots_limit,replies_used,status,expires_at,period_starts_at)
+        VALUES($1,$2,$3,$4,0,'active',NOW()+INTERVAL '30 days',NOW())`, [payment.user_id, plan.slice(8), replies, bots]);
     } else if (["ussd-starter", "ussd-growth", "ussd-enterprise"].includes(plan)) {
-      const updated = await conn.query(`UPDATE ussd_subscriptions SET plan=$2,status='active',
-        expires_at=NOW()+INTERVAL '30 days' WHERE user_id=$1 RETURNING id`, [payment.user_id, plan.slice(5)]);
+      const updated = await conn.query(`UPDATE ussd_subscriptions SET
+        expires_at=CASE WHEN status='active' AND plan=$2 THEN GREATEST(COALESCE(expires_at,NOW()),NOW())
+          ELSE NOW() END+INTERVAL '30 days',plan=$2,status='active'
+        WHERE user_id=$1 RETURNING id`, [payment.user_id, plan.slice(5)]);
       if (!updated.rowCount) await conn.query(`INSERT INTO ussd_subscriptions(user_id,plan,status,expires_at)
         VALUES($1,$2,'active',NOW()+INTERVAL '30 days')`, [payment.user_id, plan.slice(5)]);
     } else if (plan === "domain-registration") {
@@ -112,4 +122,23 @@ export async function settlePayment(pool: Pick<Pool, "connect">, merchantRef: st
     await conn.query("ROLLBACK");
     throw error;
   } finally { conn.release(); }
+}
+
+/** A reversal never silently destroys access or financial history. It opens an
+ * idempotent review, visible through the existing owned payment-status flow. */
+export async function reviewPaymentReversal(pool: Pick<Pool, "connect">, merchantRef: string,
+  trackingId: string, status: VerifiedPayment) {
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const payment = (await c.query("SELECT * FROM payments WHERE merchant_reference=$1 FOR UPDATE", [merchantRef])).rows[0];
+    if (!payment) throw new Error("Payment not found");
+    verifyPaymentIdentity(payment, trackingId, status);
+    if (status.status_code !== 3) throw new Error("Not a reversal");
+    await c.query(`INSERT INTO payment_reversal_reviews(payment_id,user_id,provider_status)
+      VALUES($1,$2,3) ON CONFLICT(payment_id) DO NOTHING`, [payment.id, payment.user_id]);
+    if (payment.status === "pending") await c.query("UPDATE payments SET status='failed' WHERE id=$1", [payment.id]);
+    await c.query("COMMIT");
+  } catch (error) { await c.query("ROLLBACK"); throw error; }
+  finally { c.release(); }
 }

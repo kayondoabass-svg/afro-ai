@@ -11,7 +11,7 @@ import {
 const PLANS = [
   {
     name: "Starter",
-    price: 19,
+    price: 29,
     desc: "For small businesses testing USSD",
     color: "border-border",
     badge: null,
@@ -24,12 +24,12 @@ const PLANS = [
       "Email support",
     ],
     notIncluded: ["Multiple apps", "API integrations", "Custom shortcode", "Priority support"],
-    cta: "Start Free Trial",
+    cta: "Choose Starter",
     ctaVariant: "outline" as const,
   },
   {
-    name: "Business",
-    price: 49,
+    name: "Growth",
+    price: 79,
     desc: "For companies serving customers via USSD",
     color: "border-primary",
     badge: "Most Popular",
@@ -49,8 +49,8 @@ const PLANS = [
   },
   {
     name: "Enterprise",
-    price: 99,
-    desc: "For telcos and large-scale deployments. Live on Africa's Talking — Kenya, Uganda, Tanzania, Rwanda, Malawi, Nigeria, Ethiopia, South Africa.",
+    price: 199,
+    desc: "For larger services. Gateway activation and network approval are separate.",
     color: "border-amber-500/40",
     badge: "Best Value",
     features: [
@@ -61,13 +61,13 @@ const PLANS = [
       "Full analytics & logs",
       "REST API integration",
       "Connect to your backend",
-      "Dedicated shortcode",
+      "Shortcode setup guidance",
       "Multi-network support",
       "Dedicated account manager",
       "SLA guarantee",
     ],
     notIncluded: [],
-    cta: "Contact Sales",
+    cta: "Choose Enterprise",
     ctaVariant: "outline" as const,
   },
 ];
@@ -133,7 +133,11 @@ const FAQS = [
   },
   {
     q: "What is a USSD session?",
-    a: "A session starts when a user dials your shortcode and ends when the interaction is complete or times out. Each complete interaction counts as one session.",
+    a: "A session starts when a user dials your shortcode and ends when the interaction is complete or times out. Each distinct session counts once when admitted, not once per menu step. Allowances renew every 30 days from package activation.",
+  },
+  {
+    q: "Are AI answers included in my USSD package?",
+    a: "No. AI answers use the app owner's Afro AI credit wallet at the existing chat rate of $0.02 per answer. Menu navigation does not use credits. Buy credits separately before using AI answers.",
   },
 ];
 
@@ -260,7 +264,8 @@ export default function UssdLandingPage() {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="font-serif text-3xl font-bold mb-3">Pricing</h2>
-            <p className="text-muted-foreground">Start with a free trial. Scale as your user base grows.</p>
+            <p className="text-muted-foreground">Choose a prepaid 30-day package. There is no automatic renewal.</p>
+            <p className="mt-2 text-sm text-muted-foreground">AI answers use separate wallet credits at US$0.02 per answer. Menu navigation does not use AI credits.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
             {PLANS.map((plan, i) => (
@@ -332,7 +337,7 @@ export default function UssdLandingPage() {
           <p className="text-muted-foreground">Join businesses across Africa using Afro AI to build USSD services in hours, not months.</p>
           <a href={loginUrl}>
             <Button size="lg" className="animate-pulse-gold">
-              Build Your USSD App Free <ArrowRight className="w-4 h-4 ml-1" />
+              Choose Your USSD Package <ArrowRight className="w-4 h-4 ml-1" />
             </Button>
           </a>
         </div>

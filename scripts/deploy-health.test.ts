@@ -13,6 +13,9 @@ source "$DEPLOY_SCRIPT"
 HEALTH_URL="http://test.invalid/api/health"
 log() { printf '%s\\n' "$*"; }
 # Simulate elapsed time without real waits or network requests.
+# Unset Bash's special stopwatch first; otherwise real CPU time advances it
+# during a busy full-suite run and skips our exact simulated deadlines.
+unset SECONDS
 SECONDS=0
 sleep() { SECONDS=$((SECONDS + $1)); }
 curl() {

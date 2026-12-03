@@ -11,6 +11,38 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /admin/payments/{id}/verify-tracking:
+    post:
+      operationId: verifyPaymentTracking
+      description: Founder-only recovery using a merchant-portal tracking ID; provider identity and amount must match the saved purchase.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualPaymentTrackingInput"
+      responses:
+        "200":
+          description: Provider status checked without trusting the browser
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paymentId, providerStatus, verified]
+                properties:
+                  paymentId: { type: integer }
+                  providerStatus: { type: integer }
+                  verified: { type: boolean }
+        "400": { description: Invalid identifiers }
+        "401": { description: Sign-in required }
+        "403": { description: Founder or same-origin request required }
+        "404": { description: Payment not found }
+        "409": { description: Provider identity could not be verified }
   /founder/template-harness:
     get:
       operationId: getTemplateHarnessDiagnostics
@@ -275,6 +307,11 @@ components:
         type: string
         format: uuid
   schemas:
+    ManualPaymentTrackingInput:
+      type: object
+      required: [trackingId]
+      properties:
+        trackingId: { type: string, format: uuid }
     TemplateHarnessDiagnostics:
       type: object
       required: [templates, providers]

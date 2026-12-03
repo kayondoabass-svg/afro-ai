@@ -5,6 +5,9 @@ import { storage } from "./storage";
 import type { ScanResult } from "./chatbot-autoscan";
 import type { InsertChatbotWidget } from "@shared/schema";
 import { manualKnowledge } from "./chatbot-support";
+import { isExpired, ProductAccessError } from "./product-policy";
+import { isFounderEmail } from "./founder-access";
+import { eq, count, desc } from "drizzle-orm";
 
 export class KnowledgeFileError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -81,9 +84,22 @@ export async function deleteKnowledgeFolder(userId: string, widgetId: number) {
 }
 export async function createWidgetWithPrivateKnowledge(data: InsertChatbotWidget & { apiKey: string }) {
   const { db } = await import("./db");
-  const { chatbotWidgets } = await import("@shared/schema");
+  const { chatbotWidgets, chatbotSubscriptions } = await import("@shared/schema");
+  const { users } = await import("@shared/models/auth");
   if (data.knowledgeBase && data.knowledgeBase.length > 8000) throw new KnowledgeFileError(400, "Approved knowledge is limited to 8,000 characters");
   return db.transaction(async tx => {
+    const [owner] = await tx.select().from(users).where(eq(users.id, data.userId)).for("update");
+    if (!owner) throw new ProductAccessError(401, "OWNER_NOT_FOUND", "Owner not found.");
+    if (!isFounderEmail(owner.email || "")) {
+      const [sub] = await tx.select().from(chatbotSubscriptions).where(eq(chatbotSubscriptions.userId, data.userId))
+        .orderBy(desc(chatbotSubscriptions.createdAt), desc(chatbotSubscriptions.id)).limit(1);
+      if (sub && (sub.status !== "active" || isExpired(sub.expiresAt)))
+        throw new ProductAccessError(402, "SUBSCRIPTION_EXPIRED", "Your chatbot package has expired.");
+      const limit = sub?.botsLimit ?? 1;
+      const [{ value }] = await tx.select({ value: count() }).from(chatbotWidgets).where(eq(chatbotWidgets.userId, data.userId));
+      if (limit !== -1 && value >= limit)
+        throw new ProductAccessError(403, "BOT_LIMIT_REACHED", "Chatbot allowance reached.");
+    }
     const [widget] = await tx.insert(chatbotWidgets).values(data).returning();
     // If private saving fails, the new chatbot is rolled back, not left as a
     // duplicate that the owner unknowingly creates again on retry.

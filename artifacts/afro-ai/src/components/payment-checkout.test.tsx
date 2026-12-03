@@ -37,6 +37,16 @@ afterEach(() => {
 });
 
 describe("embedded payment checkout", () => {
+  it("does not treat an unknown provider submission or a reversal as success", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ...payment, submissionState: "unknown" }));
+    renderHost();
+    act(() => openPaymentCheckout({ paymentId: 143, redirectUrl: "https://pay.pesapal.com/checkout" }));
+    expect(await screen.findByRole("heading", { name: "Checkout needs verification" })).toBeInTheDocument();
+    expect(screen.getByText(/do not pay again yet/i)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Payment verified" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contact support" })).toBeInTheDocument();
+  });
   it("waits for authenticated status verification before showing fulfilled", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json(payment))

@@ -23,7 +23,8 @@ suite("payment settlement with PostgreSQL transactions and concurrent callbacks"
       CREATE TABLE payments(id SERIAL PRIMARY KEY,user_id TEXT,plan TEXT,amount NUMERIC,currency TEXT,merchant_reference TEXT UNIQUE,pesapal_tracking_id TEXT,status TEXT,payment_method TEXT,confirmation_code TEXT,purchase_details JSONB,completed_at TIMESTAMP);
       CREATE TABLE domain_orders(id SERIAL PRIMARY KEY,user_id TEXT,domain_name TEXT,years INTEGER,price_paid_cents INTEGER,pesapal_order_id TEXT,status TEXT);
       CREATE TABLE activity_logs(id SERIAL PRIMARY KEY,user_id TEXT,event_type TEXT,metadata JSONB);
-      CREATE TABLE chatbot_subscriptions(id SERIAL PRIMARY KEY,user_id TEXT,plan TEXT,replies_limit INTEGER,bots_limit INTEGER,replies_used INTEGER,status TEXT);
+      CREATE TABLE chatbot_subscriptions(id SERIAL PRIMARY KEY,user_id TEXT,plan TEXT,replies_limit INTEGER,bots_limit INTEGER,
+        replies_used INTEGER,status TEXT,expires_at TIMESTAMP,period_starts_at TIMESTAMP DEFAULT NOW());
       CREATE TABLE ussd_subscriptions(id SERIAL PRIMARY KEY,user_id TEXT,plan TEXT,status TEXT,expires_at TIMESTAMP);
       CREATE TABLE published_apps(id SERIAL PRIMARY KEY,user_id TEXT,app_status TEXT,suspended_at TIMESTAMP,suspend_reason TEXT,updated_at TIMESTAMP);
     `);
@@ -111,7 +112,8 @@ suite("payment settlement with PostgreSQL transactions and concurrent callbacks"
       const rows = (await database.query(`SELECT * FROM ${table}`)).rows;
       expect(rows).toHaveLength(1);
       expect(rows[0].status).toBe("active");
-      expect(rows[0].plan).toBe(plan.startsWith("ussd-") ? "growth" : plan);
+      expect(rows[0].plan).toBe(plan.replace(/^(ussd|chatbot)-/, ""));
+      expect(rows[0].expires_at.getTime() - Date.now()).toBeGreaterThan(29 * 86400000);
     });
   it("activates a platform plan and reactivates its suspended apps", async () => {
     await database.query("UPDATE payments SET plan='pro'");

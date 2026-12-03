@@ -5,6 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ManualPaymentTrackingInput {
+  trackingId: string;
+}
+
 export type TemplateHarnessDiagnosticsTemplatesCounts = {[key: string]: number};
 
 export type TemplateHarnessDiagnosticsTemplates = {
@@ -155,6 +159,12 @@ export type ProjectImageInput = (unknown & {
 export interface HealthStatus {
   status: string;
 }
+
+export type VerifyPaymentTracking200 = {
+  paymentId: number;
+  providerStatus: number;
+  verified: boolean;
+};
 
 export type GetFounderOperationsHealth200Checks = {[key: string]: {
   status: string;

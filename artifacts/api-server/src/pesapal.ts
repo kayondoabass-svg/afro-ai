@@ -1,3 +1,5 @@
+import { PaymentNotSubmittedError } from "./product-policy";
+
 const PESAPAL_API_BASE = process.env.PESAPAL_ENV === "production"
   ? "https://pay.pesapal.com/v3"
   : "https://cybqa.pesapal.com/pesapalv3";
@@ -81,6 +83,7 @@ export async function getAuthToken(): Promise<string> {
   }
 
   const res = await fetch(`${PESAPAL_API_BASE}/api/Auth/RequestToken`, {
+    signal: AbortSignal.timeout(20_000),
     method: "POST",
     headers: { "Content-Type": "application/json", "Accept": "application/json" },
     body: JSON.stringify({
@@ -109,6 +112,7 @@ export async function registerIpnUrl(ipnUrl: string): Promise<string> {
   const token = await getAuthToken();
 
   const res = await fetch(`${PESAPAL_API_BASE}/api/URLSetup/RegisterIPN`, {
+    signal: AbortSignal.timeout(20_000),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -143,9 +147,12 @@ export async function registerIpnUrl(ipnUrl: string): Promise<string> {
 }
 
 export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOrderResponse> {
-  const token = await getAuthToken();
+  let token: string;
+  try { token = await getAuthToken(); }
+  catch { throw new PaymentNotSubmittedError("Payment authentication failed before an order was submitted."); }
 
   const res = await fetch(`${PESAPAL_API_BASE}/api/Transactions/SubmitOrderRequest`, {
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -159,6 +166,8 @@ export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOr
   console.log(`[Pesapal] submitOrder status=${res.status}`);
 
   if (!res.ok) {
+    if ([400, 401, 403, 422].includes(res.status))
+      throw new PaymentNotSubmittedError("The payment provider rejected this order before checkout.");
     throw new Error(`Pesapal order submission failed with status ${res.status}`);
   }
 
@@ -170,6 +179,8 @@ export async function submitOrder(order: PesapalOrderRequest): Promise<PesapalOr
   }
 
   if (hasPesapalError(data.error)) {
+    if (!data.order_tracking_id)
+      throw new PaymentNotSubmittedError("The payment provider rejected this order. Check payment details or merchant configuration.");
     throw new Error("Pesapal rejected the order; check merchant configuration and payment details.");
   }
 
@@ -186,6 +197,7 @@ export async function getTransactionStatus(orderTrackingId: string): Promise<Pes
   const res = await fetch(
     `${PESAPAL_API_BASE}/api/Transactions/GetTransactionStatus?orderTrackingId=${orderTrackingId}`,
     {
+      signal: AbortSignal.timeout(20_000),
       method: "GET",
       headers: {
         "Content-Type": "application/json",

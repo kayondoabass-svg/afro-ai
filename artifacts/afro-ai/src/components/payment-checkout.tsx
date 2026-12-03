@@ -40,6 +40,8 @@ type PaymentStatus = {
   merchantReference?: string | null;
   createdAt?: string | null;
   completedAt?: string | null;
+  submissionState?: string | null;
+  reversalReview?: boolean;
   purchaseDetails?: PurchaseDetails | null;
   fulfilmentStatus?: string | null;
 };
@@ -185,7 +187,7 @@ export function PaymentCheckoutHost() {
       paymentId: order.paymentId,
       accountId: owner,
       returnTo: order.returnTo,
-      providerUrl: order.providerUrl,
+      providerUrl: order.providerUrl || undefined,
     });
   }, [cancelActive]);
 
@@ -251,7 +253,9 @@ export function PaymentCheckoutHost() {
     }
     let validatedUrl: string;
     try {
-      validatedUrl = creditCheckoutUrl(order.redirectUrl);
+      // A null URL opens authenticated status-only recovery, never a provider
+      // iframe. It cannot activate anything or bypass the server ownership check.
+      validatedUrl = order.redirectUrl === null ? "" : creditCheckoutUrl(order.redirectUrl);
     } catch {
       setState("error");
       setMessage("The secure payment page could not be validated. No payment was confirmed.");
@@ -382,6 +386,11 @@ export function PaymentCheckoutHost() {
         throw new Error("The payment status response was invalid.");
       }
       setPayment(data);
+      if (data.reversalReview || data.submissionState === "unknown") {
+        setState("review");
+        setPaymentUrl("");
+        return;
+      }
       if (data.status === "completed") {
         setState("completed");
         setPaymentUrl("");
@@ -477,7 +486,9 @@ export function PaymentCheckoutHost() {
   const title = viewState === "completed" ? "Payment verified" :
     viewState === "failed" ? "Payment not completed" :
     viewState === "delayed" ? "Still waiting for confirmation" :
-    viewState === "review" ? "Another checkout is already pending" :
+    viewState === "review" ? visiblePayment?.reversalReview
+      ? "Payment needs review" : visiblePayment?.submissionState === "unknown"
+      ? "Checkout needs verification" : "Another checkout is already pending" :
     viewState === "error" ? "Checkout needs attention" :
     viewState === "pending" ? "Approve your payment" : "Preparing secure checkout";
   const paymentOrigin = visiblePaymentUrl ? new URL(visiblePaymentUrl).origin : "";
@@ -527,7 +538,11 @@ export function PaymentCheckoutHost() {
               {viewState === "completed" ? domainPurchase
                 ? domainActive ? "The server verified payment and reports active domain fulfilment." : "The server verified payment. Domain fulfilment is still in progress."
                 : "The server verified this payment." :
-                viewState === "review" ? "A previous payment is still awaiting confirmation. Review before switching to this newer checkout." :
+                viewState === "review" ? visiblePayment?.reversalReview
+                  ? "The payment provider reported a reversal. Access needs a manual review; do not pay again for this order."
+                  : visiblePayment?.submissionState === "unknown"
+                  ? "The provider's order result is uncertain. Contact support with your purchase number before paying again."
+                  : "A previous payment is still awaiting confirmation. Review before switching to this newer checkout." :
                 "Choose a payment method in Pesapal. Your payment is not confirmed until Afro AI verifies it."}
             </DialogDescription>
           </DialogHeader>
@@ -547,14 +562,17 @@ export function PaymentCheckoutHost() {
             {viewState === "review" && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-5 py-8 text-center">
                 <CircleAlert className="mx-auto mb-3 h-9 w-9 text-primary" />
-                <h3 className="text-lg font-semibold">One payment is already waiting</h3>
+                <h3 className="text-lg font-semibold">{visiblePayment?.reversalReview ? "Payment reversal needs review" :
+                  visiblePayment?.submissionState === "unknown" ? "Verify this order before trying again" : "One payment is already waiting"}</h3>
                 <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                  Keep using the saved checkout, or explicitly switch to this new order. Switching replaces the saved recovery link for the previous order; that provider payment may still be open.
+                  {visiblePayment?.reversalReview ? "Please contact support with this payment number. No additional purchase was started." :
+                    visiblePayment?.submissionState === "unknown" ? "We could not confirm whether the provider received this order. Contact support with the payment number; do not pay again yet." :
+                    "Keep using the saved checkout, or explicitly switch to this new order. Switching replaces the saved recovery link for the previous order; that provider payment may still be open."}
                 </p>
-                <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                {reviewOrder ? <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
                   <Button variant="outline" onClick={resumeSavedOrder}>Resume saved checkout</Button>
                   <Button onClick={confirmNewOrder}>Review new checkout</Button>
-                </div>
+                </div> : <a className="mt-5 inline-block text-sm text-primary underline" href="/contact">Contact support</a>}
               </div>
             )}
             {visiblePaymentUrl && viewState !== "completed" && viewState !== "failed" && viewState !== "review" && (

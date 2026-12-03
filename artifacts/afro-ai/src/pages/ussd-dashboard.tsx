@@ -196,19 +196,25 @@ export default function UssdDashboardPage() {
             <p className="text-muted-foreground mt-1">Manage your AI-powered USSD gateway apps for Africa's Talking, Pegasus, and Yo! Uganda.</p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            {subscription ? (
+            {subscription?.status === "active" ? (
               <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 text-xs">
                 {planLabel} Plan {appLimit !== -1 ? `· ${apps.length}/${appLimit} apps` : "· Unlimited"}
               </Badge>
             ) : (
               <a href="/ussd">
-                <Button size="sm" variant="outline" className="text-xs">Subscribe to create apps</Button>
+                <Button size="sm" variant="outline" className="text-xs">{subscription ? "Renew USSD package" : "Subscribe to create apps"}</Button>
               </a>
             )}
-            <Button onClick={openNew} data-testid="button-create-ussd-app" className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button onClick={openNew} disabled={subscription?.status !== "active"}
+              data-testid="button-create-ussd-app" className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Plus className="w-4 h-4 mr-2" /> New App
             </Button>
           </div>
+        </div>
+
+        <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-sm text-muted-foreground">
+          USSD AI answers use the app owner's Afro AI credit wallet (2¢ per answer).
+          Menu navigation does not use credits. <a className="ml-1 text-primary underline" href="/pricing#payg">Buy credits</a>
         </div>
 
         {/* How it works banner */}

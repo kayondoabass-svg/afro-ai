@@ -208,21 +208,21 @@ export default function ChatbotsPage() {
             <h1 className="text-lg font-bold flex items-center gap-2">
               Chatbot API
               {planLabel && (
-                <Badge className="text-[10px] bg-primary/20 text-primary border-primary/30 capitalize">{planLabel}</Badge>
+                <Badge className="text-[10px] bg-primary/20 text-primary border-primary/30 capitalize">{planLabel}{sub.status !== "active" ? " · Renewal needed" : ""}</Badge>
               )}
             </h1>
             <p className="text-xs text-muted-foreground">
-          {chatbotReplyAllowance(sub)}
+          {sub && sub.status !== "active" ? "Renew your package to resume chatbot replies." : chatbotReplyAllowance(sub)}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!sub && (
+          {(!sub || sub.status !== "active") && (
             <Button variant="outline" size="sm" onClick={() => navigate("/chatbot-api#pricing")} className="gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10" data-testid="button-upgrade-plan">
-              <Zap className="w-3.5 h-3.5" /> Upgrade Plan
+              <Zap className="w-3.5 h-3.5" /> {sub ? "Renew package" : "Upgrade Plan"}
             </Button>
           )}
-        <Button onClick={startCreate} size="sm" className="gap-2" data-testid="button-create-chatbot">
+        <Button onClick={startCreate} disabled={!!sub && sub.status !== "active"} size="sm" className="gap-2" data-testid="button-create-chatbot">
             <Plus className="w-4 h-4" /> New Chatbot
           </Button>
         </div>

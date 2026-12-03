@@ -309,6 +309,16 @@ export default function FounderDashboardPage() {
     },
   });
 
+  const verifyTrackingMutation = useMutation({
+    mutationFn: async ({ id, trackingId }: { id: number; trackingId: string }) =>
+      (await apiRequest("POST", `/api/admin/payments/${id}/verify-tracking`, { trackingId })).json(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/payments"] });
+      toast({ title: "Provider payment checked", description: "Review its verified status and access before contacting the customer." });
+    },
+    onError: (error: any) => toast({ title: "Verification could not complete", description: error.message, variant: "destructive" }),
+  });
+
   const deletePaymentMutation = useMutation({
     mutationFn: async (id: number) => {
       await apiRequest("DELETE", `/api/admin/payments/${id}`);
@@ -946,6 +956,8 @@ export default function FounderDashboardPage() {
                             {p.purchaseDetails?.domainName && <span>{p.purchaseDetails.domainName}</span>}
                             {p.purchaseDetails?.quantity !== undefined && <span>{p.purchaseDetails.quantity} units{p.purchaseDetails.billingPeriod ? ` · ${p.purchaseDetails.billingPeriod}` : ""}</span>}
                             {p.fulfilmentStatus && <span>Fulfilment: {p.fulfilmentStatus}</span>}
+                            {p.reversalReview && <span className="font-semibold text-amber-400">Reversal needs review</span>}
+                            {p.submissionState === "unknown" && <span className="font-semibold text-amber-400">Provider submission needs verification</span>}
                           </div>
                         </div>
                         <div className="text-right flex-shrink-0">
@@ -960,6 +972,16 @@ export default function FounderDashboardPage() {
                             {p.createdAt ? new Date(p.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}
                           </p>
                         </div>
+                        {p.submissionState === "unknown" && (
+                          <Button size="sm" variant="outline" disabled={verifyTrackingMutation.isPending}
+                            onClick={event => {
+                              event.stopPropagation();
+                              const trackingId = window.prompt("Enter the order tracking ID shown in your Pesapal merchant portal.");
+                              if (trackingId?.trim()) verifyTrackingMutation.mutate({ id: p.id, trackingId: trackingId.trim() });
+                            }}>
+                            Verify tracking
+                          </Button>
+                        )}
                         <Button
                           size="icon"
                           variant="ghost"

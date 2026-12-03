@@ -54,6 +54,7 @@ export function registerPaymentCheckoutStatus(app: Express, auth: RequestHandler
   reconcile: (payment: any) => Promise<void>;
   fulfilmentStatus?: (payment: any) => Promise<string | null>;
   resumeCompleted?: (payment: any) => Promise<boolean>;
+  recoveryState?: (paymentId: number) => Promise<{ submissionState: string | null; reversalReview: boolean }>;
 }) {
   const statusLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false,
     keyGenerator: (req: any) => String(req.user.claims.sub),
@@ -73,8 +74,10 @@ export function registerPaymentCheckoutStatus(app: Express, auth: RequestHandler
         payment = await dependencies.getPayment(id);
       }
       if (!payment || payment.userId !== req.user.claims.sub) return res.status(404).json({ message: "Payment not found." });
+      const recovery = dependencies.recoveryState ? await dependencies.recoveryState(payment.id) : null;
       res.json({
         id: payment.id, status: payment.status, amount: payment.amount, currency: payment.currency,
+        submissionState: recovery?.submissionState ?? null, reversalReview: recovery?.reversalReview ?? false,
         plan: payment.plan, credits: CREDIT_PACKS.find(p => `payg-${p.key}` === payment.plan)?.credits ?? null,
         userId: payment.userId, merchantReference: payment.merchantReference, createdAt: payment.createdAt,
         completedAt: payment.completedAt ?? null, purchaseDetails: payment.purchaseDetails ?? purchaseDetails(payment.plan),

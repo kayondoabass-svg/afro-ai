@@ -92,6 +92,11 @@ describe("founder customer-quota exemptions", () => {
     rows([]);
     expect(await assertOwnerDailyCap({ownerUserId:"missing",kind:"chat"})).toMatchObject({status:404});
   });
+  it("blocks provider dispatch if the owner quota database check fails", async () => {
+    mocks.select.mockImplementationOnce(() => { throw new Error("database unavailable"); });
+    expect(await assertOwnerDailyCap({ownerUserId:"customer",kind:"chat"}))
+      .toMatchObject({ status: 503, body: { code: "QUOTA_CHECK_UNAVAILABLE" } });
+  });
   it("applies the exemption to existing founder email keys without bypassing input checks", async () => {
     rows([{userId:"founder-fixture",isActive:true,monthlyLimit:1000,emailsSentMonth:1500}]);
     mocks.getUser.mockResolvedValue({email:FOUNDER_EMAILS[0]});

@@ -1,4 +1,6 @@
 import { registerPublicAuthDocs } from "./public-auth-docs";
+import { admitUssdSession, reserveProductAi, finishProductAi } from "./product-runtime";
+import { ProductAccessError, isExpired } from "./product-policy";
 import { registerFounderOversight } from "./founder-oversight";
 import { suspensionReason } from "./app-suspension-policy";
 import { AppStatusConflict } from "./app-suspension";
@@ -18,7 +20,8 @@ import { registerIntegrationProjectRoutes, integrationHandler } from "./integrat
 import { ownedEmailProject, legacyEmailProject, linkEmailProjectDomain, storeProjectEmailDomain, createProjectEmailKey, revokeProjectEmailKey, emailKeyAccess, emailProjectAllowsDomain } from "./email-projects";
 import { resolvePrivateChatbotApiKey, chatbotLegacyApiAllowed } from "./chatbot-api-credentials";
 import { pool } from "./db";
-import { settlePayment, verifyPaymentIdentity } from "./payment-settlement";
+import { settlePayment, verifyPaymentIdentity, reviewPaymentReversal } from "./payment-settlement";
+import { recoverableCheckout } from "./payment-recovery";
 import { purchaseDetails } from "@shared/purchase-details";
 import { presentPayment } from "./payment-presentation";
 import { domainCheckoutHandler, lockDomainCheckout } from "./domain-checkout";
@@ -1909,7 +1912,16 @@ export async function registerRoutes(
   app.get("/api/admin/payments", isFounder, async (_req, res) => {
     try {
       const allPayments = await storage.getAllPaymentsWithUser(200);
-      res.json(await Promise.all(allPayments.map(payment => presentPayment(payment, id => storage.getDomainOrder(id)))));
+      const recovery = allPayments.length ? (await pool.query(`SELECT p.id,
+        CASE WHEN p.status='pending' THEN p.submission_state ELSE NULL END AS submission_state,
+        EXISTS(SELECT 1 FROM payment_reversal_reviews r WHERE r.payment_id=p.id AND r.state='needs_review') AS reversal_review
+        FROM payments p WHERE p.id=ANY($1::int[])`, [allPayments.map(p => p.id)])).rows : [];
+      const byId = new Map(recovery.map(r => [r.id, r]));
+      res.json(await Promise.all(allPayments.map(async payment => ({
+        ...await presentPayment(payment, id => storage.getDomainOrder(id)),
+        submissionState: byId.get(payment.id)?.submission_state ?? null,
+        reversalReview: byId.get(payment.id)?.reversal_review ?? false,
+      }))));
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
@@ -1985,6 +1997,30 @@ export async function registerRoutes(
       }
       res.json({ checked: pending.length, activated, failed, results });
     } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // For an order Pesapal accepted but whose initial response was lost. The
+  // founder obtains its tracking ID from the merchant portal; the provider's
+  // server-side status must still match our saved order before any activation.
+  app.post("/api/admin/payments/:id/verify-tracking", isFounder, paymentBrowserGuard, async (req, res) => {
+    const id = Number(req.params.id);
+    const trackingId = req.body?.trackingId;
+    if (!Number.isSafeInteger(id) || id <= 0 || typeof trackingId !== "string" ||
+        !/^[a-f0-9-]{36}$/i.test(trackingId)) return res.status(400).json({ message: "Invalid payment or tracking ID." });
+    try {
+      const payment = await storage.getPaymentById(id);
+      if (!payment) return res.status(404).json({ message: "Payment not found." });
+      const status = await getTransactionStatus(trackingId);
+      verifyPaymentIdentity(payment, trackingId, status);
+      if (status.status_code === 3) await reviewPaymentReversal(pool, payment.merchantReference, trackingId, status);
+      else if (isPaymentComplete(status)) await processCompletedPayment(payment.merchantReference, status, trackingId);
+      else if (isPaymentFailed(status)) await pool.query(
+        "UPDATE payments SET status='failed',pesapal_tracking_id=$2 WHERE id=$1 AND status='pending'", [id, trackingId]);
+      else await pool.query("UPDATE payments SET pesapal_tracking_id=$2,submission_state='ready' WHERE id=$1 AND status='pending'", [id, trackingId]);
+      res.json({ paymentId: id, providerStatus: status.status_code, verified: true });
+    } catch {
+      res.status(409).json({ message: "Provider order could not be verified against this purchase. Nothing was activated." });
+    }
   });
 
   app.delete<{ id: string }>("/api/admin/payments/:id", isFounder, async (req, res) => {
@@ -2298,18 +2334,10 @@ export async function registerRoutes(
         }
       }
 
-      const merchantReference = `${plan}-${userId}-${crypto.randomBytes(4).toString("hex")}`;
-      const payment = await storage.createPayment({
-        userId, plan, amount: amount.toString(), currency, merchantReference, status: "pending",
+      const { payment, order } = await recoverableCheckout(pool, {
+        userId, plan, amount: amount.toString(), currency,
         purchaseDetails: authProject ? {...purchaseDetails(plan)!,projectId:authProject.id,projectName:authProject.name} : purchaseDetails(plan),
-      });
-
-      console.log(`[Subscribe] Plan=${plan} countryCode=${countryCode || "none"} amount=${amount} currency=${currency} usdAmount=${usdAmount}`);
-
-      let order;
-      try {
-        order = await submitOrder({
-          id: merchantReference,
+      }, {
           currency,
           amount,
           description: `Afro AI ${plan.charAt(0).toUpperCase() + plan.slice(1)} Plan Subscription`,
@@ -2322,14 +2350,7 @@ export async function registerRoutes(
             first_name: firstName || undefined,
             last_name: lastName || undefined,
           },
-        });
-      } catch (orderErr: any) {
-        console.error("[Subscribe] Pesapal order failed, clearing cached IPN:", orderErr.message);
-        cachedIpnId = null; // force fresh IPN registration on next attempt
-        throw orderErr;
-      }
-
-      await storage.updatePaymentByMerchantRef(merchantReference, { pesapalTrackingId: order.order_tracking_id });
+        }, req.get("Idempotency-Key"));
 
       res.json({
         ...checkoutResponse(payment, order),
@@ -2337,6 +2358,7 @@ export async function registerRoutes(
         merchantReference: order.merchant_reference,
       });
     } catch (error: any) {
+      if (error instanceof ProductAccessError) return res.status(error.status).json({ message: error.message, code: error.code, paymentId: error.paymentId });
       console.error("Error creating subscription:", error);
       const msg = error.message || "";
       const friendlyMsg = msg.includes("amount_exceeds_default_limit") || msg.includes("amount exceeds")
@@ -2412,29 +2434,19 @@ export async function registerRoutes(
           return res.status(500).json({ message: "Payment service configuration error" });
         }
       }
-      const merchantReference = `payg-${pack}-${userId}-${crypto.randomBytes(4).toString("hex")}`;
-      const payment = await storage.createPayment({
-        userId, plan: `payg-${pack}`, amount: amount.toString(), currency, merchantReference, status: "pending", purchaseDetails: purchaseDetails(`payg-${pack}`),
-      });
-      let order;
-      try {
-        order = await submitOrder({
-          id: merchantReference,
+      const { payment, order } = await recoverableCheckout(pool, {
+        userId, plan: `payg-${pack}`, amount: amount.toString(), currency, purchaseDetails: purchaseDetails(`payg-${pack}`),
+      }, {
           currency,
           amount,
           description: `Afro AI Credits — $${usdAmount} pack (${credits.toLocaleString()} credits)`,
           callback_url: `${baseUrl}/api/pesapal/callback${req.body.embedded === true ? "?embedded=1" : ""}`,
           notification_id: cachedIpnId,
           billing_address: { email_address: userEmail, country_code: countryCode },
-        });
-      } catch (orderErr: any) {
-        console.error("[PAYG] Pesapal order failed, clearing cached IPN:", orderErr.message);
-        cachedIpnId = null;
-        throw orderErr;
-      }
-      await storage.updatePaymentByMerchantRef(merchantReference, { pesapalTrackingId: order.order_tracking_id });
+        }, req.get("Idempotency-Key"));
       res.json({ ...checkoutResponse(payment, order), credits, usdAmount });
     } catch (e: any) {
+      if (e instanceof ProductAccessError) return res.status(e.status).json({ message: e.message, code: e.code, paymentId: e.paymentId });
       console.error("PAYG top-up error:", e);
       const msg2 = e.message || "";
       const friendlyMsg2 = msg2.includes("amount_exceeds_default_limit") || msg2.includes("amount exceeds")
@@ -2521,6 +2533,12 @@ export async function registerRoutes(
 
   registerPaymentCheckoutStatus(app, isAuthenticated, {
     getPayment: id => storage.getPaymentById(id),
+    recoveryState: async id => {
+      const result = await pool.query(`SELECT CASE WHEN p.status='pending' THEN p.submission_state ELSE NULL END AS submission_state,
+        EXISTS(SELECT 1 FROM payment_reversal_reviews r WHERE r.payment_id=p.id AND r.state='needs_review') AS reversal_review
+        FROM payments p WHERE p.id=$1`, [id]);
+      return { submissionState: result.rows[0]?.submission_state ?? null, reversalReview: result.rows[0]?.reversal_review ?? false };
+    },
     resumeCompleted: async payment => {
       if (payment.purchaseDetails?.category === "auth") return true;
       if (payment.purchaseDetails?.category !== "domain") return false;
@@ -2528,6 +2546,8 @@ export async function registerRoutes(
       return !!domain && domain.userId === payment.userId && domain.status === "pending_payment";
     },
     fulfilmentStatus: async payment => {
+      const reversal = await pool.query("SELECT 1 FROM payment_reversal_reviews WHERE payment_id=$1 AND state='needs_review'", [payment.id]);
+      if (reversal.rowCount) return "review";
       if (payment.purchaseDetails?.category === "auth") {
         if (payment.status!=="completed") return "pending";
         try { await syncAuthEntitlement(payment.userId); return "active"; } catch { return "activation_pending"; }
@@ -2538,6 +2558,7 @@ export async function registerRoutes(
     },
     reconcile: async payment => {
       const status = await getTransactionStatus(payment.pesapalTrackingId);
+      if (status.status_code === 3) return reviewPaymentReversal(pool, payment.merchantReference, payment.pesapalTrackingId, status);
       if (isPaymentComplete(status)) await processCompletedPayment(payment.merchantReference, status, payment.pesapalTrackingId);
       else if (isPaymentFailed(status)) {
         verifyPaymentIdentity(payment, payment.pesapalTrackingId, status);
@@ -2561,7 +2582,9 @@ export async function registerRoutes(
 
       const status = await getTransactionStatus(trackingId);
 
-      if (isPaymentComplete(status)) {
+      if (status.status_code === 3) {
+        await reviewPaymentReversal(pool, merchantRef, trackingId, status);
+      } else if (isPaymentComplete(status)) {
         await processCompletedPayment(merchantRef, status, trackingId);
       } else if (isPaymentFailed(status)) {
         const existingPayment = await storage.getPaymentByMerchantRef(merchantRef);
@@ -2592,7 +2615,10 @@ export async function registerRoutes(
 
       const status = await getTransactionStatus(trackingId);
 
-      if (isPaymentComplete(status)) {
+      if (status.status_code === 3) {
+        await reviewPaymentReversal(pool, merchantRef, trackingId, status);
+        return paymentReturnPage(res);
+      } else if (isPaymentComplete(status)) {
         await processCompletedPayment(merchantRef, status, trackingId);
         if (req.query.embedded === "1") return paymentReturnPage(res);
         const payment = await storage.getPaymentByMerchantRef(merchantRef);
@@ -3662,18 +3688,17 @@ Rules: score 0-100, 5 issues max, title under 60 chars, description under 160 ch
         try { cachedIpnId = await registerIpnUrl(`${baseUrl}/api/pesapal/ipn`); }
         catch (err) { return res.status(500).json({ message: "Payment service configuration error" }); }
       }
-      const merchantReference = `${plan}-${userId}-${crypto.randomBytes(4).toString("hex")}`;
-      const payment = await storage.createPayment({ userId, plan, amount: amount.toString(), currency, merchantReference, status: "pending", purchaseDetails: purchaseDetails(plan) });
-      const order = await submitOrder({
-        id: merchantReference, currency, amount,
+      const { payment, order } = await recoverableCheckout(pool,
+        { userId, plan, amount: amount.toString(), currency, purchaseDetails: purchaseDetails(plan) }, {
+        currency, amount,
         description: `Afro AI USSD Builder — ${plan.replace("ussd-", "").charAt(0).toUpperCase() + plan.replace("ussd-", "").slice(1)} Plan`,
         callback_url: `${baseUrl}/api/pesapal/callback${req.body.embedded === true ? "?embedded=1" : ""}`,
         notification_id: cachedIpnId,
         billing_address: { email_address: userEmail, phone_number: phoneNumber || undefined, country_code: countryCode || undefined, first_name: firstName || undefined, last_name: lastName || undefined },
-      });
-      await storage.updatePaymentByMerchantRef(merchantReference, { pesapalTrackingId: order.order_tracking_id });
+      }, req.get("Idempotency-Key"));
       res.json(checkoutResponse(payment, order));
     } catch (error: any) {
+      if (error instanceof ProductAccessError) return res.status(error.status).json({ message: error.message, code: error.code, paymentId: error.paymentId });
       console.error("USSD subscribe error:", error);
       res.status(500).json({ message: error.message || "Failed to create USSD subscription" });
     }
@@ -3696,7 +3721,7 @@ Rules: score 0-100, 5 issues max, title under 60 chars, description under 160 ch
         });
       }
       const sub = await storage.getUssdSubscription(userId);
-      res.json(sub || null);
+      res.json(sub ? { ...sub, status: isExpired(sub.expiresAt) ? "expired" : sub.status } : null);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
@@ -3722,8 +3747,7 @@ Rules: score 0-100, 5 issues max, title under 60 chars, description under 160 ch
       if (!app || !app.isActive) {
         return res.send("END This service is currently unavailable. Please try again later.");
       }
-      // Increment session count
-      await storage.updateUssdApp(app.id, { sessionsUsed: app.sessionsUsed + 1 });
+      await admitUssdSession(pool, app.userId, app.id, sessionId, phoneNumber);
 
       // USSD menu flow
       if (text === "") {
@@ -3740,15 +3764,11 @@ Rules: score 0-100, 5 issues max, title under 60 chars, description under 160 ch
       if (level1 === "1" && parts.length >= 2) {
         const userQuestion = parts.slice(1).join(" ").trim();
         if (!userQuestion) return res.send("END Please type a valid question.");
-        // Bill-shock guard: cap AI calls per owner per day, billed against the USSD app owner.
-        if (app.userId) {
-          const cap = await assertOwnerDailyCap({ ownerUserId: app.userId, kind: "chat" });
-          if (cap) {
-            return res.send("END This service has reached today's question limit. Please try again tomorrow.");
-          }
-        }
+        let operation: string | undefined;
         // Call AI provider (OpenAI primary, Gemini fallback)
         try {
+          operation = (await reserveProductAi(pool, app.userId, "ussd",
+            JSON.stringify([app.id, sessionId, phoneNumber, text]))).id;
           const { aiChatComplete } = await import("./ai-chat-provider");
           const systemPrompt = `You are a helpful USSD assistant for "${app.name}". ${app.description || ""}
 Answer questions using ONLY the knowledge base below. Be very brief and clear — USSD has a 182-character limit per screen.
@@ -3762,19 +3782,15 @@ ${app.knowledgeBase || "Provide helpful, concise answers to general questions."}
             maxTokens: 120,
           });
           const reply = (result.text || "Unable to process your request.").slice(0, 160);
-          // Bill the USSD app owner for this AI call so daily caps actually advance.
-          if (app.userId) {
-            await recordAiUsage({
-              userId: app.userId,
-              kind: "chat",
-              model: result.model,
-              tokensUsed: Math.ceil((systemPrompt.length + userQuestion.length) / 4),
-            }).catch((e) => console.error("[ussd] recordAiUsage failed:", e));
-          }
+          if (!result.text?.trim()) throw new Error("No usable answer");
+          await finishProductAi(pool, app.userId, operation, true, result.model);
+          operation = undefined;
           return res.send(`END ${reply}`);
         } catch (e: any) {
-          console.error("[ussd] AI call failed:", e?.message || e);
+          if (e instanceof ProductAccessError) return res.send(`END ${e.message}`);
           return res.send("END AI service is temporarily unavailable. Please try again.");
+        } finally {
+          if (operation) await finishProductAi(pool, app.userId, operation, false);
         }
       }
 
@@ -3789,6 +3805,7 @@ ${app.knowledgeBase || "Provide helpful, concise answers to general questions."}
 
       return res.send("END Invalid option. Please dial again.");
     } catch (e: any) {
+      if (e instanceof ProductAccessError) return res.send(`END ${e.message}`);
       console.error("[USSD gateway] error:", e.message);
       res.send("END Service error. Please try again later.");
     }
@@ -3810,7 +3827,7 @@ ${app.knowledgeBase || "Provide helpful, concise answers to general questions."}
       const isFounder = user?.email && FOUNDER_EMAILS.includes(user.email);
       if (!isFounder) {
         const sub = await storage.getUssdSubscription(userId);
-        if (!sub || sub.status !== "active") {
+        if (!sub || sub.status !== "active" || isExpired(sub.expiresAt)) {
           return res.status(403).json({ message: "SUBSCRIPTION_REQUIRED" });
         }
         const existing = await storage.getUssdAppsByUser(userId);
@@ -3825,7 +3842,7 @@ ${app.knowledgeBase || "Provide helpful, concise answers to general questions."}
       const apiKey = `ussd_${crypto.randomBytes(20).toString("hex")}`;
       const app = await storage.createUssdApp({ userId, name, description: description || null, knowledgeBase: knowledgeBase || null, apiKey, isActive: true });
       res.json(app);
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+    } catch (e: any) { res.status(e instanceof ProductAccessError ? e.status : 500).json({ message: e.message }); }
   });
 
   app.patch("/api/ussd/apps/:id", isAuthenticated, async (req: any, res) => {
@@ -3835,9 +3852,17 @@ ${app.knowledgeBase || "Provide helpful, concise answers to general questions."}
       const existing = await storage.getUssdApp(id);
       if (!existing || existing.userId !== userId) return res.status(404).json({ message: "Not found" });
       const { name, description, knowledgeBase, isActive } = req.body;
+      if (isActive === true) {
+        const owner = await storage.getUser(userId);
+        if (!isFounderEmail(owner?.email || "")) {
+          const sub = await storage.getUssdSubscription(userId);
+          if (!sub || sub.status !== "active" || isExpired(sub.expiresAt))
+            return res.status(402).json({ message: "Renew your USSD package before activating this app.", code: "SUBSCRIPTION_REQUIRED" });
+        }
+      }
       const updated = await storage.updateUssdApp(id, { ...(name && { name }), description: description ?? existing.description, knowledgeBase: knowledgeBase ?? existing.knowledgeBase, ...(isActive !== undefined && { isActive }) });
       res.json(updated);
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+    } catch (e: any) { res.status(e instanceof ProductAccessError ? e.status : 500).json({ message: e.message }); }
   });
 
   app.delete("/api/ussd/apps/:id", isAuthenticated, async (req: any, res) => {
@@ -4163,6 +4188,7 @@ Never invent features or pricing not listed above.`;
   });
 
   const widgetChatHandler = async (req: any, res: any, onTestSuccess?: () => Promise<boolean>) => {
+    let operation: { id: string; owner: string } | undefined;
     try {
       const { apiKey } = req.params;
       const { message, sessionId, history = [] } = req.body;
@@ -4198,6 +4224,7 @@ Never invent features or pricing not listed above.`;
         });
       }
 
+      operation = { id: (await reserveProductAi(pool, widget.userId, "chatbot")).id, owner: widget.userId };
       const { aiChatComplete } = await import("./ai-chat-provider");
 
       // Prefer Auto-Scan Q&A knowledge if present; fall back to legacy text knowledge base
@@ -4315,19 +4342,20 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
       const updatedHistory = [...history, { role: "user", content: message }, { role: "assistant", content: reply }];
       await storage.upsertWidgetConversation(widget.id, sessionId, updatedHistory);
 
-      // Count this reply against the owner's monthly quota (skip founders)
-      if (!enforcement.founder) {
-        await storage.incrementChatbotRepliesUsed(widget.userId).catch(() => {});
-      }
-
       if (onTestSuccess && (!reply?.trim() || (useStructured && confidence === 0))) {
         return res.status(502).json({ message: "The service did not return a usable test reply. The test was not marked successful; no automatic retry was made." });
       }
       const testHistorySaved = onTestSuccess ? await onTestSuccess() : undefined;
+      if (!reply?.trim()) throw new Error("No usable chatbot answer");
+      await finishProductAi(pool, operation.owner, operation.id, true);
+      operation = undefined;
       res.json({ reply, confidence, tier, citations, clarifyingQuestion: clarifying || undefined, needsHuman, ...(onTestSuccess ? { testHistorySaved } : {}) });
     } catch (e: any) {
+      if (e instanceof ProductAccessError) return res.status(e.status).json({ message: e.message, code: e.code });
       console.error("[widget-chat] error:", e.message);
       res.status(500).json({ message: "AI service temporarily unavailable" });
+    } finally {
+      if (operation) await finishProductAi(pool, operation.owner, operation.id, false);
     }
   };
   app.post("/api/widget-chat/:apiKey", publicAiBurstLimiter, (req, res) => widgetChatHandler(req, res));
@@ -4346,6 +4374,7 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
   // ─── Agency-only programmatic API: server-to-server / mobile / custom UI ──
   // Header: Authorization: Bearer <apiKey>   Body: { message, sessionId?, history? }
   app.post("/api/v1/chatbot/message", publicAiBurstLimiter, async (req, res) => {
+    let operation: { id: string; owner: string } | undefined;
     try {
       const auth = (req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
       if (!auth) return res.status(401).json({ message: "Missing Bearer API key in Authorization header" });
@@ -4379,6 +4408,7 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
       req.body = { message, sessionId: sessionId || `api-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, history };
       // Delegate by invoking the same handler logic via a fetch to ourselves would be heavier;
       // instead we duplicate the minimal call here:
+      operation = { id: (await reserveProductAi(pool, widget.userId, "chatbot")).id, owner: widget.userId };
       const { aiChatComplete } = await import("./ai-chat-provider");
       const sysPrompt = `You are the AI assistant for ${widget.name}. ${widget.knowledgeBase ? `Knowledge:\n${widget.knowledgeBase}` : ""}`;
       const completion = await aiChatComplete({
@@ -4390,11 +4420,16 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
         maxTokens: 600,
       });
       const reply = completion.text || "";
-      if (!enforcement.founder) await storage.incrementChatbotRepliesUsed(widget.userId).catch(() => {});
+      if (!reply.trim()) throw new Error("No usable chatbot answer");
+      await finishProductAi(pool, operation.owner, operation.id, true, completion.model);
+      operation = undefined;
       res.json({ reply, sessionId: req.body.sessionId });
     } catch (e: any) {
+      if (e instanceof ProductAccessError) return res.status(e.status).json({ message: e.message, code: e.code });
       console.error("[v1/chatbot/message] error:", e.message);
       res.status(500).json({ message: "AI service temporarily unavailable" });
+    } finally {
+      if (operation) await finishProductAi(pool, operation.owner, operation.id, false);
     }
   });
 
@@ -4409,7 +4444,7 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
       return res.json({ plan: "agency", botsLimit: -1, repliesLimit: -1, repliesUsed: 0, status: "active" });
     }
     const sub = await storage.getChatbotSubscription(userId);
-    res.json(sub || null);
+    res.json(sub ? { ...sub, status: isExpired(sub.expiresAt) ? "expired" : sub.status } : null);
   });
 
   app.get("/api/chatbots", isAuthenticated, async (req: any, res) => {
@@ -4460,8 +4495,8 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
       res.json(widget);
     } catch (e: any) {
       console.error("[chatbot-create] creation failed");
-      res.status(e instanceof KnowledgeFileError ? e.status : 500).json({
-        message: e instanceof KnowledgeFileError ? e.message : "Chatbot could not be created. Please retry.",
+      res.status(e instanceof KnowledgeFileError || e instanceof ProductAccessError ? e.status : 500).json({
+        message: e instanceof KnowledgeFileError || e instanceof ProductAccessError ? e.message : "Chatbot could not be created. Please retry.",
       });
     }
   });

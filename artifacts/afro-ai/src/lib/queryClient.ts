@@ -71,6 +71,15 @@ export async function apiRequest(
 
   assertCurrentGeneration(started);
   if (res.status === 401) replaceAccountCache(null);
+  if (!res.ok && method.toUpperCase() === "POST" &&
+      ["/api/subscribe", "/api/payg/topup", "/api/ussd/subscribe"].includes(url)) {
+    const recovery = await res.clone().json().catch(() => null);
+    if (recovery?.code === "PAYMENT_VERIFICATION_REQUIRED" && Number.isSafeInteger(recovery.paymentId)) {
+      window.dispatchEvent(new CustomEvent("afro-ai:open-payment-checkout", {
+        detail: { paymentId: recovery.paymentId, redirectUrl: null },
+      }));
+    }
+  }
   await throwIfResNotOk(res);
   assertCurrentGeneration(started);
   const originalJson = res.json.bind(res);

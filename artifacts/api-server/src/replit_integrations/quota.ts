@@ -195,8 +195,8 @@ export async function assertOwnerDailyCap(opts: {
     return null;
   } catch (err) {
     console.error("[assertOwnerDailyCap] error:", err);
-    // Fail-open on infra errors so legitimate traffic isn't blocked, but log.
-    return null;
+    return { status: 503, body: { error: "Usage checks are temporarily unavailable. Please try again later.",
+      code: "QUOTA_CHECK_UNAVAILABLE" } };
   }
 }
 

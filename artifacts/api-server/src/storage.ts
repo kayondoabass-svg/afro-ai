@@ -8,6 +8,8 @@ import { users } from "@shared/models/auth";
 import { conversations, messages, appVersions, type AppVersion, type InsertAppVersion } from "@shared/models/chat";
 import { eq, desc, sql, count, and, gte } from "drizzle-orm";
 import crypto from "crypto";
+import { chatbotPlan, isExpired, ProductAccessError, USSD_LIMITS } from "./product-policy";
+import { isFounderEmail } from "./founder-access";
 
 export interface IStorage {
   getProjectsByUser(userId: string): Promise<Project[]>;
@@ -1390,7 +1392,7 @@ class DatabaseStorage implements IStorage {
     const [sub] = await db.select().from(chatbotSubscriptions)
       .where(and(eq(chatbotSubscriptions.userId, userId), eq(chatbotSubscriptions.status, "active")))
       .orderBy(desc(chatbotSubscriptions.createdAt)).limit(1);
-    return sub;
+    return sub ? { ...sub, plan: chatbotPlan(sub.plan) } : undefined;
   }
 
   async createChatbotSubscription(data: InsertChatbotSubscription): Promise<ChatbotSubscription> {
@@ -1460,8 +1462,22 @@ class DatabaseStorage implements IStorage {
     return app;
   }
   async createUssdApp(data: InsertUssdApp): Promise<UssdApp> {
-    const [app] = await db.insert(ussdApps).values(data).returning();
-    return app;
+    return db.transaction(async tx => {
+      const [owner] = await tx.select().from(users).where(eq(users.id, data.userId)).for("update");
+      if (!owner) throw new ProductAccessError(401, "OWNER_NOT_FOUND", "Owner not found.");
+      if (!isFounderEmail(owner.email || "")) {
+        const [sub] = await tx.select().from(ussdSubscriptions).where(eq(ussdSubscriptions.userId, data.userId))
+          .orderBy(desc(ussdSubscriptions.createdAt), desc(ussdSubscriptions.id)).limit(1);
+        if (!sub || sub.status !== "active" || isExpired(sub.expiresAt))
+          throw new ProductAccessError(402, "SUBSCRIPTION_REQUIRED", "An active USSD package is required.");
+        const limit = USSD_LIMITS[sub.plan]?.apps;
+        if (limit === undefined) throw new ProductAccessError(402, "UNKNOWN_PACKAGE", "Package needs review.");
+        const [{ value }] = await tx.select({ value: count() }).from(ussdApps).where(eq(ussdApps.userId, data.userId));
+        if (limit !== -1 && value >= limit) throw new ProductAccessError(403, "APP_LIMIT_REACHED", "USSD app allowance reached.");
+      }
+      const [app] = await tx.insert(ussdApps).values(data).returning();
+      return app;
+    });
   }
   async updateUssdApp(id: number, data: Partial<InsertUssdApp & { sessionsUsed?: number }>): Promise<UssdApp> {
     const [app] = await db.update(ussdApps).set(data as any).where(eq(ussdApps.id, id)).returning();

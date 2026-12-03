@@ -8,6 +8,27 @@
 import * as zod from 'zod';
 
 
+/**
+ * Founder-only recovery using a merchant-portal tracking ID; provider identity and amount must match the saved purchase.
+ */
+
+
+
+export const VerifyPaymentTrackingParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const VerifyPaymentTrackingBody = zod.object({
+  "trackingId": zod.string().uuid()
+})
+
+export const VerifyPaymentTrackingResponse = zod.object({
+  "paymentId": zod.number().int(),
+  "providerStatus": zod.number().int(),
+  "verified": zod.boolean()
+})
+
+
 export const GetTemplateHarnessDiagnosticsResponse = zod.object({
   "templates": zod.object({
   "startedAt": zod.string(),
