@@ -79,3 +79,17 @@ RAG call for every action. Keep supported no-model operations distinct from
 custom generation, image generation and other model-dependent features. Never
 promise that a model-credit fallback also protects against hosting, storage,
 authentication or network outages.
+
+## Keep file-editing context bounded
+
+Use compact product capabilities and mandatory safety rules for file-tool
+reviews. Keep complete setup manuals available in general product-help turns;
+do not inject every product manual into every file edit.
+
+**Why:** Growing the shared manual exhausted the file agent's input safety
+budget before it could inspect even a small project. Raising that limit would
+hide unnecessary input costs rather than address the cause.
+
+**How to apply:** Check the actual serialized UTF-8 prompt size when expanding
+shared guidance, preserve credential and ownership safeguards, and test that a
+minimal file-tool request still reaches the provider mock.
