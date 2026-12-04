@@ -6,6 +6,16 @@ The chat should feel like a user-friendly website/app builder, not a developer
 IDE. Keep the main creation area focused; avoid permanent failure warnings,
 competing builder prompts and always-visible developer toolbars.
 
+For the unified template experience, UX is very important and UI design is
+part of the work, not just connecting backend functionality.
+
+**Why:** The user explicitly reiterated this priority when asking to review
+the existing template-to-editor journey.
+
+**How to apply:** Review the visible mobile and desktop journey alongside
+project continuity; simplify primary actions and keep advanced controls
+discoverable without clutter.
+
 **Why:** The user objected to warnings shown before any failure and requested
 plain-language essential actions with less technical header/footer clutter.
 
