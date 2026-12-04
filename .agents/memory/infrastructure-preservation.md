@@ -4,6 +4,8 @@ description: Standing requirement to extend Afro AI rather than delete or replac
 ---
 Build on top of Afro AI's existing infrastructure. Do not delete what exists;
 add what is missing. Audit changes to verify preservation when completing work.
+Do not create duplicate files, dashboards, payment systems or wallets. Compare
+proposed additions with existing code first and update the existing implementation.
 
 **Why:** The user repeated this instruction and stated that earlier work had
 made this mistake too often.
