@@ -35,6 +35,13 @@ checkout creation, a redirect, or an uncertain timeout stand in for owner
 approval, verified payment, or activation. Account changes must invalidate late
 UI results before opening checkout or following consent redirects.
 
+Payment verification and service activation are separate proofs. Never tell an
+owner to pay again merely because activation is delayed or a paid plan expired.
+**Why:** Auth can receive a verified payment before its access mirror is ready;
+confusing access state with payment state can cause duplicate purchases.
+**How to apply:** Present both states honestly and recover the saved checkout
+instead of creating or charging a replacement purchase.
+
 ## Isolate middleware as well as database fixtures
 
 Resetting SQL fixtures does not reset the MCP SDK's in-memory OAuth rate-limit

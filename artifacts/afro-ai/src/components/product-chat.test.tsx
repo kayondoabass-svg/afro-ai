@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 afterEach(cleanup);
-import { ActionCard, actionLabel, parseSnapshot, sameOriginUrl } from "./product-chat";
+import { ActionCard, actionLabel, needsPoll, parseSnapshot, sameOriginUrl } from "./product-chat";
 
 const future = new Date(Date.now() + 3_600_000).toISOString();
 const past = new Date(Date.now() - 1000).toISOString();
@@ -22,6 +22,12 @@ describe("product chat helpers", () => {
   it("only allows same-origin consent redirects", () => {
     expect(sameOriginUrl("/mcp/connect?id=1", "https://afro.ai")).toBe("https://afro.ai/mcp/connect?id=1");
     expect(sameOriginUrl("https://evil.example/x", "https://afro.ai")).toBeNull();
+  });
+  it("stops polling paid inactive purchases but still follows activation progress",()=>{
+    for(const activation of ["expired","not_active","activation_pending"]){
+      expect(needsPoll({operations:[op({status:"waiting_payment",resultJson:JSON.stringify({paymentStatus:"completed",activation})})],
+        turns:[]} as never)).toBe(activation==="activation_pending");
+    }
   });
 });
 
@@ -47,7 +53,17 @@ describe("ActionCard", () => {
     expect(screen.getByTestId("warning-unknown-op1")).toHaveTextContent("not be retried automatically");
     unmount();
     render(<ActionCard op={op({ status: "waiting_payment", resultJson: JSON.stringify({ checkout: { paymentId: 9, amount: "5", currency: "USD" } }) })} busy={false} locked={false} onDecide={() => {}} />);
-    expect(screen.getByTestId("payment-pending-op1")).toHaveTextContent("not paid yet");
+    expect(screen.getByTestId("payment-pending-op1")).toHaveTextContent("payment not yet verified");
+    expect(screen.getByTestId("payment-pending-op1")).toHaveTextContent("If you already paid, do not pay again");
+  });
+  it.each(["activation_pending", "expired", "not_active"])("does not call a verified payment unpaid while access is %s", activation => {
+    render(<ActionCard op={op({status:"waiting_payment",resultJson:JSON.stringify({paymentStatus:"completed",activation,
+      checkout:{paymentId:9,redirectUrl:"https://pay.example/checkout",amount:"5",currency:"USD"}})})} busy={false} locked={false} onDecide={()=>{}}/>);
+    expect(screen.getByTestId("payment-pending-op1")).toHaveTextContent("Payment verified");
+    expect(screen.getByTestId("payment-pending-op1")).toHaveTextContent(/Do not pay/);
+    expect(screen.getByTestId("payment-pending-op1")).not.toHaveTextContent(/not yet verified|not paid yet/);
+    expect(screen.getByTestId("button-check-payment-op1")).toHaveTextContent("Check service access");
+    expect(screen.queryByText("Done")).not.toBeInTheDocument();
   });
 });
 

@@ -53,6 +53,17 @@ export function cents(value: number) {
   return `USD ${(value / 100).toFixed(2)}`;
 }
 
+function paymentOutcome(raw: string | undefined): { paid: boolean; activation?: string } {
+  try {
+    const value: unknown = JSON.parse(raw || "{}");
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const record = value as Record<string, unknown>;
+      return { paid: record.paymentStatus === "completed", activation: typeof record.activation === "string" ? record.activation : undefined };
+    }
+  } catch { /* An unreadable result is not evidence of payment. */ }
+  return { paid: false };
+}
+
 /** Turns an internal tool identifier into a plain description without exposing it. */
 export function actionLabel(tool: string): string {
   const t = tool.toLowerCase();
@@ -119,9 +130,13 @@ export function turnMessage(status: string): string {
   return statusInfo(status).label;
 }
 
-function needsPoll(data: ProductChatActions | undefined) {
+export function needsPoll(data: ProductChatActions | undefined) {
   if (!data) return false;
-  return data.operations.some(o => LIVE.has(o.status) && !(o.status === "pending" && isExpired(o.expiresAt)))
+  return data.operations.some(o => {
+    if (!LIVE.has(o.status) || (o.status === "pending" && isExpired(o.expiresAt))) return false;
+    const payment = paymentOutcome(o.resultJson);
+    return !(o.status === "waiting_payment" && payment.paid && ["expired", "not_active"].includes(payment.activation || ""));
+  })
     || data.turns.some(t => LIVE_TURN.has(t.status));
 }
 
@@ -347,7 +362,12 @@ const TONE: Record<string, string> = {
 export function ActionCard({ op, busy, locked, error, onDecide }: { op: McpOperation; busy: boolean; locked: boolean; error?: string; onDecide: (approve: boolean) => void }) {
   const expired = op.status === "pending" && isExpired(op.expiresAt);
   const status = expired ? "expired" : op.status;
-  const info = statusInfo(status);
+  const payment = paymentOutcome(op.resultJson);
+  const paidWaiting = status === "waiting_payment" && payment.paid;
+  const inactivePaid = paidWaiting && (payment.activation === "expired" || payment.activation === "not_active");
+  const info = paidWaiting
+    ? { ...statusInfo(status), label: payment.activation === "expired" ? "Plan expired" : inactivePaid ? "Check service access" : "Payment verified" }
+    : statusInfo(status);
   const quote = parseQuote(op.argsJson);
   const checkout = parseCheckout(op.resultJson);
   const canDecide = op.status === "pending" && !expired;
@@ -379,9 +399,12 @@ export function ActionCard({ op, busy, locked, error, onDecide }: { op: McpOpera
 
       {op.status === "waiting_payment" && (
         <div className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/5 p-2.5 text-xs text-amber-100" data-testid={`payment-pending-${op.id}`}>
-          <p className="flex items-center gap-1.5 font-medium"><Receipt className="h-3.5 w-3.5" />Checkout saved, not paid yet</p>
-          <p className="mt-1 text-amber-100/70">The action runs only after the payment is verified. Returning from the payment page does not count as paid.</p>
-          {checkout && <Button size="sm" variant="outline" className="mt-2 h-7 border-amber-400/40 bg-transparent text-xs text-amber-100" onClick={() => openPaymentCheckout({ ...checkout, purchaseDetails: checkout.purchaseDetails as never })} data-testid={`button-check-payment-${op.id}`}>{checkout.redirectUrl ? "Continue payment" : "Check this payment"}</Button>}
+          <p className="flex items-center gap-1.5 font-medium"><Receipt className="h-3.5 w-3.5" />{paidWaiting ? inactivePaid ? "Payment verified; check your service access" : "Payment verified; activation is pending" : "Checkout saved; payment not yet verified"}</p>
+          <p className="mt-1 text-amber-100/70">{paidWaiting
+            ? inactivePaid ? "Do not pay this purchase again. This paid plan has expired or is not currently active. Check the service details before making another purchase."
+              : "Do not pay again. Your payment is verified, but service activation is not complete. Check this saved payment or contact support if it does not activate."
+            : "Returning from the payment page does not confirm payment. If you already paid, do not pay again while confirmation or activation is pending. Check this saved payment instead."}</p>
+          {checkout && <Button size="sm" variant="outline" className="mt-2 h-7 border-amber-400/40 bg-transparent text-xs text-amber-100" onClick={() => openPaymentCheckout({ ...checkout, purchaseDetails: checkout.purchaseDetails as never })} data-testid={`button-check-payment-${op.id}`}>{paidWaiting ? "Check service access" : checkout.redirectUrl ? "Continue payment" : "Check this payment"}</Button>}
         </div>
       )}
 
