@@ -32,7 +32,7 @@ export interface ProductKnowledgeOptions {
 function currentChatContext(options: ProductKnowledgeOptions): string {
   const channel = options.channel;
   const actions: Record<Channel, string> = {
-    builder: "Project agent is OFF in this turn. You can draft/refine website HTML and explain services. You do not have workspace read/search/proposal tools in this mode; direct the customer to Files and the Project agent control to use them.",
+    builder: "Project agent is OFF in this turn. You can draft/refine website HTML and explain services. You do not have workspace read/search/proposal tools in this mode; direct the customer to Files and the Project agent control to use them. To execute Auth, chatbot or USSD actions, direct the owner to Services in chat, connect selected resources, and enable Services mode. Changes and paid actions require owner review; ordinary website chat cannot execute them.",
     founder: "Verified founder command mode. Private operational guidance is permitted, but there are no general terminal, database or deployment execution tools in this response. Source surgery requires its separate guarded route; describing a command is not executing it.",
     "selected-file": "Selected-file editing only. The supplied owned file is the editing scope, not the whole workspace. A response is a proposal until the route confirms its save. No search, browser, terminal or deployment tools are enabled by this product context.",
     "project-agent": "Project agent is ON. Use only the supplied owner-scoped text-file tools to read/search and propose reviewed changes. Do not claim edits were saved, terminal commands ran or a browser opened. Binary/PDF/image specifications cannot be read directly by these tools.",

@@ -8,6 +8,64 @@
 import * as zod from 'zod';
 
 
+export const GetProductChatConnectionResponse = zod.object({
+  "connected": zod.boolean(),
+  "scopes": zod.array(zod.string()),
+  "expiresAt": zod.string().optional(),
+  "snapshotJson": zod.string()
+})
+
+
+
+
+
+export const ConnectProductChatBody = zod.object({
+  "conversationId": zod.number().int().min(1).optional()
+})
+
+export const ConnectProductChatResponse = zod.object({
+  "redirectUrl": zod.string()
+})
+
+
+export const DisconnectProductChatResponse = zod.void()
+
+
+export const CompleteProductChatConsentQueryParams = zod.object({
+  "state": zod.coerce.string(),
+  "code": zod.coerce.string().optional(),
+  "error": zod.coerce.string().optional()
+})
+
+export const CompleteProductChatConsentResponse = zod.void()
+
+
+
+
+
+export const GetProductChatActionsParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetProductChatActionsResponse = zod.object({
+  "operations": zod.array(zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+})),
+  "turns": zod.array(zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "reply": zod.string().optional()
+}))
+})
+
+
 export const GetMcpGuideResponse = zod.string()
 
 

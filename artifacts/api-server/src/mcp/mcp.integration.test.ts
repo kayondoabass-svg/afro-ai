@@ -63,6 +63,8 @@ import { McpOAuth } from "./oauth";
 import { decideOperation, ownerRateLimit, readOperation, cleanupMcpEphemera } from "./operations";
 import { PRODUCT_RUNTIME_SCHEMA } from "../product-runtime-schema";
 import { settlePayment } from "../payment-settlement";
+import { registerProductChat, productChatGrant, withProductMcp, beginProductTurn, completeProductTurn, productOperationKey, sealVerifier, openVerifier } from "./internal-chat";
+import { runProductChat } from "./internal-chat-runner";
 // Never mistake the global unit-test DATABASE_URL placeholder for a real database.
 const databaseUrl=process.env.MCP_TEST_DATABASE_URL;
 const suite=databaseUrl?describe:describe.skip;
@@ -72,11 +74,14 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
   const clients:Client[]=[];
   const selections={auth:["tnt_owner"],chatbots:["1"],ussd:["1"],create:["auth","chatbots","ussd"]};
   beforeAll(async()=>{
+    vi.stubEnv("SESSION_SECRET","isolated-test-session-secret-not-a-live-credential");
     admin=new Pool({connectionString:databaseUrl,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
     db=new Pool({connectionString:databaseUrl,max:12,options:`-c search_path=${schema}`});state.db=db;
     await db.query(`
       CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
         payg_balance INTEGER DEFAULT 100,payg_spent INTEGER DEFAULT 0,payg_limit INTEGER DEFAULT 100,updated_at TIMESTAMPTZ DEFAULT now());
+      CREATE TABLE conversations(id SERIAL PRIMARY KEY,user_id VARCHAR REFERENCES users(id) ON DELETE CASCADE);
+      CREATE TABLE messages(id SERIAL PRIMARY KEY,conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,role TEXT,content TEXT);
       CREATE TABLE payments(id SERIAL PRIMARY KEY,user_id VARCHAR,plan TEXT,amount NUMERIC,currency TEXT,status TEXT,
         merchant_reference TEXT UNIQUE,pesapal_tracking_id TEXT,purchase_details JSONB,created_at TIMESTAMPTZ DEFAULT now(),
         completed_at TIMESTAMPTZ,payment_method TEXT,confirmation_code TEXT);
@@ -95,6 +100,8 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
         created_at TIMESTAMPTZ DEFAULT now());
     `);
     await db.query(PRODUCT_RUNTIME_SCHEMA);await prepareMcpSchema(db);
+  });
+  async function startTestServer() {
     const app=express();registerMcpProtocol(app,db,()=>origin);
     app.use("/api/mcp",express.json({limit:"32kb"}));app.use(express.json());
     registerMcpManagement(app,((req:any,res:any,next:any)=>{
@@ -102,18 +109,32 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
       if(!["owner","other"].includes(owner)){res.sendStatus(401);return;}
       req.user={claims:{sub:owner}};next();
     }),db,()=>origin);
+    registerProductChat(app,((req:any,res:any,next:any)=>{
+      const owner=req.get("x-test-owner");
+      if(!["owner","other"].includes(owner)){res.sendStatus(401);return;}
+      req.user={claims:{sub:owner}};next();
+    }),db,async id=>{
+      const row=(await db.query("SELECT user_id FROM conversations WHERE id=$1",[id])).rows[0];
+      return row?{userId:row.user_id}:undefined;
+    },()=>origin);
     http=createServer(app);await new Promise<void>(r=>http.listen(0,"127.0.0.1",r));
     origin=`http://127.0.0.1:${(http.address() as any).port}`;
-  });
+  }
   afterAll(async()=>{
+    vi.unstubAllEnvs();
     for(const c of clients)await c.close().catch(()=>{});
     if(http)await new Promise<void>(r=>http.close(()=>r()));
     await db?.end();if(admin){await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);await admin.end();}
   });
   beforeEach(async()=>{
     for(const c of clients.splice(0))await c.close().catch(()=>{});
+    if(http)await new Promise<void>(r=>http.close(()=>r()));
+    // SQL truncation does not reset the SDK's per-IP OAuth rate-limit stores.
+    // Isolate HTTP middleware between cases instead of weakening production limits.
+    await startTestServer();
     await db.query("TRUNCATE mcp_clients,users,payments,ussd_subscriptions,chatbot_subscriptions,auth_branding_subscriptions,chatbot_widgets,ussd_apps,usage_logs,product_ai_operations,ussd_session_usage,payment_reversal_reviews,mcp_public_buckets RESTART IDENTITY CASCADE");
     await db.query("INSERT INTO users(id,email) VALUES('owner','owner@example.invalid'),('other','other@example.invalid')");
+    await db.query("INSERT INTO conversations(user_id) VALUES('owner'),('other')");
     await db.query("INSERT INTO ussd_subscriptions(user_id,plan,status,expires_at) VALUES('owner','starter','active',now()+interval '30 days')");
     await db.query("INSERT INTO chatbot_subscriptions(user_id,plan,status,expires_at) VALUES('owner','starter','active',now()+interval '30 days')");
     await db.query(`INSERT INTO ussd_apps(user_id,name,api_key,knowledge_base) VALUES('owner','Owned menu','private-ussd-canary','Test knowledge'),('other','Other menu','foreign-secret','Private other data');
@@ -155,6 +176,175 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     let value:any;try{value=JSON.parse(text);}catch{value={message:text};}
     return {error:!!result.isError,value};
   }
+  async function prepareNative(scopes: string[]=["chatbots:read","chatbots:write"], resources: any={auth:[],chatbots:["1"],ussd:[],create:["chatbots"]}) {
+    const start=await browser("/api/chat/products/connection","owner",{conversationId:1});
+    expect(start.status).toBe(200);
+    const url=(await start.json() as any).redirectUrl;
+    expect(new URL(url).origin).toBe(origin);
+    const authorized=await fetch(url,{redirect:"manual"});
+    const request=new URL(authorized.headers.get("location")!).searchParams.get("request");
+    const decision=await browser(`/api/mcp/authorizations/${request}`,"owner",{approve:true,scopes,resources});
+    expect(decision.status).toBe(200);
+    return (await decision.json() as any).redirectUrl as string;
+  }
+  async function nativeConnect(scopes?:string[],resources?:any) {
+    const callback=await prepareNative(scopes,resources);
+    const response=await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"});
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/chat?conversationId=1&services=connected");
+    return productChatGrant(db,"owner",origin);
+  }
+  it("requires explicit first-party consent, binds its owner and stores no reusable bearer credentials",async()=>{
+    expect((await (await browser("/api/chat/products/connection")).json() as any).connected).toBe(false);
+    const external=await connect();
+    await expect(productChatGrant(db,"owner",origin)).rejects.toThrow("Connect");
+    const callback=await prepareNative();
+    expect((await fetch(callback,{headers:{"x-test-owner":"other"},redirect:"manual"})).status).toBe(403);
+    expect((await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"})).status).toBe(303);
+    expect((await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"})).status).toBe(403);
+    const grant=await productChatGrant(db,"owner",origin);
+    expect(grant.id).not.toBe(external.grant.id);
+    expect(grant.resources.chatbots).toEqual(["1"]);
+    expect((await db.query("SELECT count(*)::int n FROM mcp_tokens WHERE grant_id=$1",[grant.id])).rows[0].n).toBe(0);
+    const status=await (await browser("/api/chat/products/connection")).json() as any;
+    expect(status.connected).toBe(true);
+    expect(Object.keys(JSON.parse(status.snapshotJson))).toEqual(["chatbots"]);
+    expect(JSON.stringify(status)).not.toMatch(/private-chatbot-canary|foreign-chatbot-secret|refresh_token|access_token/);
+  });
+  it("rejects cross-site consent changes and foreign conversations, including card recovery",async()=>{
+    expect((await browser("/api/chat/products/connection","owner",{conversationId:2})).status).toBe(404);
+    expect((await browser("/api/conversations/1/product-actions","other")).status).toBe(404);
+    expect((await fetch(`${origin}/api/chat/products/connection`,{method:"POST",headers:{"Content-Type":"application/json","x-test-owner":"owner",Origin:"https://foreign.invalid"},body:"{}"})).status).toBe(403);
+    expect((await fetch(`${origin}/api/conversations/1/product-actions`)).status).toBe(401);
+  });
+  it("encrypts pending PKCE secrets with owner/client binding and fails closed on tampering",async()=>{
+    const sealed=sealVerifier("test-pkce-value","owner:client");
+    expect(sealed).not.toContain("test-pkce-value");
+    expect(openVerifier(sealed,"owner:client")).toBe("test-pkce-value");
+    expect(()=>openVerifier(sealed,"other:client")).toThrow();
+    const callback=await prepareNative();
+    await db.query("UPDATE chat_mcp_flows SET verifier=$1",[sealVerifier("changed-verifier","wrong-aad")]);
+    expect((await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"})).status).toBe(503);
+    expect((await db.query("SELECT count(*)::int n FROM chat_mcp_bindings")).rows[0].n).toBe(0);
+  });
+  it("does not complete cancelled or superseded consent, and preserves external connections",async()=>{
+    const external=await connect();
+    const callback=await prepareNative();
+    expect((await browser("/api/chat/products/connection","owner",undefined,"DELETE")).status).toBe(204);
+    expect((await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"})).status).toBe(403);
+    expect((await call(external.sdk,"chatbot_list")).error).toBe(false);
+    const first=await nativeConnect();
+    const second=await nativeConnect();
+    expect(second.id).not.toBe(first.id);
+    expect((await db.query("SELECT revoked_at FROM mcp_grants WHERE id=$1",[first.id])).rows[0].revoked_at).not.toBeNull();
+    expect((await browser("/api/chat/products/connection","owner",undefined,"DELETE")).status).toBe(204);
+    await expect(productChatGrant(db,"owner",origin)).rejects.toThrow("Connect");
+    expect((await call(external.sdk,"chatbot_list")).error).toBe(false);
+  });
+  it("uses the real SDK catalogue internally, with selected resources and per-call revocation",async()=>{
+    const grant=await nativeConnect();
+    await withProductMcp(db,"owner",origin,async sdk=>{
+      const tools=(await sdk.listTools()).tools.map(t=>t.name);
+      expect(tools).toContain("chatbot_list");expect(tools).not.toContain("ussd_list");
+      const result=await call(sdk,"chatbot_list");
+      expect(result.error).toBe(false);
+      expect(JSON.stringify(result.value)).toContain("Owned chatbot");
+      expect(JSON.stringify(result.value)).not.toMatch(/Other chatbot|private-chatbot-canary|foreign-chatbot-secret/);
+      await db.query("UPDATE mcp_grants SET revoked_at=now() WHERE id=$1",[grant.id]);
+      expect((await call(sdk,"chatbot_list")).error).toBe(true);
+    });
+    expect(state.aiCalls).toBe(0);
+    expect((await db.query("SELECT count(*)::int n FROM mcp_tokens WHERE grant_id=$1",[grant.id])).rows[0].n).toBe(0);
+  });
+  it("claims one turn under races and rejects changed content, account and conversation reuse",async()=>{
+    await nativeConnect();const id=randomUUID();
+    const runs=await Promise.all(Array.from({length:8},()=>beginProductTurn(db,"owner",1,origin,id,"Create a bot","English")));
+    expect(runs.filter(r=>r.fresh)).toHaveLength(1);
+    await expect(beginProductTurn(db,"owner",1,origin,id,"Different","English")).rejects.toThrow("different content");
+    await expect(beginProductTurn(db,"other",2,origin,id,"Create a bot","English")).rejects.toThrow("not found");
+    await completeProductTurn(db,runs[0].turn,"Review the saved action.");
+    const replay=await beginProductTurn(db,"owner",1,origin,id,"Create a bot","English");
+    expect(replay.fresh).toBe(false);expect(replay.turn.reply).toBe("Review the saved action.");
+    expect((await db.query("SELECT count(*)::int n FROM messages WHERE conversation_id=1")).rows[0].n).toBe(1);
+    expect(productOperationKey(id,"test",{b:2,a:1})).toBe(productOperationKey(id,"test",{a:1,b:2}));
+  });
+  it("executes a bounded, metered chat-to-MCP proposal and only the owner's approval creates a resource",async()=>{
+    const grant=await nativeConnect();
+    const {turn}=await beginProductTurn(db,"owner",1,origin,randomUUID(),"Create a chatbot called Reviewed bot","English");
+    const before=vi.fn(async(_input:number,output:number)=>output),after=vi.fn(async()=>{});
+    const model=vi.fn(async(options:any)=>{
+      expect(options.noAmbiguousRetry).toBe(true);
+      expect(options.tools.some((t:any)=>t.function.name==="chatbot_create")).toBe(true);
+      expect(JSON.stringify(options.tools)).not.toContain("idempotencyKey");
+      return {text:"",model:"isolated-runner",provider:"openai" as const,promptTokens:50,completionTokens:20,
+        toolCalls:[{id:"proposal-one",type:"function",function:{name:"chatbot_create",arguments:JSON.stringify({name:"Reviewed bot"})}}]};
+    });
+    const result=await runProductChat({db,owner:"owner",origin,turn,request:"Create a chatbot called Reviewed bot",history:[],tier:"starter",
+      signal:new AbortController().signal,language:"English",beforeCall:before,afterCall:after},model);
+    expect(result.text).toContain("review");expect(model).toHaveBeenCalledTimes(1);
+    expect(before).toHaveBeenCalledTimes(1);expect(after).toHaveBeenCalledWith(70,false);
+    expect((await db.query("SELECT count(*)::int n FROM chatbot_widgets WHERE user_id='owner'")).rows[0].n).toBe(1);
+    const operation=(await db.query("SELECT * FROM mcp_operations WHERE grant_id=$1",[grant.id])).rows[0];
+    expect(operation.status).toBe("pending");
+    await completeProductTurn(db,turn,result.text);
+    const cards=await (await browser("/api/conversations/1/product-actions")).json() as any;
+    expect(cards.operations.map((o:any)=>o.id)).toContain(operation.id);
+    expect(cards.turns[0].status).toBe("completed");
+    expect((await browser("/api/conversations/1/product-actions","other")).status).toBe(404);
+    expect((await browser(`/api/mcp/operations/${operation.id}`,"other",{approve:true})).status).toBe(404);
+    expect((await browser(`/api/mcp/operations/${operation.id}`,"owner",{approve:true})).status).toBe(200);
+    expect((await db.query("SELECT count(*)::int n FROM chatbot_widgets WHERE user_id='owner'")).rows[0].n).toBe(2);
+  });
+  it("recovers old interrupted turns as unknown instead of silently dispatching again",async()=>{
+    await nativeConnect();
+    const {turn}=await beginProductTurn(db,"owner",1,origin,randomUUID(),"Check my bot","English");
+    await db.query("UPDATE chat_mcp_turns SET attempted=true,created_at=now()-interval '4 minutes' WHERE id=$1",[turn.id]);
+    const cards=await (await browser("/api/conversations/1/product-actions")).json() as any;
+    expect(cards.turns[0].status).toBe("unknown");
+    const resumed=await beginProductTurn(db,"owner",1,origin,turn.id,"Check my bot","English");
+    expect(resumed.fresh).toBe(false);expect(resumed.turn.status).toBe("unknown");expect(state.aiCalls).toBe(0);
+    expect((await browser("/api/conversations/1/product-actions")).status).toBe(200);
+  });
+  it("connects native Auth reads and USSD simulation/paid-test approval without bypassing the wallet",async()=>{
+    await nativeConnect(SCOPES,selections);
+    await withProductMcp(db,"owner",origin,async sdk=>{
+      const auth=await call(sdk,"auth_list_projects");
+      expect(auth.error).toBe(false);expect(JSON.stringify(auth.value)).toContain("Owned Auth");
+      expect(JSON.stringify(auth.value)).not.toContain("Other Auth");
+      const simulation=await call(sdk,"ussd_simulate",{appId:1,text:""});
+      expect(simulation.value).toMatchObject({aiCalled:false,walletCharged:false,telecomContacted:false});
+      const setup=await call(sdk,"ussd_get_setup",{appId:1});
+      const operation=(await call(sdk,"ussd_test_ai",{appId:1,expectedRevision:setup.value.revision,message:"Hello",idempotencyKey:randomUUID()})).value;
+      expect(state.aiCalls).toBe(0);
+      expect((await db.query("SELECT payg_balance FROM users WHERE id='owner'")).rows[0].payg_balance).toBe(100);
+      await Promise.all([decideOperation(db,"owner",operation.id,true,origin),decideOperation(db,"owner",operation.id,true,origin)]);
+      expect(state.aiCalls).toBe(1);
+      expect((await db.query("SELECT payg_balance FROM users WHERE id='owner'")).rows[0].payg_balance).toBe(98);
+    });
+  });
+  for(const plan of ["auth-builder","chatbot-business","ussd-growth"])it(`recovers native ${plan} checkout cards through verified fixture settlement, with one saved order`,async()=>{
+    await nativeConnect(SCOPES,selections);
+    const {turn}=await beginProductTurn(db,"owner",1,origin,randomUUID(),`Upgrade ${plan}`,"English");
+    let operation:any;
+    await withProductMcp(db,"owner",origin,async sdk=>{
+      const args={plan,...(plan.startsWith("auth-")?{projectId:"tnt_owner"}:{})};
+      operation=(await call(sdk,"billing_request_checkout",{...args,idempotencyKey:productOperationKey(turn.id,"billing_request_checkout",args)})).value;
+    });
+    await completeProductTurn(db,turn,"Review the package price before opening checkout.");
+    expect(state.orders).toBe(0);
+    await decideOperation(db,"owner",operation.id,true,origin);
+    expect(state.orders).toBe(1);
+    const before=await (await browser("/api/conversations/1/product-actions")).json() as any;
+    expect(before.operations[0].status).toBe("waiting_payment");
+    const payment=(await db.query("SELECT * FROM payments")).rows[0];
+    const verified={status_code:1,merchant_reference:payment.merchant_reference,amount:Number(payment.amount),currency:payment.currency};
+    await settlePayment(db,payment.merchant_reference,payment.pesapal_tracking_id,verified,()=>false);
+    await settlePayment(db,payment.merchant_reference,payment.pesapal_tracking_id,verified,()=>false);
+    const after=await (await browser("/api/conversations/1/product-actions")).json() as any;
+    expect(after.operations[0].status).toBe("succeeded");
+    expect((await db.query("SELECT count(*)::int n FROM payments")).rows[0].n).toBe(1);
+    await decideOperation(db,"owner",operation.id,true,origin);expect(state.orders).toBe(1);
+  });
   it("discovers OAuth and requires MCP bearer authentication, never browser cookies",async()=>{
     const meta=await fetch(`${origin}/.well-known/oauth-protected-resource/api/mcp`);
     expect((await meta.json() as any).resource).toBe(`${origin}/api/mcp`);

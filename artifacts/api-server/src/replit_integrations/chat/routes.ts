@@ -1,7 +1,9 @@
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { chatStorage } from "./storage";
-import { db } from "../../db";
+import { db, pool } from "../../db";
+import type { ProductTurn } from "../../mcp/internal-chat";
+import { McpError } from "../../mcp/policy";
 import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
@@ -1640,6 +1642,7 @@ export function registerChatRoutes(app: Express): void {
     let requestBudget: JobReservation | undefined;
     let usableResult = false;
     let failureUsageRecorded = false;
+    let productTurn: ProductTurn | undefined;
     try {
       const conversationId = parseInt(req.params.id as string);
       const { content: userContent, attachments, language: rawLanguage, mode: rawMode } = req.body;
@@ -1679,6 +1682,33 @@ export function registerChatRoutes(app: Express): void {
       const requestedMode = String(rawMode || "").toLowerCase() === "founder" ? "founder" : "builder";
       const languageCode = String(rawLanguage || "en").toLowerCase();
       const replyLanguage = productLanguageName(languageCode) || "English";
+      if (req.body.productActions === true) {
+        const { mcpPublicOrigin } = await import("../../mcp/server");
+        const { beginProductTurn } = await import("../../mcp/internal-chat");
+        if (req.get("Origin") !== mcpPublicOrigin(req) || req.get("Sec-Fetch-Site") === "cross-site" || !req.is("application/json"))
+          return res.status(403).json({ error: "Use your signed-in Afro AI chat for service actions." });
+        if (req.body.projectAgent === true || req.body.selectedFilePath !== undefined || attachments?.length ||
+          Buffer.byteLength(userContent, "utf8") > 8000)
+          return res.status(400).json({ error: "Services mode accepts text only, separately from file editing." });
+        try {
+          const started = await beginProductTurn(pool, userId, conversationId, mcpPublicOrigin(req),
+            req.body.productTurnId, userContent, replyLanguage);
+          if (!started.fresh) {
+            res.setHeader("Content-Type", "text/event-stream");
+            res.setHeader("Cache-Control", "private, no-store");
+            if (started.turn.reply) res.write(`data: ${JSON.stringify({ type: "text", content: started.turn.reply })}\n\n`);
+            else res.write(`data: ${JSON.stringify({ type: "status", message: "Inspect the saved service request below. It has not been repeated." })}\n\n`);
+            res.write(`data: ${JSON.stringify({ type: "product-actions" })}\n\n`);
+            res.end();
+            return;
+          }
+          productTurn = started.turn;
+        } catch (error) {
+          return res.status(error instanceof McpError ? error.status : 400).json({
+            error: error instanceof McpError ? error.message : "Use a valid unique service request identifier.",
+          });
+        }
+      }
 
       let userPlan: UserPlan = "starter";
       let userProfile: { name?: string; email?: string; plan?: string; experienceLevel?: string | null } = {};
@@ -1732,6 +1762,59 @@ export function registerChatRoutes(app: Express): void {
         return res.status(error instanceof ProjectFileError ? error.status : 503).json({
           error: error instanceof ProjectFileError ? error.message : "Could not reserve this job. No AI request was started.",
         });
+      }
+
+      if (productTurn) {
+        const { runProductChat } = await import("../../mcp/internal-chat-runner");
+        const { completeProductTurn } = await import("../../mcp/internal-chat");
+        const { mcpPublicOrigin } = await import("../../mcp/server");
+        const turn = productTurn;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 90_000);
+        const onClose = () => { if (!res.writableEnded) controller.abort(); };
+        res.on("close", onClose);
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "private, no-store");
+        const event = (value: unknown) => { if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(value)}\n\n`); };
+        let tokens = 0, actualModel = "", usageRecorded = false;
+        try {
+          const previous = await chatStorage.getMessagesByConversation(conversationId);
+          await chatStorage.createMessage(conversationId, "user", userContent);
+          const result = await runProductChat({ db: pool, owner: userId, origin: mcpPublicOrigin(req), turn,
+            request: userContent, language: replyLanguage, tier: userPlan, signal: controller.signal,
+            history: previous.filter(m => m.role === "user" || m.role === "assistant")
+              .map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
+            beforeCall: (input, output) => dispatchJobCall(requestBudget!, input, output, true).then(b => b.outputLimit),
+            afterCall: (amount, estimated) => recordJobUsage(requestBudget!, amount, estimated).then(() => {}),
+            onUsage: usage => { tokens += usage.tokens; actualModel = usage.model; },
+            onActivity: () => event({ type: "product-actions" }),
+          });
+          await completeProductTurn(pool, turn, result.text);
+          usableResult = true;
+          event({ type: "text", content: result.text });
+          event({ type: "product-actions" });
+          const { storage } = await import("../../storage");
+          await storage.createUsageLog({ userId, conversationId, model: actualModel || "service-actions",
+            tokensUsed: tokens, kind: "chat", costCents: paygUserId ? PAYG_COST_PER_GENERATION_CENTS : 0 });
+          usageRecorded = true;
+        } catch (error) {
+          await pool.query(`UPDATE chat_mcp_turns SET status=CASE WHEN attempted THEN 'unknown' ELSE 'failed' END,
+            finished_at=now() WHERE id=$1 AND owner_id=$2 AND status='running'`, [turn.id, userId]);
+          event({ type: "product-actions" });
+          event({ type: "error", message: error instanceof McpError ? error.message :
+            "This service turn could not be confirmed. Inspect its saved actions before submitting another request." });
+        } finally {
+          if (!usageRecorded && tokens > 0) {
+            const { storage } = await import("../../storage");
+            await storage.createUsageLog({ userId, conversationId, model: actualModel || "service-actions-partial",
+              tokensUsed: tokens, kind: "chat", costCents: 0 });
+            failureUsageRecorded = true;
+          }
+          clearTimeout(timeout);
+          res.off("close", onClose);
+          if (!res.writableEnded) res.end();
+        }
+        return;
       }
 
       if (req.body.projectAgent === true) {
@@ -2371,6 +2454,10 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         res.status(error instanceof ProjectFileError ? error.status : 500).json({ error: error instanceof ProjectFileError ? error.message : publicChatError(error) });
       }
     } finally {
+      if (productTurn && !usableResult) {
+        await pool.query(`UPDATE chat_mcp_turns SET status='failed',finished_at=now()
+          WHERE id=$1 AND owner_id=$2 AND status='running' AND attempted=false`, [productTurn.id, productTurn.owner_id]);
+      }
       if (requestBudget) {
         try {
           const settlement = await finishJob(requestBudget, usableResult);

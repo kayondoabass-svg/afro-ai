@@ -40,5 +40,26 @@ CREATE INDEX IF NOT EXISTS mcp_public_expiry ON mcp_public_buckets(minute_start)
 CREATE INDEX IF NOT EXISTS mcp_clients_created ON mcp_clients(created_at);
 CREATE INDEX IF NOT EXISTS mcp_authorization_expiry ON mcp_authorizations(expires_at) WHERE grant_id IS NULL;
 CREATE INDEX IF NOT EXISTS mcp_token_expiry ON mcp_tokens(expires_at);
+CREATE TABLE IF NOT EXISTS chat_mcp_flows (
+ state_hash TEXT PRIMARY KEY, owner_id VARCHAR NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ client_id TEXT NOT NULL REFERENCES mcp_clients(id), origin TEXT NOT NULL,
+ verifier TEXT NOT NULL, return_to TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, consumed_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS chat_mcp_bindings (
+ owner_id VARCHAR PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ grant_id UUID NOT NULL UNIQUE REFERENCES mcp_grants(id) ON DELETE CASCADE,
+ origin TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE chat_mcp_flows ADD COLUMN IF NOT EXISTS consumed_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS chat_mcp_turns (
+ id UUID PRIMARY KEY, owner_id VARCHAR NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+ grant_id UUID NOT NULL REFERENCES mcp_grants(id) ON DELETE CASCADE,
+ request_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running',
+ attempted BOOLEAN NOT NULL DEFAULT false, reply TEXT,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(), finished_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS chat_mcp_turn_owner ON chat_mcp_turns(owner_id,conversation_id,created_at);
+CREATE INDEX IF NOT EXISTS chat_mcp_flow_expiry ON chat_mcp_flows(expires_at);
 `;
 export async function prepareMcpSchema(db: Pick<Pool, "query">) { await db.query(MCP_SCHEMA); }

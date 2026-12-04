@@ -18,3 +18,30 @@ Also verify published OAuth discovery metadata against the actual registered
 client types. SDK defaults can advertise confidential-client authentication even
 when the provider intentionally registers only public PKCE clients; exercise
 token revocation using the advertised method.
+
+## First-party chat execution
+
+Use the same consented product-tool and owner-approval boundaries for in-app chat
+as for external agents. A signed-in session is not blanket permission to select
+all resources or execute writes. Keep account/service tools separate from file
+editing, and recover saved actions without another model request.
+
+**Why:** The user requires useful task execution, not just product guidance,
+while preserving the existing infrastructure and avoiding duplicate payments.
+
+**How to apply:** Bind first-party access to explicit resource/scoped consent;
+derive identity and stable operation keys on the server. Never let model text,
+checkout creation, a redirect, or an uncertain timeout stand in for owner
+approval, verified payment, or activation. Account changes must invalidate late
+UI results before opening checkout or following consent redirects.
+
+## Isolate middleware as well as database fixtures
+
+Resetting SQL fixtures does not reset the MCP SDK's in-memory OAuth rate-limit
+stores. Give independent protocol test cases independent HTTP middleware state.
+
+**Why:** An expanded suite can otherwise hit the shared connection limit and
+fail later cases despite clean database fixtures.
+
+**How to apply:** Keep the real SDK, consent flow and production limits intact;
+isolate the test server rather than increasing or disabling release safeguards.

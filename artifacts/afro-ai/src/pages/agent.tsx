@@ -16,7 +16,7 @@ import {
   Trash2, ArrowUp, Pencil, X, Plus, ChevronDown, Square,
   Monitor, Sparkles, Globe, ListChecks, PanelRightOpen,
   Copy, Download, LogOut, Settings, Paperclip, Image as ImageIcon,
-   Rocket, Undo2, Redo2, RotateCcw, Eye, Clock, CheckCircle2, Layers, Github,
+   Rocket, Undo2, Redo2, RotateCcw, Eye, Clock, CheckCircle2, Layers, Github, Briefcase,
 } from "lucide-react";
 import { PublishDialog } from "@/pages/ai-chat";
 import type { ChatSearchActivity } from "@shared/chat-search";
@@ -40,6 +40,8 @@ import { NewChatEntry } from "@/components/new-chat-entry";
 import { NEW_CHAT_EVENT } from "@/lib/chat-entry";
 import { DailyQuotaError, inspectQuota } from "@/lib/quota-response";
 import { openProjectWorkspace, resolveConversationWorkspace, type ProjectWorkspace } from "@workspace/api-client-react";
+import { ProductActionCards, ProductServicesPanel, productActionsKey } from "@/components/product-chat";
+import { ownerKey } from "@/lib/mcp";
 import { decideConversation, decideProject, isStructuredEditorRequired } from "@/lib/workspace-routing";
 
 // ---------- Types ----------
@@ -65,7 +67,7 @@ interface AgentMessage {
   searchActivity?: ChatSearchActivity;
 }
 
-interface QueuedPrompt { id: string; text: string; mode: "chat" | "project"; }
+interface QueuedPrompt { id: string; text: string; mode: "chat" | "project"; services?: boolean; }
 
 interface ConversationSummary {
   id: number;
@@ -222,6 +224,24 @@ export default function AgentPage() {
   const [visualAuditConsent, setVisualAuditConsent] = useState(false);
   useEffect(() => { setVisualAuditConsent(false); }, [conversationId]);
   const [projectPanelOpen, setProjectPanelOpen] = useState(false);
+  const owner = ownerKey(user);
+  const [servicesMode, setServicesMode] = useState(false);
+  const [servicesPanelOpen, setServicesPanelOpen] = useState(false);
+  const servicesModeRef = useRef(false);
+  servicesModeRef.current = servicesMode;
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
+  const activeProjectRef = useRef(activeProjectId);
+  activeProjectRef.current = activeProjectId;
+  const servicesResetRef = useRef({ owner, conversationId, projectAgent, activeProjectId, isFullstack });
+  useEffect(() => {
+    const prev = servicesResetRef.current;
+    servicesResetRef.current = { owner, conversationId, projectAgent, activeProjectId, isFullstack };
+    // Lazy creation of the first conversation (null -> id) keeps the explicit mode.
+    const createdFirst = prev.conversationId === null && conversationId !== null;
+    if (prev.owner !== owner || (!createdFirst && prev.conversationId !== conversationId) || prev.projectAgent !== projectAgent
+      || prev.activeProjectId !== activeProjectId || prev.isFullstack !== isFullstack) setServicesMode(false);
+  }, [owner, conversationId, projectAgent, activeProjectId, isFullstack]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [toolActivity, setToolActivity] = useState<ProjectToolActivity[]>([]);
@@ -502,7 +522,7 @@ export default function AgentPage() {
     if (queueDrainTrigger === 0 || working || queue.length === 0) return;
     const next = queue[0];
     setQueue(q => q.slice(1));
-    sendMessage(next.text, [], next.mode);
+    sendMessage(next.text, [], next.mode, !!next.services);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queueDrainTrigger, working]);
 
@@ -518,7 +538,10 @@ export default function AgentPage() {
     return true;
   };
 
-  const sendMessage = async (text: string, attachments: Attachment[] = [], mode: "chat" | "project" = projectAgent ? "project" : "chat") => {
+  const sendMessage = async (text: string, attachments: Attachment[] = [], mode: "chat" | "project" = projectAgent ? "project" : "chat", servicesIntent: boolean = servicesModeRef.current) => {
+    // Explicit Services intent is captured before any await so later state resets cannot change this request.
+    const sendOwner = ownerRef.current;
+    const sendProject = activeProjectRef.current;
     if (projectBlocked) {
       toast({ title: "Project is not ready", description: setupBlocked ? "Return to the dashboard and use Retry setup on this project." : "Verify project metadata before sending. Retry the project check.", variant: "destructive" });
       return;
@@ -535,8 +558,16 @@ export default function AgentPage() {
     }
 
     // Make sure we have a conversation; if mount-time creation failed, retry now.
+    if (servicesIntent && (mode !== "chat" || attachments.length > 0 || isFullstack)) {
+      toast({ title: "Services mode is text only", description: "Exit Services mode to use project tools or attachments.", variant: "destructive" });
+      return;
+    }
     const convoId = await ensureConversation();
     if (!convoId) return;
+    // Account changed while the conversation was being prepared: never send under the new account.
+    if (ownerRef.current !== sendOwner) return;
+    // Project switched while awaiting: never send into the newly opened project.
+    if (activeProjectRef.current !== sendProject) return;
 
     const userMsg: AgentMessage = {
       id: `u-${Date.now()}`,
@@ -574,6 +605,10 @@ export default function AgentPage() {
         qc.invalidateQueries({ queryKey: ["project-workbench", convoId] });
         qc.invalidateQueries({ queryKey: ["project-workbench-evidence", convoId] });
         qc.invalidateQueries({ queryKey: ["/api/d1/project-files", convoId] });
+        return;
+      }
+      if (evt?.type === "product-actions") {
+        void qc.invalidateQueries({ queryKey: productActionsKey(owner, convoId) });
         return;
       }
       if (evt?.type === "project-usage") {
@@ -657,6 +692,10 @@ export default function AgentPage() {
         if (visualAuditConsent) { body.visualAuditConsent = true; setVisualAuditConsent(false); }
       }
       if (attachments.length > 0) body.attachments = attachments;
+      if (servicesIntent) {
+        body.productActions = true;
+        body.productTurnId = crypto.randomUUID();
+      }
 
       const res = await fetch(`/api/conversations/${convoId}/messages`, {
         method: "POST",
@@ -739,6 +778,7 @@ export default function AgentPage() {
         }
       }
     } finally {
+      if (owner) void qc.invalidateQueries({ queryKey: productActionsKey(owner, convoId) });
       if (requestId === activeRequestRef.current) {
         setStreamingContent("");
         setSearchActivity(null);
@@ -780,7 +820,7 @@ export default function AgentPage() {
         toast({ title: "Wait to send attachments", description: "Attachments cannot be queued. Stop or wait for the current reply.", variant: "destructive" });
         return;
       }
-      setQueue(q => [...q, { id: `q-${Date.now()}`, text, mode: projectAgent ? "project" : "chat" }]);
+      setQueue(q => [...q, { id: `q-${Date.now()}`, text, mode: projectAgent ? "project" : "chat", services: !projectAgent && servicesMode }]);
       setInput("");
       toast({ title: t("chat.toastQueued"), description: t("chat.toastQueuedDesc") });
       return;
@@ -865,7 +905,7 @@ export default function AgentPage() {
     const item = queue.find(x => x.id === id);
     if (!item || working) return;
     setQueue(q => q.filter(x => x.id !== id));
-    sendMessage(item.text, [], item.mode);
+    sendMessage(item.text, [], item.mode, !!item.services);
   };
   const moveQueueItem = (id: string, dir: -1 | 1) => {
     setQueue(q => {
@@ -1083,6 +1123,7 @@ export default function AgentPage() {
       return;
     }
     setProjectAgent(value => !value);
+    setServicesMode(false);
     setPendingAttachments([]);
   };
 
@@ -1521,6 +1562,7 @@ export default function AgentPage() {
           maxJobTokens={maxJobTokens}
           onMaxJobTokensChange={setMaxJobTokens}
         /></div></details>}
+        {conversationId && <ProductActionCards owner={owner} conversationId={conversationId} />}
         {projectUsage && (
           <section aria-label="Project usage" className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 text-xs">
             <p className="text-zinc-300">
@@ -1618,6 +1660,19 @@ export default function AgentPage() {
 
       {/* Input area */}
       <div className={`agent-composer border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
+        {servicesPanelOpen && <ProductServicesPanel
+          owner={owner}
+          conversationId={conversationId}
+          active={servicesMode}
+          disabled={working || projectAgent || isFullstack || pendingAttachments.length > 0}
+          disabledReason={working ? "Wait for the current reply to finish." : projectAgent || isFullstack ? "Turn off the project agent to use Services mode." : pendingAttachments.length ? "Remove attachments to use Services mode." : undefined}
+          onActiveChange={value => { if (value && (working || projectAgent || isFullstack)) return; setServicesMode(value); if (value) setPendingAttachments([]); }}
+          onClose={() => setServicesPanelOpen(false)}
+        />}
+        {servicesMode && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-teal-400/25 bg-teal-400/5 px-2.5 py-1.5 text-xs text-teal-200" role="status" data-testid="banner-services-mode">
+          <span>Services mode · text only · you approve every action</span>
+          <button type="button" onClick={() => setServicesMode(false)} disabled={working} className="shrink-0 underline underline-offset-2 disabled:opacity-50" data-testid="button-exit-services-banner">Exit</button>
+        </div>}
         {projectAgent && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5 text-xs text-amber-200">
           <span>Project agent · text only · review before saving</span>
           <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">{isFullstack ? "Open files" : "Turn off"}</button>
@@ -1636,9 +1691,13 @@ export default function AgentPage() {
 
         <div className="flex items-end justify-between gap-2 mt-2 min-w-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent} className="agent-tooltip h-9 px-2 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Attach file" data-testid="button-attach">
+            <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent || servicesMode} className="agent-tooltip h-9 px-2 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Attach file" data-testid="button-attach">
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline ml-1">Attach</span>
+            </Button>
+            <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Services" onClick={() => setServicesPanelOpen(v => !v)} className={`h-9 px-2 hover:bg-zinc-800 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
+              <Briefcase className="w-4 h-4" />
+              <span className="hidden sm:inline ml-1">Services</span>
             </Button>
           </div>
 

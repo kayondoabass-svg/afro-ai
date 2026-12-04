@@ -11,6 +11,52 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /chat/products/connection:
+    get:
+      operationId: getProductChatConnection
+      responses:
+        "200":
+          description: First-party chat consent and live permitted account information
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductChatConnection" }
+    post:
+      operationId: connectProductChat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductChatConnectInput" }
+      responses:
+        "200":
+          description: Same-platform OAuth consent URL, not an automatic grant
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductChatConsentLink" }
+    delete:
+      operationId: disconnectProductChat
+      responses:
+        "204": { description: First-party grant revoked without changing external connections }
+  /chat/products/callback:
+    get:
+      operationId: completeProductChatConsent
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "303": { description: Returns to the original conversation without credentials }
+  /conversations/{id}/product-actions:
+    get:
+      operationId: getProductChatActions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Owned conversation action recovery without another model call
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductChatActions" }
   /mcp/docs:
     get:
       operationId: getMcpGuide
@@ -471,6 +517,36 @@ components:
         resources: { $ref: "#/components/schemas/McpSelection" }
         expiresAt: { type: string }
         revoked: { type: boolean }
+    ProductChatConnectInput:
+      type: object
+      properties:
+        conversationId: { type: integer, minimum: 1 }
+    ProductChatConsentLink:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl: { type: string }
+    ProductChatConnection:
+      type: object
+      required: [connected, scopes, snapshotJson]
+      properties:
+        connected: { type: boolean }
+        scopes: { type: array, items: { type: string } }
+        expiresAt: { type: string }
+        snapshotJson: { type: string }
+    ProductChatTurn:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string }
+        reply: { type: string }
+    ProductChatActions:
+      type: object
+      required: [operations, turns]
+      properties:
+        operations: { type: array, items: { $ref: "#/components/schemas/McpOperation" } }
+        turns: { type: array, items: { $ref: "#/components/schemas/ProductChatTurn" } }
     McpOperation:
       type: object
       required: [id, tool, argsJson, impact, status, expiresAt]

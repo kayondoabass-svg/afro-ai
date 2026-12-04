@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CompleteProductChatConsentParams,
   FounderUnpublishConfirmation,
   GetFounderOperationsHealth200,
   HealthStatus,
@@ -36,6 +37,10 @@ import type {
   McpOperation,
   McpOperationDecision,
   McpPaymentLink,
+  ProductChatActions,
+  ProductChatConnectInput,
+  ProductChatConnection,
+  ProductChatConsentLink,
   ProjectImageInput,
   ProjectImages,
   ProjectWorkspace,
@@ -78,6 +83,448 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetProductChatConnectionUrl = () => {
+
+
+
+
+  return `/api/chat/products/connection`
+}
+
+export const getProductChatConnection = async ( options?: Parameters<typeof customFetch>[1]): Promise<ProductChatConnection> => {
+
+  return customFetch<ProductChatConnection>(getGetProductChatConnectionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductChatConnectionQueryKey = () => {
+    return [
+    `/api/chat/products/connection`
+    ] as const;
+    }
+
+
+export const getGetProductChatConnectionQueryOptions = <TData = Awaited<ReturnType<typeof getProductChatConnection>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductChatConnectionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductChatConnection>>> = ({ signal }) => getProductChatConnection({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProductChatConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof getProductChatConnection>>>
+export type GetProductChatConnectionQueryError = ErrorType<unknown>
+
+
+export function useGetProductChatConnection<TData = Awaited<ReturnType<typeof getProductChatConnection>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductChatConnection>>,
+          TError,
+          Awaited<ReturnType<typeof getProductChatConnection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductChatConnection<TData = Awaited<ReturnType<typeof getProductChatConnection>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductChatConnection>>,
+          TError,
+          Awaited<ReturnType<typeof getProductChatConnection>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductChatConnection<TData = Awaited<ReturnType<typeof getProductChatConnection>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProductChatConnection<TData = Awaited<ReturnType<typeof getProductChatConnection>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatConnection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProductChatConnectionQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConnectProductChatUrl = () => {
+
+
+
+
+  return `/api/chat/products/connection`
+}
+
+export const connectProductChat = async (productChatConnectInput: ProductChatConnectInput, options?: Parameters<typeof customFetch>[1]): Promise<ProductChatConsentLink> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProductChatConsentLink>(getConnectProductChatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(productChatConnectInput)
+  }
+);}
+
+
+
+
+
+export const getConnectProductChatMutationKey = () => ['connectProductChat'] as const;
+
+export const getConnectProductChatMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectProductChat>>, TError,ConnectProductChatMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectProductChat>>, TError,ConnectProductChatMutationVariables, TContext> => {
+
+const mutationKey = getConnectProductChatMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectProductChat>>, ConnectProductChatMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectProductChat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectProductChatMutationResult = NonNullable<Awaited<ReturnType<typeof connectProductChat>>>
+    export type ConnectProductChatMutationBody = BodyType<ProductChatConnectInput>
+    export type ConnectProductChatMutationError = ErrorType<unknown>
+    export type ConnectProductChatMutationVariables = {data: BodyType<ProductChatConnectInput>}
+
+    export const useConnectProductChat = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectProductChat>>, TError,ConnectProductChatMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectProductChat>>,
+        TError,
+        ConnectProductChatMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectProductChatMutationOptions(options), queryClient);
+    }
+
+export const getDisconnectProductChatUrl = () => {
+
+
+
+
+  return `/api/chat/products/connection`
+}
+
+export const disconnectProductChat = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDisconnectProductChatUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectProductChatMutationKey = () => ['disconnectProductChat'] as const;
+
+export const getDisconnectProductChatMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectProductChat>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectProductChat>>, TError,void, TContext> => {
+
+const mutationKey = getDisconnectProductChatMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectProductChat>>, void> = () => {
+
+
+          return  disconnectProductChat(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectProductChatMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectProductChat>>>
+
+    export type DisconnectProductChatMutationError = ErrorType<unknown>
+
+
+    export const useDisconnectProductChat = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectProductChat>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectProductChat>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDisconnectProductChatMutationOptions(options), queryClient);
+    }
+
+export const getCompleteProductChatConsentUrl = (params: CompleteProductChatConsentParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/chat/products/callback?${stringifiedParams}` : `/api/chat/products/callback`
+}
+
+export const completeProductChatConsent = async (params: CompleteProductChatConsentParams, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getCompleteProductChatConsentUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteProductChatConsentQueryKey = (params?: CompleteProductChatConsentParams,) => {
+    return [
+    `/api/chat/products/callback`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompleteProductChatConsentQueryOptions = <TData = Awaited<ReturnType<typeof completeProductChatConsent>>, TError = ErrorType<void>>(params: CompleteProductChatConsentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompleteProductChatConsentQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof completeProductChatConsent>>> = ({ signal }) => completeProductChatConsent(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompleteProductChatConsentQueryResult = NonNullable<Awaited<ReturnType<typeof completeProductChatConsent>>>
+export type CompleteProductChatConsentQueryError = ErrorType<void>
+
+
+export function useCompleteProductChatConsent<TData = Awaited<ReturnType<typeof completeProductChatConsent>>, TError = ErrorType<void>>(
+ params: CompleteProductChatConsentParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof completeProductChatConsent>>,
+          TError,
+          Awaited<ReturnType<typeof completeProductChatConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCompleteProductChatConsent<TData = Awaited<ReturnType<typeof completeProductChatConsent>>, TError = ErrorType<void>>(
+ params: CompleteProductChatConsentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof completeProductChatConsent>>,
+          TError,
+          Awaited<ReturnType<typeof completeProductChatConsent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCompleteProductChatConsent<TData = Awaited<ReturnType<typeof completeProductChatConsent>>, TError = ErrorType<void>>(
+ params: CompleteProductChatConsentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useCompleteProductChatConsent<TData = Awaited<ReturnType<typeof completeProductChatConsent>>, TError = ErrorType<void>>(
+ params: CompleteProductChatConsentParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof completeProductChatConsent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompleteProductChatConsentQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetProductChatActionsUrl = (id: number,) => {
+
+
+
+
+  return `/api/conversations/${id}/product-actions`
+}
+
+export const getProductChatActions = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<ProductChatActions> => {
+
+  return customFetch<ProductChatActions>(getGetProductChatActionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProductChatActionsQueryKey = (id: number,) => {
+    return [
+    `/api/conversations/${id}/product-actions`
+    ] as const;
+    }
+
+
+export const getGetProductChatActionsQueryOptions = <TData = Awaited<ReturnType<typeof getProductChatActions>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProductChatActionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProductChatActions>>> = ({ signal }) => getProductChatActions(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProductChatActionsQueryResult = NonNullable<Awaited<ReturnType<typeof getProductChatActions>>>
+export type GetProductChatActionsQueryError = ErrorType<unknown>
+
+
+export function useGetProductChatActions<TData = Awaited<ReturnType<typeof getProductChatActions>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductChatActions>>,
+          TError,
+          Awaited<ReturnType<typeof getProductChatActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductChatActions<TData = Awaited<ReturnType<typeof getProductChatActions>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProductChatActions>>,
+          TError,
+          Awaited<ReturnType<typeof getProductChatActions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProductChatActions<TData = Awaited<ReturnType<typeof getProductChatActions>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProductChatActions<TData = Awaited<ReturnType<typeof getProductChatActions>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProductChatActions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProductChatActionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetMcpGuideUrl = () => {
 

@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   listFiles: vi.fn(),
   getUser: vi.fn(),
   archiveActivity: vi.fn(),
+  serviceBegin: vi.fn(),
+  serviceComplete: vi.fn(),
+  serviceRun: vi.fn(),
+  serviceQuery: vi.fn(async () => ({ rows: [] })),
 }));
 vi.mock("openai", () => ({ default: class {} }));
 vi.mock("./storage", () => ({ chatStorage: {
@@ -22,7 +26,10 @@ vi.mock("./storage", () => ({ chatStorage: {
   }),
   updateConversationTitle: vi.fn(),
 } }));
-vi.mock("../../db", () => ({ db: { select: () => ({ from: () => ({ where: async () => {
+vi.mock("../../mcp/internal-chat", () => ({ beginProductTurn: mocks.serviceBegin, completeProductTurn: mocks.serviceComplete }));
+vi.mock("../../mcp/internal-chat-runner", () => ({ runProductChat: mocks.serviceRun }));
+vi.mock("../../mcp/server", () => ({ mcpPublicOrigin: () => "https://afro.example" }));
+vi.mock("../../db", () => ({ pool: { query: mocks.serviceQuery }, db: { select: () => ({ from: () => ({ where: async () => {
   const user = await mocks.getUser(); return user ? [user] : [];
 } }) }) } }));
 vi.mock("../../project-workbench/job-budget", async importOriginal => {
@@ -97,6 +104,10 @@ const req = (content = "Search Kampala AI conference", webSearch = true) => ({
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 beforeEach(() => {
+  mocks.serviceBegin.mockReset();
+  mocks.serviceComplete.mockReset().mockResolvedValue(undefined);
+  mocks.serviceRun.mockReset();
+  mocks.serviceQuery.mockClear();
   vi.mocked(dispatchJobCall).mockClear(); vi.mocked(recordJobUsage).mockClear(); vi.mocked(finishJob).mockClear();
   mocks.stream.mockReset();
   mocks.getUser.mockReset().mockResolvedValue(null);
@@ -112,6 +123,53 @@ beforeEach(() => {
     return { text: "", model: "test", toolCalls: [{ id: "search-1", type: "function", function: { name: "search_web", arguments: '{"query":"Kampala AI Conference registration"}' } }] };
   });
   vi.stubEnv("JINA_API_KEY", "test-only");
+});
+
+describe("explicit product-action chat routing", () => {
+  function serviceRequest() {
+    return { ...req("Create a reviewed chatbot", false),
+      body: { content: "Create a reviewed chatbot", productActions: true, productTurnId: "11111111-1111-4111-8111-111111111111" },
+      get: (name: string) => name === "Origin" ? "https://afro.example" : undefined,
+      is: () => "application/json" };
+  }
+  const turn = { id: "11111111-1111-4111-8111-111111111111", owner_id: "owner", conversation_id: 12, status: "running" };
+  it("sends product mode through the shared metered branch, never through website generation", async () => {
+    mocks.serviceBegin.mockResolvedValue({ fresh: true, turn });
+    mocks.serviceRun.mockImplementation(async options => {
+      await options.beforeCall(100, 100);
+      options.onUsage({ tokens: 42, model: "isolated-service" });
+      await options.afterCall(42, false);
+      return { text: "Review your saved action.", tokens: 42, model: "isolated-service" };
+    });
+    const res = response();
+    await handler()(serviceRequest(), res);
+    expect(mocks.serviceBegin).toHaveBeenCalledOnce();
+    expect(mocks.serviceRun).toHaveBeenCalledOnce();
+    expect(mocks.serviceComplete).toHaveBeenCalledWith(expect.anything(), turn, "Review your saved action.");
+    expect(mocks.inference).not.toHaveBeenCalled();
+    expect(mocks.stream).not.toHaveBeenCalled();
+    expect(mocks.saveFiles).not.toHaveBeenCalled();
+    expect(recordJobUsage).toHaveBeenCalledWith(expect.anything(), 42, false);
+    expect(finishJob).toHaveBeenCalledWith(expect.anything(), true);
+    expect(res.write.mock.calls.map(c => c[0]).join("")).toContain('"type":"product-actions"');
+  });
+  it("replays an existing saved reply without a model dispatch or new budget reservation", async () => {
+    mocks.serviceBegin.mockResolvedValue({ fresh: false, turn: { ...turn, status: "completed", reply: "Saved review." } });
+    const res = response(); await handler()(serviceRequest(), res);
+    expect(mocks.serviceRun).not.toHaveBeenCalled();
+    expect(dispatchJobCall).not.toHaveBeenCalled();
+    expect(finishJob).not.toHaveBeenCalled();
+    expect(mocks.rows).toHaveLength(0);
+    expect(res.write.mock.calls.map(c => c[0]).join("")).toContain("Saved review.");
+  });
+  it("rejects cross-site requests and mixed project mode before claiming an action", async () => {
+    const cross = serviceRequest(); cross.get = () => "https://other.invalid";
+    const first = response(); await handler()(cross, first); expect(first.status).toHaveBeenCalledWith(403);
+    const second = response(), mixed = serviceRequest();
+    Object.assign(mixed.body, { projectAgent: true });
+    await handler()(mixed, second); expect(second.status).toHaveBeenCalledWith(400);
+    expect(mocks.serviceBegin).not.toHaveBeenCalled(); expect(mocks.serviceRun).not.toHaveBeenCalled();
+  });
 });
 describe("main chat search route wiring", () => {
   it("allows a verified founder's long builder conversation without the customer token cap or PAYG balance", async () => {

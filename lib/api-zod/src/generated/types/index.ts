@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './completeProductChatConsentParams';
 export * from './founderUnpublishConfirmation';
 export * from './getFounderOperationsHealth200';
 export * from './getFounderOperationsHealth200Checks';
@@ -23,6 +24,11 @@ export * from './mcpResource';
 export * from './mcpResources';
 export * from './mcpSelection';
 export * from './mcpSelectionCreateItem';
+export * from './productChatActions';
+export * from './productChatConnectInput';
+export * from './productChatConnection';
+export * from './productChatConsentLink';
+export * from './productChatTurn';
 export * from './projectImage';
 export * from './projectImageAttribution';
 export * from './projectImageInput';

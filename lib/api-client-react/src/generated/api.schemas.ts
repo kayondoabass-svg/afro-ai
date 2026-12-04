@@ -47,6 +47,28 @@ export interface McpConnection {
   revoked: boolean;
 }
 
+export interface ProductChatConnectInput {
+  /** @minimum 1 */
+  conversationId?: number;
+}
+
+export interface ProductChatConsentLink {
+  redirectUrl: string;
+}
+
+export interface ProductChatConnection {
+  connected: boolean;
+  scopes: string[];
+  expiresAt?: string;
+  snapshotJson: string;
+}
+
+export interface ProductChatTurn {
+  id: string;
+  status: string;
+  reply?: string;
+}
+
 export interface McpOperation {
   id: string;
   tool: string;
@@ -56,6 +78,11 @@ export interface McpOperation {
   expiresAt: string;
   resultJson?: string;
   paymentId?: number;
+}
+
+export interface ProductChatActions {
+  operations: McpOperation[];
+  turns: ProductChatTurn[];
 }
 
 export interface McpManagement {
@@ -293,6 +320,12 @@ export type ProjectImageInput = (unknown & {
 export interface HealthStatus {
   status: string;
 }
+
+export type CompleteProductChatConsentParams = {
+state: string;
+code?: string;
+error?: string;
+};
 
 export type VerifyPaymentTracking200 = {
   paymentId: number;

@@ -168,6 +168,7 @@ export async function linkPayment(db:Pool,owner:string,id:string,paymentId:numbe
   return readOperation(db,id,owner);
 }
 export async function cleanupMcpEphemera(db:Pool) {
+  await db.query("DELETE FROM chat_mcp_flows WHERE expires_at<now()");
   await db.query("DELETE FROM mcp_request_buckets WHERE minute_start<now()-interval '1 day'");
   await db.query("DELETE FROM mcp_public_buckets WHERE minute_start<now()-interval '1 day'");
   await db.query("UPDATE mcp_operations SET status='expired',finished_at=now(),args=args-'content' WHERE status='pending' AND expires_at<now()");

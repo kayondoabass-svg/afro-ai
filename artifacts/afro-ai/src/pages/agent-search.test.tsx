@@ -6,6 +6,7 @@ vi.mock("@/components/project-visual-audit-chat", async importOriginal => ({ ...
   In-chat visual evidence and saved activity
 </div> }));
 
+vi.mock("@/components/product-chat", () => ({ ProductActionCards: () => null, ProductServicesPanel: () => null, productActionsKey: (owner: string, id: number) => [`/api/conversations/${id}/product-actions`, { owner }] }));
 vi.mock("@/pages/ai-chat", () => ({
   PublishDialog: ({ open, code, onOpenChange }: { open: boolean; code: string; onOpenChange: (open: boolean) => void }) => open
     ? <div data-testid="publish-dialog">{code}<button onClick={() => onOpenChange(false)}>Close publish</button></div> : null,

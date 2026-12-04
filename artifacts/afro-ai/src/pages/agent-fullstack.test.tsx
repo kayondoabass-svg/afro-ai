@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   status: "draft", type: "fullstack", verified: true, failed: false, saved: true, resume: false,
   visualProps: vi.fn(),
 }));
+vi.mock("@/components/product-chat", () => ({ ProductActionCards: () => null, ProductServicesPanel: () => null, productActionsKey: (owner: string, id: number) => [`/api/conversations/${id}/product-actions`, { owner }] }));
 vi.mock("@/pages/ai-chat", () => ({ PublishDialog: ({ open }: { open: boolean }) => open ? <div data-testid="static-publish-dialog">Static publish</div> : null }));
 vi.mock("@/components/github-project-dialog", () => ({
   GithubProjectDialog: ({ open, mode, conversationId }: { open: boolean; mode: string; conversationId: number }) =>

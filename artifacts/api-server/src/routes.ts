@@ -25,6 +25,7 @@ import { recoverableCheckout } from "./payment-recovery";
 import { purchaseDetails } from "@shared/purchase-details";
 import { PRODUCT_PRICES } from "@shared/product-catalog";
 import { registerMcpManagement } from "./mcp/server";
+import { registerProductChat } from "./mcp/internal-chat";
 import { presentPayment } from "./payment-presentation";
 import { domainCheckoutHandler, lockDomainCheckout } from "./domain-checkout";
 import { paymentBrowserGuard, checkoutResponse, paymentReturnPage, registerPaymentCheckoutStatus } from "./payment-checkout";
@@ -2275,6 +2276,8 @@ export async function registerRoutes(
 
   registerAuthBranding(app, isAuthenticated);
   registerMcpManagement(app, isAuthenticated, pool);
+  registerProductChat(app, isAuthenticated, pool,
+    async id => (await import("./replit_integrations/chat/storage")).chatStorage.getConversation(id));
   let cachedIpnId: string | null = null;
 
   const PLAN_PRICES_USD: Record<string, number> = { pro: 15, business: 29.90, ...PRODUCT_PRICES };
