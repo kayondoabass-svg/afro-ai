@@ -8,6 +8,65 @@
 import * as zod from 'zod';
 
 
+/**
+ * Existing founder overview, extended with read-only MCP reporting. Does not reconcile payments, activate services or call providers.
+ */
+export const GetFounderOverviewResponse = zod.object({
+  "checkedAt": zod.string(),
+  "sections": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "count": zod.number().int().nullable(),
+  "status": zod.enum(['ok', 'unavailable']),
+  "error": zod.string().optional()
+})),
+  "health": zod.object({
+  "database": zod.string(),
+  "schema": zod.string(),
+  "release": zod.string().nullable(),
+  "emailProvider": zod.string().nullable(),
+  "providerConnectivity": zod.string().nullable()
+}),
+  "alerts": zod.array(zod.object({
+  "id": zod.string(),
+  "severity": zod.enum(['warning', 'error']),
+  "title": zod.string(),
+  "section": zod.string()
+})),
+  "finance": zod.object({
+  "collectedCents": zod.number().nullable(),
+  "collectedByCurrency": zod.array(zod.object({
+  "currency": zod.string(),
+  "amount": zod.string()
+})).nullable(),
+  "paygBalanceCents": zod.number().nullable(),
+  "paygSpentCents": zod.number().nullable(),
+  "providerCostCents": zod.null()
+}),
+  "links": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string()
+})),
+  "servicesMcp": zod.object({
+  "checkedAt": zod.string(),
+  "note": zod.string(),
+  "metrics": zod.array(zod.object({
+  "id": zod.string(),
+  "label": zod.string(),
+  "count": zod.number().int().nullable(),
+  "section": zod.string(),
+  "statusFilter": zod.string()
+})),
+  "products": zod.array(zod.object({
+  "product": zod.string(),
+  "label": zod.string(),
+  "failed24h": zod.number().int().nullable(),
+  "unknown24h": zod.number().int().nullable()
+}))
+}).optional()
+})
+
+
 export const GetProductChatConnectionResponse = zod.object({
   "connected": zod.boolean(),
   "scopes": zod.array(zod.string()),

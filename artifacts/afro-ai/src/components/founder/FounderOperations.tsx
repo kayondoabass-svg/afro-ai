@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, Database, ExternalLink, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { useGetFounderOverview, getGetFounderOverviewQueryKey } from "@workspace/api-client-react";
+import type { FounderOverview } from "@workspace/api-client-react";
+import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, Database, ExternalLink, PlugZap, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,20 +21,11 @@ export const FOUNDER_SECTIONS = [
   ["ussd", "USSD"], ["marketplace", "Marketplace"], ["blog", "Blog"], ["subscribers", "Subscribers"],
   ["files", "Files"], ["forms", "Forms"], ["webhooks", "Webhooks"], ["payments", "Payments"], ["audit", "Founder action history"],
   ["ai-usage", "AI usage"], ["reservations", "Reservations"],
+  ["mcp-connections", "MCP connections"], ["mcp-actions", "MCP actions"], ["mcp-payments", "MCP payments"],
 ] as const;
 
 export type SectionId = typeof FOUNDER_SECTIONS[number][0];
-type Overview = {
-  checkedAt: string;
-  sections: { id: string; label: string; count: number | null; status: "ok" | "unavailable"; error?: string }[];
-  health: {
-    database: "ok" | "unavailable"; schema: "ok" | "unavailable"; release: string | null;
-    emailProvider: string | null; providerConnectivity: string | null;
-  };
-  alerts: { id: string; severity: "warning" | "error"; title: string; section: string }[];
-  finance: { collectedCents: number | null; collectedByCurrency?: { currency: string; amount: string }[]; paygBalanceCents: number | null; paygSpentCents: number | null; providerCostCents: null };
-  links: { label: string; href: string }[];
-};
+type Overview = FounderOverview;
 type Records = {
   section: string; label: string; columns: { key: string; label: string }[];
   rows: Record<string, unknown>[]; page: number; pageSize: 25; total: number;
@@ -72,8 +65,19 @@ export function safeFounderAppHref(app: Record<string, unknown>) {
   if (typeof subdomain !== "string" || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(subdomain)) return null;
   return `https://${subdomain.toLowerCase()}.afroaigroup.com`;
 }
-function displayValue(value: unknown) {
+const SOURCE_LABELS: Record<string, string> = {
+  chat: "Afro AI chat", "afro-chat": "Afro AI chat", afro_chat: "Afro AI chat", product_chat: "Afro AI chat", "product-chat": "Afro AI chat",
+  external: "External or unlinked client", unlinked: "External or unlinked client", oauth: "External or unlinked client",
+};
+function sourceLabel(value: unknown) {
+  return typeof value === "string" && SOURCE_LABELS[value.toLowerCase()] ? SOURCE_LABELS[value.toLowerCase()] : displayValue(value);
+}
+function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) {
+    const items = value.filter(item => typeof item === "string" || typeof item === "number" || typeof item === "boolean").map(String);
+    return items.length ? items.join(", ") : "—";
+  }
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
   return "—";
 }
@@ -98,7 +102,7 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
   const [authBrandingRecordId, setAuthBrandingRecordId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [appDetailsId, setAppDetailsId] = useState<string | null>(null);
-  const overviewQuery = useQuery<Overview>({ queryKey: ["/api/founder/overview"], enabled: isFounder, refetchInterval: 60_000 });
+  const overviewQuery = useGetFounderOverview({ query: { enabled: isFounder, queryKey: getGetFounderOverviewQueryKey(), refetchInterval: 60_000 } });
   const params = new URLSearchParams();
   if (section) {
     if (search.trim()) params.set("q", search.trim());
@@ -109,7 +113,8 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
   }
   const recordsUrl = section ? `/api/founder/records/${section}?${params.toString()}` : "";
   const recordsQuery = useQuery<Records>({ queryKey: [recordsUrl], enabled: isFounder && Boolean(section) });
-  const overview = overviewQuery.data;
+  const overview: Overview | undefined = isFounder ? overviewQuery.data : undefined;
+  const servicesMcp = overview?.servicesMcp;
   const finance = overview?.finance ?? { collectedCents: null, collectedByCurrency: [], paygBalanceCents: null, paygSpentCents: null, providerCostCents: null };
   const overviewAlerts = overview?.alerts ?? [];
   const overviewSections = overview?.sections ?? [];
@@ -153,6 +158,18 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
     onClearSection?.();
     document.getElementById("founder-records")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
+  const openServicesMetric = (targetSection: string, statusFilter: string) => {
+    if (!FOUNDER_SECTIONS.some(([key]) => key === targetSection)) return;
+    setSection(targetSection as SectionId);
+    setSearch("");
+    setStatus(statusFilter || "");
+    setOwner("");
+    setId("");
+    setAuthBrandingRecordId(null);
+    setPage(1);
+    onClearSection?.();
+    document.getElementById("founder-records")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
   const renderRecordCell = (column: { key: string; label: string }, row: Record<string, unknown>) => {
     const key = column.key.toLowerCase();
     const normalizedKey = key.replace(/[^a-z0-9]/g, "");
@@ -164,6 +181,14 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
         : normalizedKey === "projectid" || normalizedKey === "projectids"
           ? section?.startsWith("email-") ? "email-projects" : "projects"
           : null;
+    const mcpRelation: SectionId | null = normalizedKey === "paymentid" ? "payments"
+      : normalizedKey === "actionid" ? "mcp-actions"
+        : normalizedKey === "grantid" ? "mcp-connections" : null;
+    if (mcpRelation && (typeof rawValue === "string" || typeof rawValue === "number") && String(rawValue).length > 0) {
+      const value = String(rawValue);
+      return <button type="button" onClick={() => openRelatedRecord(mcpRelation, value)} className="max-w-[220px] truncate rounded px-1 text-left font-mono text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open ${mcpRelation} record ${value}`} data-testid={`link-${mcpRelation}-${value}`}>{value}</button>;
+    }
+    if (normalizedKey === "source" && section?.startsWith("mcp-")) return sourceLabel(rawValue);
     if (relation) {
       let relationValues: unknown[] = Array.isArray(rawValue) ? rawValue : [rawValue];
       if (normalizedKey === "projectids" && typeof rawValue === "string") {
@@ -235,7 +260,7 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Database className="h-4 w-4 text-primary" />Finance signals</CardTitle><CardDescription>Provider cost is intentionally not reported by this endpoint.</CardDescription></CardHeader>
+              <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Database className="h-4 w-4 text-primary" />Finance signals</CardTitle><CardDescription>Collections, wallet balance and wallet spend are money movement, not profit. Provider cost is not reported, so margin is unknown.</CardDescription></CardHeader>
               <CardContent className="grid grid-cols-2 gap-3 text-sm">
                 <div><p className="text-xs text-muted-foreground">Collected (USD)</p><p className="mt-1 font-mono font-semibold">{money(finance.collectedCents)}</p></div>
                 <div><p className="text-xs text-muted-foreground">PAYG balance</p><p className="mt-1 font-mono font-semibold">{money(finance.paygBalanceCents)}</p></div>
@@ -245,6 +270,45 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
               </CardContent>
             </Card>
           </div>
+          <Card className="border-primary/25" data-testid="card-services-mcp" aria-label="Services and MCP">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base"><PlugZap className="h-4 w-4 text-primary" />Services &amp; MCP</CardTitle>
+                  <CardDescription>{servicesMcp ? servicesMcp.note : "Services & MCP reporting unavailable. This does not mean there are no problems."}</CardDescription>
+                </div>
+                {servicesMcp && <p className="text-xs text-muted-foreground">Checked {dateText(servicesMcp.checkedAt)}</p>}
+              </div>
+            </CardHeader>
+            {servicesMcp ? <CardContent className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {servicesMcp.metrics.map((metric, index) => {
+                  const unavailable = metric.count === null || !Number.isFinite(metric.count);
+                  const priority = index < 2;
+                  return <button key={metric.id} type="button" data-testid={`button-mcp-metric-${metric.id}`} onClick={() => openServicesMetric(metric.section, metric.statusFilter)} aria-label={`${metric.label}: ${unavailable ? "unavailable" : metric.count}. Open records`} className={`flex min-h-16 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${priority ? "border-amber-600/40 bg-amber-500/[0.04]" : "border-border/70"}`}>
+                    <span className="min-w-0 flex-1">
+                      {priority && <span className="block text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Priority</span>}
+                      <span className="block text-sm font-medium">{metric.label}</span>
+                    </span>
+                    <span className={`font-mono text-sm tabular-nums ${unavailable ? "text-muted-foreground" : ""}`}>{unavailable ? "Unavailable" : metric.count!.toLocaleString()}</span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </button>;
+                })}
+              </div>
+              {servicesMcp.products.length > 0 && <div className="overflow-x-auto rounded-lg border border-border/70">
+                <table className="w-full min-w-[420px] text-left text-sm">
+                  <caption className="px-3 py-2 text-left text-xs text-muted-foreground">Recorded MCP outcomes in the last 24 hours. Not live uptime and not a provider test.</caption>
+                  <thead className="bg-muted/35 text-xs text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-semibold">Product</th><th scope="col" className="px-3 py-2 font-semibold">Failed (24h)</th><th scope="col" className="px-3 py-2 font-semibold">Unknown outcome (24h)</th></tr></thead>
+                  <tbody className="divide-y divide-border/60">{servicesMcp.products.map(product => <tr key={product.product} data-testid={`row-mcp-product-${product.product}`}>
+                    <td className="px-3 py-2 font-medium">{product.label}</td>
+                    <td className="px-3 py-2 font-mono tabular-nums">{product.failed24h === null ? "Unavailable" : product.failed24h.toLocaleString()}</td>
+                    <td className="px-3 py-2 font-mono tabular-nums">{product.unknown24h === null ? "Unavailable" : product.unknown24h.toLocaleString()}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>}
+              <p className="text-xs text-muted-foreground">Read-only. Approvals, payments and revocations stay with the account owner.</p>
+            </CardContent> : null}
+          </Card>
           {overviewAlerts.length > 0 && <Card className="border-amber-600/25 bg-amber-500/[0.025]">
             <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="h-4 w-4 text-amber-700" />Needs attention <Badge variant="secondary">{overviewAlerts.length}</Badge></CardTitle></CardHeader>
             <CardContent className="space-y-2">
@@ -296,7 +360,7 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
             <label className="sr-only" htmlFor="founder-record-status">Filter records by status</label>
             <Select value={status || "all"} onValueChange={value => changeFilter(setStatus, value === "all" ? "" : value)}>
               <SelectTrigger id="founder-record-status" aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
-              <SelectContent><SelectItem value="all">All statuses</SelectItem>{(recordsQuery.data?.statuses || []).map(value => <SelectItem value={value} key={value}>{value}</SelectItem>)}</SelectContent>
+              <SelectContent><SelectItem value="all">All statuses</SelectItem>{(status && !(recordsQuery.data?.statuses || []).includes(status) ? [status, ...(recordsQuery.data?.statuses || [])] : (recordsQuery.data?.statuses || [])).map(value => <SelectItem value={value} key={value}>{value}</SelectItem>)}</SelectContent>
             </Select>
             <Input aria-label="Filter by owner" value={owner} onChange={event => changeFilter(setOwner, event.target.value)} placeholder="Owner ID or email" />
             <Input aria-label="Filter by record ID" value={id} onChange={event => changeFilter(setId, event.target.value)} placeholder="Record ID" />

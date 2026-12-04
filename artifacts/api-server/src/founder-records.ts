@@ -10,7 +10,84 @@ export const publicationLinkSql = `SELECT DISTINCT c.project_id FROM messages m
 function section(label: string, table: string, keys: string[], status?: string): RecordSection {
   return {label, source:base(table), fields:Object.fromEntries(keys.map(k=>[k,text(k)])),status};
 }
+// Only explicit metadata enters founder reports. In particular, do not select
+// OAuth metadata wholesale, tokens, operation arguments, results or chat text.
+const chatGrantSql = `EXISTS(SELECT 1 FROM chat_mcp_bindings b WHERE b.grant_id=g.id AND b.owner_id=g.owner_id)
+  OR EXISTS(SELECT 1 FROM chat_mcp_turns t WHERE t.grant_id=g.id AND t.owner_id=g.owner_id)`;
+const ownerSql = `'user_id',g.owner_id,'owner_name',coalesce(nullif(trim(concat_ws(' ',u.first_name,u.last_name)),''),'Customer'),
+  'owner_email',u.email`;
+const actionProductSql = `CASE
+  WHEN o.tool LIKE 'auth\\_%' ESCAPE '\\' OR o.args->>'plan' LIKE 'auth-%' THEN 'auth'
+  WHEN o.tool LIKE 'chatbot%' OR o.args->>'plan' LIKE 'chatbot%' THEN 'chatbots'
+  WHEN o.tool LIKE 'ussd%' OR o.args->>'plan' LIKE 'ussd-%' THEN 'ussd'
+  ELSE 'other' END`;
+const actionStatusSql = `CASE
+  WHEN o.status='pending' AND o.expires_at<=now() THEN 'expired'
+  WHEN o.status='running' AND o.approved_at<now()-interval '2 minutes' THEN 'unknown'
+  ELSE o.status END`;
+const actionSourceSql = `CASE WHEN EXISTS(SELECT 1 FROM chat_mcp_turns t WHERE
+  t.grant_id=o.grant_id AND t.owner_id=o.owner_id AND left(o.idempotency_key,32)=replace(t.id::text,'-',''))
+  THEN 'Afro AI chat' ELSE 'External or unlinked client' END`;
+const selectedResourcesSql = ["auth","chatbots","ussd"].map(product =>
+  `'${product}: ' || coalesce((SELECT string_agg(v, ', ') FROM jsonb_array_elements_text(
+    CASE WHEN jsonb_typeof(g.resources->'${product}')='array' THEN g.resources->'${product}' ELSE '[]'::jsonb END) v),'none')`).join(", ");
+
+export const founderMcpChecks = [
+  {id:"mcp-paid-access",label:"Paid; access needs checking",section:"mcp-payments",statusFilter:"activation_unconfirmed"},
+  {id:"mcp-uncertain",label:"Uncertain actions",section:"mcp-actions",statusFilter:"unknown"},
+  {id:"mcp-payment-review",label:"Payments needing review",section:"mcp-payments",statusFilter:"payment_review"},
+  {id:"mcp-pending",label:"Waiting for owner approval",section:"mcp-actions",statusFilter:"pending"},
+  {id:"mcp-connected",label:"Active assistant connections",section:"mcp-connections",statusFilter:"active"},
+] as const;
 export const founderSections: Record<string,RecordSection> = {
+  "mcp-connections":{
+    label:"MCP assistant connections",source:`SELECT jsonb_build_object(
+      'id',g.id,${ownerSql},'client_name',left(coalesce(c.metadata->>'client_name','AI assistant'),80),
+      'source',CASE WHEN ${chatGrantSql} THEN 'Afro AI chat' ELSE 'External or unlinked client' END,
+      'status',CASE WHEN g.revoked_at IS NOT NULL THEN 'revoked' WHEN g.expires_at<=now() THEN 'expired' ELSE 'active' END,
+      'permissions',array_to_string(g.scopes,', '),'selected_resources',concat_ws('; ',${selectedResourcesSql}),
+      'creation_permissions',CASE WHEN jsonb_typeof(g.resources->'create')='array' THEN
+        (SELECT string_agg(v,', ') FROM jsonb_array_elements_text(g.resources->'create') v) ELSE NULL END,
+      'created_at',g.created_at,'expires_at',g.expires_at,'revoked_at',g.revoked_at) j
+      FROM mcp_grants g JOIN mcp_clients c ON c.id=g.client_id JOIN users u ON u.id=g.owner_id`,
+    fields:Object.fromEntries(["id","owner_name","owner_email","user_id","client_name","source","status","permissions",
+      "selected_resources","creation_permissions","created_at","expires_at","revoked_at"].map(k=>[k,text(k)])),status:"status",
+  },
+  "mcp-actions":{
+    label:"MCP action history",source:`SELECT jsonb_build_object(
+      'id',o.id,${ownerSql},'grant_id',g.id,'source',${actionSourceSql},'product',${actionProductSql},
+      'action_name',initcap(replace(o.tool,'_',' ')),'status',${actionStatusSql},
+      'approval',CASE WHEN o.status='denied' THEN 'Declined by owner' WHEN o.approved_at IS NOT NULL THEN 'Approved by owner'
+        WHEN o.status='pending' AND o.expires_at>now() THEN 'Awaiting owner' WHEN o.status='expired' OR o.expires_at<=now() THEN 'Request ended' ELSE 'Not recorded' END,
+      'created_at',o.created_at,'approved_at',o.approved_at,'finished_at',o.finished_at) j
+      FROM mcp_operations o JOIN mcp_grants g ON g.id=o.grant_id AND g.owner_id=o.owner_id JOIN users u ON u.id=g.owner_id`,
+    fields:Object.fromEntries(["id","owner_name","owner_email","user_id","grant_id","source","product","action_name","status","approval",
+      "created_at","approved_at","finished_at"].map(k=>[k,text(k)])),status:"status",
+  },
+  "mcp-payments":{
+    label:"MCP payment and access observations",source:`SELECT jsonb_build_object(
+      'id',o.id,'action_id',o.id,'payment_id',p.id,${ownerSql},'product',${actionProductSql},
+      'plan',p.plan,'amount',p.amount::text,'currency',p.currency,'payment_status',p.status,
+      'activation',CASE WHEN p.status<>'completed' THEN 'Payment not verified'
+        WHEN o.outcome->>'activation'='active' AND o.outcome->>'paymentStatus'='completed' THEN 'Last reported active'
+        WHEN o.outcome->>'activation' IN ('expired','not_active') THEN 'Last reported expired or inactive'
+        WHEN o.outcome->>'activation'='activation_pending' THEN 'Last reported activation pending'
+        ELSE 'Activation not confirmed in saved action' END,
+      'status',CASE WHEN EXISTS(SELECT 1 FROM payment_reversal_reviews r WHERE r.payment_id=p.id AND r.state='needs_review') THEN 'payment_review'
+        WHEN p.status='completed' AND o.outcome->>'activation' IN ('expired','not_active') THEN 'access_ended'
+        WHEN p.status='completed' AND o.outcome->>'activation'='active' AND o.outcome->>'paymentStatus'='completed' THEN 'active'
+        WHEN p.status='completed' THEN 'activation_unconfirmed'
+        WHEN p.status IN ('failed','cancelled') THEN 'failed' ELSE 'payment_pending' END,
+      'created_at',p.created_at) j
+      FROM mcp_operations o JOIN mcp_grants g ON g.id=o.grant_id AND g.owner_id=o.owner_id
+      JOIN users u ON u.id=g.owner_id
+      JOIN payments p ON p.user_id=o.owner_id AND (
+        p.id::text=coalesce(o.outcome->>'paymentId',o.outcome#>>'{checkout,paymentId}') OR
+        (coalesce(o.outcome->>'paymentId',o.outcome#>>'{checkout,paymentId}') IS NULL AND p.checkout_key=o.id::text))
+      WHERE o.tool='billing_request_checkout' AND p.plan ~ '^(auth|chatbots?|ussd)-'`,
+    fields:Object.fromEntries(["id","action_id","payment_id","owner_name","owner_email","user_id","product","plan","amount","currency",
+      "payment_status","activation","status","created_at"].map(k=>[k,text(k)])),status:"status",
+  },
   "auth-branding-audit":section("Auth branding audit","auth_branding_audit",["id","actor_id","owner_id","project_id","action","metadata","created_at"],"action"),
   users:section("Users","users",["id","email","first_name","last_name","plan","email_verified","created_at"],"plan"),
   projects:section("Projects","projects",["id","user_id","name","type","status","created_at"],"status"),

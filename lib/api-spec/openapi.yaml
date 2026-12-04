@@ -11,6 +11,19 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /founder/overview:
+    get:
+      operationId: getFounderOverview
+      description: Existing founder overview, extended with read-only MCP reporting. Does not reconcile payments, activate services or call providers.
+      responses:
+        "200":
+          description: Safe founder reporting with section-level availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FounderOverview" }
+        "401": { description: Sign-in required }
+        "403": { description: Founder access required }
+        "503": { description: Reporting unavailable }
   /chat/products/connection:
     get:
       operationId: getProductChatConnection
@@ -484,6 +497,94 @@ components:
         type: string
         format: uuid
   schemas:
+    FounderOverview:
+      type: object
+      required: [checkedAt, sections, health, alerts, finance, links]
+      properties:
+        checkedAt: { type: string }
+        sections:
+          type: array
+          items:
+            type: object
+            required: [id, label, count, status]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              count: { type: [integer, "null"] }
+              status: { type: string, enum: [ok, unavailable] }
+              error: { type: string }
+        health:
+          type: object
+          required: [database, schema, release, emailProvider, providerConnectivity]
+          properties:
+            database: { type: string }
+            schema: { type: string }
+            release: { type: [string, "null"] }
+            emailProvider: { type: [string, "null"] }
+            providerConnectivity: { type: [string, "null"] }
+        alerts:
+          type: array
+          items:
+            type: object
+            required: [id, severity, title, section]
+            properties:
+              id: { type: string }
+              severity: { type: string, enum: [warning, error] }
+              title: { type: string }
+              section: { type: string }
+        finance:
+          type: object
+          required: [collectedCents, collectedByCurrency, paygBalanceCents, paygSpentCents, providerCostCents]
+          properties:
+            collectedCents: { type: [number, "null"] }
+            collectedByCurrency:
+              type: [array, "null"]
+              items:
+                type: object
+                required: [currency, amount]
+                properties:
+                  currency: { type: string }
+                  amount: { type: string }
+            paygBalanceCents: { type: [number, "null"] }
+            paygSpentCents: { type: [number, "null"] }
+            providerCostCents: { type: "null" }
+        links:
+          type: array
+          items:
+            type: object
+            required: [label, href]
+            properties:
+              label: { type: string }
+              href: { type: string }
+        servicesMcp:
+          $ref: "#/components/schemas/FounderMcpSummary"
+    FounderMcpSummary:
+      type: object
+      required: [checkedAt, metrics, products, note]
+      properties:
+        checkedAt: { type: string }
+        note: { type: string }
+        metrics:
+          type: array
+          items:
+            type: object
+            required: [id, label, count, section, statusFilter]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              count: { type: [integer, "null"] }
+              section: { type: string }
+              statusFilter: { type: string }
+        products:
+          type: array
+          items:
+            type: object
+            required: [product, label, failed24h, unknown24h]
+            properties:
+              product: { type: string }
+              label: { type: string }
+              failed24h: { type: [integer, "null"] }
+              unknown24h: { type: [integer, "null"] }
     McpResource:
       type: object
       required: [id, name]

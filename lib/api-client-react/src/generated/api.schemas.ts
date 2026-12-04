@@ -5,6 +5,107 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type FounderOverviewSectionsItemStatus = typeof FounderOverviewSectionsItemStatus[keyof typeof FounderOverviewSectionsItemStatus];
+
+
+export const FounderOverviewSectionsItemStatus = {
+  ok: 'ok',
+  unavailable: 'unavailable',
+} as const;
+
+export type FounderOverviewSectionsItem = {
+  id: string;
+  label: string;
+  /** @nullable */
+  count: number | null;
+  status: FounderOverviewSectionsItemStatus;
+  error?: string;
+};
+
+export type FounderOverviewHealth = {
+  database: string;
+  schema: string;
+  /** @nullable */
+  release: string | null;
+  /** @nullable */
+  emailProvider: string | null;
+  /** @nullable */
+  providerConnectivity: string | null;
+};
+
+export type FounderOverviewAlertsItemSeverity = typeof FounderOverviewAlertsItemSeverity[keyof typeof FounderOverviewAlertsItemSeverity];
+
+
+export const FounderOverviewAlertsItemSeverity = {
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export type FounderOverviewAlertsItem = {
+  id: string;
+  severity: FounderOverviewAlertsItemSeverity;
+  title: string;
+  section: string;
+};
+
+export type FounderOverviewFinanceCollectedByCurrencyItem = {
+  currency: string;
+  amount: string;
+};
+
+export type FounderOverviewFinance = {
+  /** @nullable */
+  collectedCents: number | null;
+  /** @nullable */
+  collectedByCurrency: FounderOverviewFinanceCollectedByCurrencyItem[] | null;
+  /** @nullable */
+  paygBalanceCents: number | null;
+  /** @nullable */
+  paygSpentCents: number | null;
+  /** @nullable */
+  providerCostCents: null;
+};
+
+export type FounderOverviewLinksItem = {
+  label: string;
+  href: string;
+};
+
+export type FounderMcpSummaryMetricsItem = {
+  id: string;
+  label: string;
+  /** @nullable */
+  count: number | null;
+  section: string;
+  statusFilter: string;
+};
+
+export type FounderMcpSummaryProductsItem = {
+  product: string;
+  label: string;
+  /** @nullable */
+  failed24h: number | null;
+  /** @nullable */
+  unknown24h: number | null;
+};
+
+export interface FounderMcpSummary {
+  checkedAt: string;
+  note: string;
+  metrics: FounderMcpSummaryMetricsItem[];
+  products: FounderMcpSummaryProductsItem[];
+}
+
+export interface FounderOverview {
+  checkedAt: string;
+  sections: FounderOverviewSectionsItem[];
+  health: FounderOverviewHealth;
+  alerts: FounderOverviewAlertsItem[];
+  finance: FounderOverviewFinance;
+  links: FounderOverviewLinksItem[];
+  servicesMcp?: FounderMcpSummary;
+}
+
 export interface McpResource {
   id: string;
   name: string;

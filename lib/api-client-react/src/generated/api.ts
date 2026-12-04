@@ -26,6 +26,7 @@ import type {
 
 import type {
   CompleteProductChatConsentParams,
+  FounderOverview,
   FounderUnpublishConfirmation,
   GetFounderOperationsHealth200,
   HealthStatus,
@@ -83,6 +84,104 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetFounderOverviewUrl = () => {
+
+
+
+
+  return `/api/founder/overview`
+}
+
+/**
+ * Existing founder overview, extended with read-only MCP reporting. Does not reconcile payments, activate services or call providers.
+ */
+export const getFounderOverview = async ( options?: Parameters<typeof customFetch>[1]): Promise<FounderOverview> => {
+
+  return customFetch<FounderOverview>(getGetFounderOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFounderOverviewQueryKey = () => {
+    return [
+    `/api/founder/overview`
+    ] as const;
+    }
+
+
+export const getGetFounderOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getFounderOverview>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFounderOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFounderOverview>>> = ({ signal }) => getFounderOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFounderOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getFounderOverview>>>
+export type GetFounderOverviewQueryError = ErrorType<void>
+
+
+export function useGetFounderOverview<TData = Awaited<ReturnType<typeof getFounderOverview>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFounderOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFounderOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFounderOverview<TData = Awaited<ReturnType<typeof getFounderOverview>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFounderOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getFounderOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFounderOverview<TData = Awaited<ReturnType<typeof getFounderOverview>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetFounderOverview<TData = Awaited<ReturnType<typeof getFounderOverview>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFounderOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetProductChatConnectionUrl = () => {
 

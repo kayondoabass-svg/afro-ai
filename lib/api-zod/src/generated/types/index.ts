@@ -7,6 +7,18 @@
  */
 
 export * from './completeProductChatConsentParams';
+export * from './founderMcpSummary';
+export * from './founderMcpSummaryMetricsItem';
+export * from './founderMcpSummaryProductsItem';
+export * from './founderOverview';
+export * from './founderOverviewAlertsItem';
+export * from './founderOverviewAlertsItemSeverity';
+export * from './founderOverviewFinance';
+export * from './founderOverviewFinanceCollectedByCurrencyItem';
+export * from './founderOverviewHealth';
+export * from './founderOverviewLinksItem';
+export * from './founderOverviewSectionsItem';
+export * from './founderOverviewSectionsItemStatus';
 export * from './founderUnpublishConfirmation';
 export * from './getFounderOperationsHealth200';
 export * from './getFounderOperationsHealth200Checks';

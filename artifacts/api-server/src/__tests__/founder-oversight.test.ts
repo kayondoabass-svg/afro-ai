@@ -10,7 +10,7 @@ vi.mock("../founder-auth-records",()=>({
 vi.mock("../email-provider",()=>({activeEmailProvider:()=>"resend",sendEmail:vi.fn()}));
 vi.mock("../replit_integrations/auth",()=>({FOUNDER_EMAIL:"founder@example.invalid"}));
 vi.mock("../project-infrastructure/routes",()=>({isManagementOrigin:(origin:unknown)=>origin==="https://afroaigroup.com"}));
-import { registerFounderOversight,founderOverview } from "../founder-oversight";
+import { registerFounderOversight,founderOverview,founderMcpSummary } from "../founder-oversight";
 import { founderSections,recordFilters } from "../founder-records";
 import { pollFounderAlerts } from "../founder-alerts";
 let server:Server,base:string;
@@ -69,7 +69,9 @@ describe("founder oversight boundaries",()=>{
   });
   it.each(["","customer","team"])("rejects %s on every founder route before database access",async role=>{
     for(const [path,method] of [
-      ["/api/founder/overview","GET"],["/api/founder/records/users","GET"],["/api/founder/alert-settings","GET"],
+      ["/api/founder/overview","GET"],["/api/founder/records/users","GET"],
+      ["/api/founder/records/mcp-connections","GET"],["/api/founder/records/mcp-actions","GET"],
+      ["/api/founder/records/mcp-payments","GET"],["/api/founder/alert-settings","GET"],
       ["/api/founder/alert-settings","PUT"],["/api/founder/alert-history","GET"],["/api/founder/alerts/test/acknowledge","POST"]
     ]) expect((await request(path,role,method)).status).toBe(role?403:401);
     expect(mocks.query).not.toHaveBeenCalled();expect(mocks.auth).not.toHaveBeenCalled();
@@ -114,6 +116,36 @@ describe("founder oversight boundaries",()=>{
     mocks.query.mockRejectedValue(new Error("SQL query with credentials"));
     const response=await request("/api/founder/records/email-keys");
     expect(response.status).toBe(503);expect(await response.text()).not.toContain("credentials");
+  });
+  it("adds priority MCP checks to the same overview, keeping failures unknown and never testing providers",async()=>{
+    const original=mocks.query.getMockImplementation()!;
+    mocks.query.mockImplementation((input:any,...args:any[])=>{
+      if(input?.text?.includes("WHERE j->>'status'=$1")){
+        if(input.values[0]==="activation_unconfirmed")throw Error("Private database detail");
+        return {rows:[{total:input.values[0]==="unknown"?7:0}]};
+      }
+      if(input?.text?.includes("GROUP BY j->>'product'"))return {rows:[{product:"chatbots",failed:2,unknown:7}]};
+      return original(input,...args);
+    });
+    const summary=await founderMcpSummary();
+    expect(summary.metrics.slice(0,2)).toMatchObject([{id:"mcp-paid-access",count:null},{id:"mcp-uncertain",count:7}]);
+    expect(summary.products.find(p=>p.product==="chatbots")).toMatchObject({failed24h:2,unknown24h:7});
+    expect(summary.note).toContain("not live service uptime");
+    const response=await request("/api/founder/overview");
+    expect(response.status).toBe(200);expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const data=await response.json();
+    expect(data.alerts).toContainEqual(expect.objectContaining({id:"check-mcp-paid-access"}));
+    expect(data.alerts).toContainEqual(expect.objectContaining({id:"mcp-uncertain"}));
+    expect(data.finance.collectedByCurrency).toHaveLength(2);expect(data.finance.providerCostCents).toBeNull();
+    expect(JSON.stringify(data)).not.toContain("Private database detail");
+    expect(mocks.connect).not.toHaveBeenCalled();
+  });
+  it("reports unavailable MCP health rather than zero when reporting fails",async()=>{
+    mocks.query.mockRejectedValue(new Error("Unavailable"));
+    const result=await founderMcpSummary();
+    expect(result.metrics.every(m=>m.count===null)).toBe(true);
+    expect(result.products.every(p=>p.failed24h===null&&p.unknown24h===null)).toBe(true);
+    expect(mocks.query.mock.calls.every(([q])=>q.text.trim().startsWith("SELECT"))).toBe(true);
   });
   it("does not allow customer subdomains to change founder settings or acknowledge alerts",async()=>{
     for(const [path,method] of [["/api/founder/alert-settings","PUT"],["/api/founder/alerts/test/acknowledge","POST"]]) {

@@ -6,6 +6,7 @@ import express from "express";
 import { createServer, type Server } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { founderSections, projection } from "../founder-records";
 const state=vi.hoisted(()=>({db:null as any,providerFailure:false,aiCalls:0,orders:0,mirrorFailure:false,tenants:new Map<string,any>()}));
 const camel=(r:Record<string,any>|undefined)=>r&&Object.fromEntries(Object.entries(r).map(([k,v])=>[k.replace(/_([a-z])/g,(_,c:string)=>c.toUpperCase()),v]));
 vi.mock("../db",()=>({pool:{query:(...a:any[])=>state.db.query(...a),connect:()=>state.db.connect()}}));
@@ -78,7 +79,7 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     admin=new Pool({connectionString:databaseUrl,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
     db=new Pool({connectionString:databaseUrl,max:12,options:`-c search_path=${schema}`});state.db=db;
     await db.query(`
-      CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
+      CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,first_name TEXT,last_name TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
         payg_balance INTEGER DEFAULT 100,payg_spent INTEGER DEFAULT 0,payg_limit INTEGER DEFAULT 100,updated_at TIMESTAMPTZ DEFAULT now());
       CREATE TABLE conversations(id SERIAL PRIMARY KEY,user_id VARCHAR REFERENCES users(id) ON DELETE CASCADE);
       CREATE TABLE messages(id SERIAL PRIMARY KEY,conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,role TEXT,content TEXT);
@@ -511,6 +512,58 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     expect((await readOperation(db,op.id,"owner")).status).toBe("succeeded");
     expect(Number((await db.query("SELECT count(*) n FROM payments")).rows[0].n)).toBe(1);
     await browser(`/api/mcp/operations/${op.id}`,"owner",{approve:true});expect(state.orders).toBe(1);
+  });
+  it("founder MCP reports read existing records without side effects or credential exposure",async()=>{
+    const grant=await nativeConnect();
+    const turn=randomUUID();
+    await beginProductTurn(db,"owner",1,origin,turn,"Make a chatbot","English");
+    const native=(await withProductMcp(db,"owner",origin,sdk=>call(sdk,"chatbot_create",{
+      name:"Native test",idempotencyKey:`${turn.replaceAll("-","")}_founder_fixture`}))).value;
+    const {sdk,grant:external}=await connect();
+    const ext=(await call(sdk,"chatbot_create",{name:"External test",idempotencyKey:randomUUID()})).value;
+    await db.query("UPDATE mcp_operations SET status='running',approved_at=now()-interval '3 minutes' WHERE id=$1",[ext.id]);
+    await db.query("UPDATE mcp_clients SET metadata=metadata||'{\"client_secret\":\"CREDENTIAL_CANARY\"}'::jsonb");
+    const before=await db.query("SELECT id,status FROM mcp_operations ORDER BY id");
+    const c=await db.connect();
+    try{
+      await c.query("BEGIN READ ONLY");
+      const connections=(await c.query(`SELECT ${projection(founderSections["mcp-connections"])} FROM (${founderSections["mcp-connections"].source}) records`)).rows;
+      expect(connections.find(r=>r.id===grant.id)).toMatchObject({source:"Afro AI chat",owner_email:"owner@example.invalid",status:"active"});
+      expect(connections.find(r=>r.id===external.id)).toMatchObject({source:"External or unlinked client"});
+      const actions=(await c.query(`SELECT ${projection(founderSections["mcp-actions"])} FROM (${founderSections["mcp-actions"].source}) records`)).rows;
+      expect(actions.find(r=>r.id===native.id)).toMatchObject({source:"Afro AI chat",status:"pending",approval:"Awaiting owner",product:"chatbots"});
+      expect(actions.find(r=>r.id===ext.id)).toMatchObject({source:"External or unlinked client",status:"unknown",approval:"Approved by owner"});
+      expect(JSON.stringify({connections,actions})).not.toMatch(/CREDENTIAL_CANARY|private-ussd-canary|private-bot-canary|idempotency_key|fingerprint|request_hash|client_secret/);
+      await c.query("ROLLBACK");
+    }finally{c.release();}
+    expect((await db.query("SELECT id,status FROM mcp_operations ORDER BY id")).rows).toEqual(before.rows);
+    expect(state.orders).toBe(0);expect(state.aiCalls).toBe(0);
+  });
+  it("founder payment reporting separates verified money, activation, expiry and reversals without reconciling",async()=>{
+    const {sdk}=await connect();
+    const action=(await call(sdk,"billing_request_checkout",{plan:"auth-builder",projectId:"tnt_owner",idempotencyKey:randomUUID()})).value;
+    const payment=(await db.query(`INSERT INTO payments(user_id,plan,amount,currency,status,checkout_key)
+      VALUES('owner','auth-builder',5,'USD','completed',$1) RETURNING id`,[action.id])).rows[0];
+    const report=async()=>{
+      const c=await db.connect();try{await c.query("BEGIN READ ONLY");
+        const rows=(await c.query(`SELECT ${projection(founderSections["mcp-payments"])} FROM (${founderSections["mcp-payments"].source}) records`)).rows;
+        await c.query("ROLLBACK");return rows;
+      }finally{c.release();}
+    };
+    state.mirrorFailure=true;
+    await db.query("UPDATE mcp_operations SET status='waiting_payment',outcome=$2 WHERE id=$1",
+      [action.id,JSON.stringify({paymentId:payment.id,paymentStatus:"completed",activation:"activation_pending",private:"HIDDEN_OUTCOME"})]);
+    expect((await report())[0]).toMatchObject({status:"activation_unconfirmed",payment_status:"completed",currency:"USD",amount:"5",product:"auth"});
+    await db.query("UPDATE mcp_operations SET outcome=jsonb_set(outcome,'{activation}','\"active\"') WHERE id=$1",[action.id]);
+    expect((await report())[0].status).toBe("active");
+    await db.query("UPDATE mcp_operations SET outcome=jsonb_set(outcome,'{activation}','\"expired\"') WHERE id=$1",[action.id]);
+    expect((await report())[0].status).toBe("access_ended");
+    await db.query("INSERT INTO payment_reversal_reviews(payment_id,user_id,provider_status) VALUES($1,'owner',3)",[payment.id]);
+    const rows=await report();expect(rows[0].status).toBe("payment_review");
+    expect(JSON.stringify(rows)).not.toContain("HIDDEN_OUTCOME");
+    await db.query("UPDATE payments SET user_id='other' WHERE id=$1",[payment.id]);
+    expect(await report()).toEqual([]);
+    expect(state.orders).toBe(0);expect(state.aiCalls).toBe(0);
   });
   it("never reports Auth activated while the entitlement mirror is unavailable",async()=>{
     const {sdk}=await connect();
