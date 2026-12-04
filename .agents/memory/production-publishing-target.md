@@ -76,3 +76,13 @@ Treat a deploy-time health timeout separately from an application crash, and all
 **Why:** On the small production VPS, a healthy new process became ready just after the old five-probe window ended. The deployment script stopped it for rollback despite no crash or systemd restart.
 
 **How to apply:** Correlate readiness timestamps with probe attempts and process exits. Keep the startup deadline, short bounded HTTP probes, automatic recovery and post-start stability checks; do not bypass health checks to make a release pass.
+
+Managed background shell tasks may not appear in a foreground shell's process
+list. An absent local PID is not evidence that a remote deployment finished.
+
+**Why:** An authorized deployment kept writing its build log while foreground
+process searches could not find its Node wrapper.
+
+**How to apply:** Track the tool's task ID, completion notification and deployment
+log. Confirm an explicit deployment result before starting post-release checks;
+never launch a second deployment merely because a PID search returned nothing.
