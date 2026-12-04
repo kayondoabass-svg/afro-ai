@@ -72,6 +72,26 @@ const SOURCE_LABELS: Record<string, string> = {
 function sourceLabel(value: unknown) {
   return typeof value === "string" && SOURCE_LABELS[value.toLowerCase()] ? SOURCE_LABELS[value.toLowerCase()] : displayValue(value);
 }
+const MCP_STATUS_LABELS: Record<string, string> = {
+  activation_unconfirmed: "Paid; access unconfirmed",
+  payment_review: "Payment needs review",
+  access_ended: "Access ended or inactive",
+  payment_pending: "Payment not verified",
+  unknown: "Outcome uncertain",
+  pending: "Waiting for owner",
+  active: "Active",
+  expired: "Expired",
+  revoked: "Revoked",
+  failed: "Failed",
+  succeeded: "Completed",
+  running: "In progress",
+  denied: "Declined",
+};
+export function mcpStatusLabel(value: unknown, field?: string) {
+  if (typeof value !== "string") return displayValue(value);
+  if (field === "payment_status" && value === "completed") return "Payment verified";
+  return MCP_STATUS_LABELS[value] ?? value;
+}
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (Array.isArray(value)) {
@@ -112,7 +132,12 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
     params.set("page", String(page));
   }
   const recordsUrl = section ? `/api/founder/records/${section}?${params.toString()}` : "";
-  const recordsQuery = useQuery<Records>({ queryKey: [recordsUrl], enabled: isFounder && Boolean(section) });
+  const isMcpRecords = section?.startsWith("mcp-") === true;
+  const recordsQuery = useQuery<Records>({
+    queryKey: [recordsUrl], enabled: isFounder && Boolean(section),
+    refetchOnWindowFocus: isMcpRecords,
+    ...(isMcpRecords ? { staleTime: 15_000, refetchInterval: 60_000 } : {}),
+  });
   const overview: Overview | undefined = isFounder ? overviewQuery.data : undefined;
   const servicesMcp = overview?.servicesMcp;
   const finance = overview?.finance ?? { collectedCents: null, collectedByCurrency: [], paygBalanceCents: null, paygSpentCents: null, providerCostCents: null };
@@ -210,6 +235,8 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
       const href = safeFounderAppHref(row);
       if (href) return <a href={href} target="_blank" rel="noreferrer" className="inline-flex max-w-[240px] items-center gap-1 truncate text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open live app ${href}`}><span className="truncate">{displayValue(rawValue)}</span><ExternalLink className="h-3 w-3 shrink-0" /></a>;
     }
+    if (section?.startsWith("mcp-") && normalizedKey === "status") return mcpStatusLabel(rawValue);
+    if (section === "mcp-payments" && normalizedKey === "paymentstatus") return mcpStatusLabel(rawValue, "payment_status");
     return displayValue(rawValue);
   };
   const rowLiveHref = (row: Record<string, unknown>) => section === "apps" ? safeFounderAppHref(row) : null;
@@ -360,7 +387,7 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
             <label className="sr-only" htmlFor="founder-record-status">Filter records by status</label>
             <Select value={status || "all"} onValueChange={value => changeFilter(setStatus, value === "all" ? "" : value)}>
               <SelectTrigger id="founder-record-status" aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
-              <SelectContent><SelectItem value="all">All statuses</SelectItem>{(status && !(recordsQuery.data?.statuses || []).includes(status) ? [status, ...(recordsQuery.data?.statuses || [])] : (recordsQuery.data?.statuses || [])).map(value => <SelectItem value={value} key={value}>{value}</SelectItem>)}</SelectContent>
+              <SelectContent><SelectItem value="all">All statuses</SelectItem>{(status && !(recordsQuery.data?.statuses || []).includes(status) ? [status, ...(recordsQuery.data?.statuses || [])] : (recordsQuery.data?.statuses || [])).map(value => <SelectItem value={value} key={value}>{isMcpRecords ? mcpStatusLabel(value) : value}</SelectItem>)}</SelectContent>
             </Select>
             <Input aria-label="Filter by owner" value={owner} onChange={event => changeFilter(setOwner, event.target.value)} placeholder="Owner ID or email" />
             <Input aria-label="Filter by record ID" value={id} onChange={event => changeFilter(setId, event.target.value)} placeholder="Record ID" />
@@ -377,7 +404,14 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
                     const recordId = displayValue(row.id);
                     const liveHref = rowLiveHref(row);
                     return <tr key={recordId === "—" ? rowIndex : recordId} className="hover:bg-muted/20">
-                      {safeColumns.map(column => <td key={column.key} className="max-w-[260px] px-4 py-3 align-top" title={displayValue(row[column.key])}>{renderRecordCell(column, row)}</td>)}
+                      {safeColumns.map(column => {
+                        const normalized = column.key.toLowerCase().replace(/[^a-z0-9]/g, "");
+                        const value = section?.startsWith("mcp-") && normalized === "status"
+                          ? mcpStatusLabel(row[column.key])
+                          : section === "mcp-payments" && normalized === "paymentstatus"
+                            ? mcpStatusLabel(row[column.key], "payment_status") : displayValue(row[column.key]);
+                        return <td key={column.key} className="max-w-[260px] px-4 py-3 align-top" title={value}>{renderRecordCell(column, row)}</td>;
+                      })}
                       <td className="whitespace-nowrap px-4 py-3 align-top">
                         <div className="flex items-center gap-2">
                           {recordId !== "—" && <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => section === "apps" ? setAppDetailsId(recordId) : openRelatedRecord(section, recordId)} aria-label={`View details for record ${recordId}`}>View details</Button>}

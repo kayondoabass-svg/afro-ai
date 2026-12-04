@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { FounderOperations, safeFounderAppHref } from "./FounderOperations";
+import { FounderOperations, mcpStatusLabel, safeFounderAppHref } from "./FounderOperations";
 
 const useQueryMock = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-query", () => ({ useQuery: useQueryMock }));
@@ -111,35 +111,46 @@ describe("FounderOperations", () => {
 
   it("prioritises MCP issues, opens records with the status filter, and keeps null distinct from zero", async () => {
     const calls: string[] = [];
+    const mcpRecordQueries: Array<Record<string, unknown>> = [];
     const mcpOverview = { ...overview, servicesMcp: {
       checkedAt: "2025-01-02T12:00:00.000Z", note: "Recorded outcomes only; not live uptime.",
       metrics: [
-        { id: "paid-unconfirmed", label: "Paid but access unconfirmed", count: null, section: "mcp-payments", statusFilter: "paid_unconfirmed" },
-        { id: "uncertain", label: "Uncertain actions", count: 0, section: "mcp-actions", statusFilter: "uncertain" },
+        { id: "mcp-paid-access", label: "Paid; access needs checking", count: null, section: "mcp-payments", statusFilter: "activation_unconfirmed" },
+        { id: "mcp-uncertain", label: "Uncertain actions", count: 0, section: "mcp-actions", statusFilter: "unknown" },
       ],
       products: [{ product: "auth", label: "Afro Auth", failed24h: null, unknown24h: 0 }],
     } };
     const mcpRecords = { ...records, section: "mcp-actions", label: "MCP actions", columns: [
-      { key: "id", label: "ID" }, { key: "source", label: "Source" }, { key: "payment_id", label: "Payment" }, { key: "grant_id", label: "Grant" }, { key: "access_token", label: "Access token" },
-    ], rows: [{ id: "act-1", source: "external", payment_id: 44, grant_id: "g-9", access_token: "secret-token-value" }], statuses: ["failed"] };
-    useQueryMock.mockImplementation((options?: { queryKey?: string[] }) => {
+      { key: "id", label: "ID" }, { key: "source", label: "Source" }, { key: "payment_id", label: "Payment" }, { key: "grant_id", label: "Grant" }, { key: "status", label: "Status" }, { key: "access_token", label: "Access token" },
+    ], rows: [{ id: "act-1", source: "external", payment_id: 44, grant_id: "g-9", status: "unknown", access_token: "secret-token-value" }], statuses: ["unknown", "failed"] };
+    useQueryMock.mockImplementation((options?: { queryKey?: string[]; [key: string]: unknown }) => {
       const key = options?.queryKey?.[0] || "";
       calls.push(key);
+      if (key.includes("/mcp-")) mcpRecordQueries.push(options ?? {});
       return key === "/api/founder/overview" ? { data: mcpOverview, isPending: false } : { data: mcpRecords, isPending: false, isFetching: false, refetch: vi.fn() };
     });
     render(<FounderOperations isFounder />);
-    const paid = screen.getByTestId("button-mcp-metric-paid-unconfirmed");
+    const paid = screen.getByTestId("button-mcp-metric-mcp-paid-access");
     expect(paid).toHaveTextContent("Unavailable");
-    expect(screen.getByTestId("button-mcp-metric-uncertain")).toHaveTextContent("0");
+    expect(screen.getByTestId("button-mcp-metric-mcp-uncertain")).toHaveTextContent("0");
     expect(screen.getByTestId("row-mcp-product-auth")).toHaveTextContent("Unavailable");
     expect(screen.getAllByText(/Finance signals/)).toHaveLength(1);
-    fireEvent.click(screen.getByTestId("button-mcp-metric-uncertain"));
-    await waitFor(() => expect(calls.some(url => url.includes("/mcp-actions?") && url.includes("status=uncertain"))).toBe(true));
+    fireEvent.click(screen.getByTestId("button-mcp-metric-mcp-uncertain"));
+    await waitFor(() => expect(calls.some(url => url.includes("/mcp-actions?") && url.includes("status=unknown"))).toBe(true));
+    expect(screen.getAllByText("Outcome uncertain")).toHaveLength(2);
+    expect(mcpRecordQueries.some(query => query.staleTime === 15_000 && query.refetchInterval === 60_000 && query.refetchOnWindowFocus === true)).toBe(true);
     expect(screen.getByText("External or unlinked client")).toBeInTheDocument();
     expect(screen.queryByText("secret-token-value")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Filter by owner")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open payments record 44" }));
     await waitFor(() => expect(calls.some(url => url.includes("/payments?") && url.includes("id=44"))).toBe(true));
+  });
+
+  it("uses readable MCP statuses but preserves payment evidence labels and raw filter values", () => {
+    expect(mcpStatusLabel("activation_unconfirmed")).toBe("Paid; access unconfirmed");
+    expect(mcpStatusLabel("unknown")).toBe("Outcome uncertain");
+    expect(mcpStatusLabel("completed", "payment_status")).toBe("Payment verified");
+    expect(mcpStatusLabel("completed")).toBe("completed");
   });
 
   it("says MCP reporting is unavailable for older overview responses", () => {
