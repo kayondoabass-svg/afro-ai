@@ -32,7 +32,14 @@ export function newPostId(existing: { id: string }[]): string {
 }
 
 export function sameManifest(a: SiteManifest | null, b: SiteManifest | null): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  // Optional fields are appended by editor controls but reordered by Zod on
+  // the server. Compare values, not object insertion order; array order still
+  // matters for sections, photos, features and posts.
+  const canonical = (value: SiteManifest | null) => JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+      : item);
+  return canonical(a) === canonical(b);
 }
 
 export type PublishEvent =

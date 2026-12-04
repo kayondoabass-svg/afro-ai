@@ -111,7 +111,7 @@ export async function saveTemplateSite(owner: string, id: number, rawManifest: s
     const files: ProjectFile[] = [
       { name: documentPath, path: documentPath, language: "json", content: JSON.stringify(doc) },
       { name: "index.html", path: "index.html", language: "html", content: html },
-      { name: "README.md", path: "TEMPLATE-README.md", language: "markdown", content: "This site was assembled without an AI API. Open index.html locally or host this folder with all its assets. Blog posts are static content, not a hosted CMS. Contact forms require the configured live form service. Changes in the template editor create saved revisions. Local checks are not a full security audit. Preserve included font and image licences." },
+      { name: "TEMPLATE-README.md", path: "TEMPLATE-README.md", language: "markdown", content: "This site was assembled without an AI API. Open index.html locally or host this folder with all its assets. Blog posts are static content, not a hosted CMS. Contact forms require the configured live form service. Changes in the template editor create saved revisions. Local checks are not a full security audit. Preserve included font and image licences." },
     ];
     if (current) files.push({ name: `${current.revision}.json`, path: `template-history/${current.revision}.json`, language: "json", content: JSON.stringify(current) });
     if (manifest.font === "inter") files.push({ name: "INTER-LICENSE.txt", path: "licenses/INTER-LICENSE.txt", language: "text", content: (await templateCatalog()).fontLicense });

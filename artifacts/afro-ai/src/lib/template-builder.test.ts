@@ -1,9 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { createSite } from "@shared/site-harness/catalog";
 import { renderSite } from "@shared/site-harness/render";
-import { moveItem, parseSseChunk, parseManifest, newPostId, isConflict, validateDraft } from "./template-builder";
+import { moveItem, parseSseChunk, parseManifest, newPostId, isConflict, validateDraft, sameManifest } from "./template-builder";
 
 describe("template builder helpers", () => {
+  it("recognizes a saved manifest after optional fields are reordered by validation", () => {
+    const draft = { ...createSite("restaurant", "Harbor Kitchen"), formId: 9, accent: "#123456" };
+    const confirmed = parseManifest(JSON.stringify(draft));
+    expect(confirmed).not.toBeNull();
+    expect(sameManifest(draft, confirmed)).toBe(true);
+    expect(sameManifest({ ...draft, headline: "Unsaved headline" }, confirmed)).toBe(false);
+    expect(sameManifest({ ...draft, sections: [...draft.sections].reverse() }, confirmed)).toBe(false);
+    expect(sameManifest(null, null)).toBe(true);
+    expect(sameManifest(draft, null)).toBe(false);
+  });
   it("reorders without mutating", () => {
     const src = ["a", "b", "c"];
     expect(moveItem(src, 0, 1)).toEqual(["b", "a", "c"]);
