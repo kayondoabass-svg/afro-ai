@@ -6,6 +6,43 @@ Improved the existing 21-template journey without replacing the JSON manifest,
 HTML/CSS renderer, project storage, authentication, assets, publishing service
 or infrastructure. No production deployment was performed for this cleanup.
 
+## Distinct design versions
+
+The existing library still contains 21 starters and uses the same validated
+JSON document, editor, project storage and HTML/CSS delivery path. Each starter
+now has an explicitly selected structural combination, rather than cycling
+colours by its position in the list.
+
+In **Style**, owners can apply five curated designs or adjust:
+
+- Introduction: text-led, split story, centered welcome or image-led poster.
+- Highlights: cards, list, grid, bento or numbered editorial rows.
+- Gallery: grid, mosaic or a keyboard-scrollable strip.
+- Contact: stacked, split or a colour banner.
+- Footer: simple, columns or a large-name statement.
+
+These controls change validated settings, not customer text, photographs,
+articles, form selection or section order. Applying a design clears an old
+custom accent so the selected palette takes effect. Colours, local fonts and
+the existing header controls remain editable. These changes use no AI calls.
+
+The four new layout/style fields are optional and have no parsing defaults.
+An exact pre-change HTML fixture confirms that an older saved site remains
+unchanged until the owner explicitly selects a new design/layout. Choosing
+only a new bento/editorial layout or statement footer also works on an older
+document. No database migration is needed.
+
+Browser checks cover all 21 complete pages, including configured form panels,
+at 1440, 390 and 320 pixels. They check full-page stacking and content width,
+not just absence of overflow; visual review caught and corrected a hero class
+also affecting the body. Desktop restaurant, phone portfolio and the real
+editor Style controls were visually inspected. Built-in artwork remains
+labelled illustration, not customer photography.
+
+The canvas comparison uses snapshots from the actual renderer, not separately
+invented mockups. `scripts/snapshot-template-designs.ts` refreshes the three
+new examples; its `--baseline` capture refuses to overwrite the old reference.
+
 ## Implemented
 
 - Bare `/template-builder` uses the existing template library, not a second
@@ -53,7 +90,7 @@ or infrastructure. No production deployment was performed for this cleanup.
 | Actual isolated publish/update/read-back journey | Publisher component evidence exists; real publisher not mounted in the isolated test process | Not verified |
 | Production release | Not requested in this cleanup turn | Not performed |
 
-The final focused regression pass ran **128 tests in 10 files**. The opt-in
+The focused regression checks ran **179 tests in 12 files**. The opt-in
 authenticated browser suite passed separately against the complete production
 build, with no uncaught errors. Server-side outbound services were blocked
 apart from the explicit local CAPTCHA-verifier fixture; browser third-party
@@ -63,21 +100,32 @@ requests were intercepted rather than sent:
 pnpm exec vitest run \
   client/src/pages/template-builder.test.tsx \
   client/src/components/template-form-select.test.tsx \
+  client/src/components/template-design-controls.test.tsx \
   client/src/__tests__/templates.test.tsx \
   client/src/lib/template-workflow.test.ts \
   client/src/lib/template-builder.test.ts \
   client/src/hooks/use-unsaved-guard.test.ts \
   server/site-harness/harness.test.ts \
+  server/site-harness/designs.test.ts \
   server/site-harness/routes.test.ts \
   server/site-harness/proposal.test.ts \
   server/site-harness/import.test.ts
 
 node scripts/test-template-browser.mjs
+AFRO_TEMPLATE_DESIGN_BROWSER=1 pnpm exec vitest run scripts/template-design-browser.test.ts
 
 # Build current source before verifying the production bundle:
 pnpm exec tsx script/build.ts
 AFRO_ISOLATED_BROWSER_TEST=1 pnpm exec vitest run scripts/template-auth-browser.test.ts
 ```
+
+The additional renderer browser suite passed both tests, covering all 21
+templates at three widths and checking distinct hero geometry without external
+services. The signed-in suite also selected a design and a custom hero layout,
+saved them with the owned form, checked the stored HTML, reloaded and reopened
+the same project from My Apps. The public journey exported HTML and restored a
+local draft without model requests. These are development/isolated results,
+not certification of the live production site.
 
 ## Isolated test sign-in
 
@@ -136,7 +184,8 @@ isolated infrastructure and CAPTCHA fixtures, not signed-in production.
 
 ## Preservation
 
-Changes are frontend presentation, a read-only consumer of the existing Forms
+Changes are frontend presentation, optional validated template settings and
+bounded rendering variations, a read-only consumer of the existing Forms
 API, manifest-value comparison, one generated-file metadata correction in the
 existing template service, regression tests and browser test support.
 Persistent schemas, backend API contracts, authentication code/configuration,

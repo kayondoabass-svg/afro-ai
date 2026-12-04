@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { designStyleIds, heroLayoutIds, galleryLayoutIds, contactLayoutIds, starterDesigns } from "./designs";
 
 export const palettes = {
   forest: { background: "#f3f5ee", surface: "#e5ebdd", text: "#172d25", muted: "#435b4c", accent: "#205642", onAccent: "#ffffff" },
@@ -26,8 +27,13 @@ export const siteManifestSchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   font: z.enum(["system", "serif", "inter"]),
   header: z.enum(["minimal", "centered", "action"]),
-  footer: z.enum(["simple", "columns"]),
-  featureLayout: z.enum(["cards", "list", "grid"]),
+  footer: z.enum(["simple", "columns", "statement"]),
+  featureLayout: z.enum(["cards", "list", "grid", "bento", "editorial"]),
+  // No defaults: old saved manifests must retain their existing layout.
+  designStyle: z.enum(designStyleIds).optional(),
+  heroLayout: z.enum(heroLayoutIds).optional(),
+  galleryLayout: z.enum(galleryLayoutIds).optional(),
+  contactLayout: z.enum(contactLayoutIds).optional(),
   headline: text(120),
   subtitle: text(400),
   footerText: text(300),
@@ -90,12 +96,10 @@ export function createStarter(starterId: string, name: string): SiteManifest {
   const starter = starters.find(s => s.id === starterId);
   if (!starter) throw new Error("Choose a template from the existing library.");
   const m = createSite(starter.template, name);
-  const i = starters.indexOf(starter);
+  const design = starterDesigns[starter.id];
   return siteManifestSchema.parse({
     ...m, starterId, headline: name, subtitle: starter.summary,
-    palette: (["forest", "ocean", "plum", "sand", "midnight"] as const)[i % 5],
-    header: i % 2 ? "centered" : "action", footer: i % 2 ? "columns" : "simple",
-    featureLayout: (["cards", "list", "grid"] as const)[i % 3],
+    ...design,
     sections: starter.category === "Portfolio" ? ["hero", "gallery", "features", "blog", "contact"] : ["hero", "features", "gallery", "contact"],
     features: [{ title: "Discover", text: starter.summary }, { title: "Our story", text: `Tell visitors about ${name}.` }, { title: "Get in touch", text: "Add your contact details and next steps." }],
     images: [{ id: starter.category === "Portfolio" ? "orbit" : starter.category === "Community" ? "landscape" : "architecture", alt: `${starter.title} illustration` }],

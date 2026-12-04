@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TemplateCommandBar } from "@/components/template-command-bar";
+import { TemplateDesignControls } from "@/components/template-design-controls";
 import { TemplateFormSelect } from "@/components/template-form-select";
 import { TemplateLibrary } from "@/pages/templates";
 import {
@@ -771,6 +772,7 @@ export default function TemplateBuilderPage() {
               </TabsContent>
 
               <TabsContent value="style" className="space-y-4 mt-4">
+                <TemplateDesignControls manifest={draft} onChange={update} />
                 <Field label="Sections" hint="Toggle and reorder. Hero, features, gallery, blog and contact.">
                   <div className="space-y-1">
                     {[...draft.sections, ...sectionTypes.filter(s => !draft.sections.includes(s))].map(s => {
@@ -787,8 +789,6 @@ export default function TemplateBuilderPage() {
                   </div>
                 </Field>
                 <Field label="Header"><Segmented value={draft.header} options={["minimal", "centered", "action"] as const} onChange={v => update({ header: v })} testid="button-header" /></Field>
-                <Field label="Footer"><Segmented value={draft.footer} options={["simple", "columns"] as const} onChange={v => update({ footer: v })} testid="button-footer" /></Field>
-                <Field label="Feature layout"><Segmented value={draft.featureLayout} options={["cards", "list", "grid"] as const} onChange={v => update({ featureLayout: v })} testid="button-layout" /></Field>
                 <Field label="Font" hint={draft.font === "inter" && catalog.isError ? "Font file unavailable; system fonts will be used." : undefined}>
                   <Segmented value={draft.font} options={["system", "serif", "inter"] as const} onChange={v => update({ font: v })} testid="button-font" />
                 </Field>

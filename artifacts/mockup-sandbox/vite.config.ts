@@ -51,6 +51,9 @@ export default defineConfig({
     },
   },
   root: path.resolve(import.meta.dirname),
+  // This artifact uses Tailwind 4's Vite plugin, not the legacy app's
+  // parent-directory Tailwind 3 PostCSS configuration.
+  css: { postcss: { plugins: [] } },
   build: {
     outDir: path.resolve(import.meta.dirname, "dist"),
     emptyOutDir: true,

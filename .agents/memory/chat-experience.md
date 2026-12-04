@@ -9,6 +9,16 @@ competing builder prompts and always-visible developer toolbars.
 For the unified template experience, UX is very important and UI design is
 part of the work, not just connecting backend functionality.
 
+Template designs must offer genuinely different layouts, not one format
+repeated with different colours. Design changes should preserve customer
+content and remain usable without AI-provider credit.
+
+**Why:** The user explicitly requested different versions instead of the same
+format everywhere, while retaining the existing no-AI template workflow.
+
+**How to apply:** Compare page structure as well as colours, retain old saved
+designs unless the owner changes them, and verify mobile and desktop layouts.
+
 **Why:** The user explicitly reiterated this priority when asking to review
 the existing template-to-editor journey.
 

@@ -231,6 +231,9 @@ suite("dedicated account on isolated real auth and template storage", () => {
     expect(formLabels.join(" ")).not.toContain("Private other form");
     expect(formLabels.join(" ")).not.toContain("Paused form");
     await evaluate('(()=>{const s=document.querySelector(\'[data-testid="select-form"]\');s.value="1";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+    await click('[data-testid="tab-style"]');
+    await click('[data-testid="button-design-bold-studio"]');
+    await evaluate('(()=>{const s=document.querySelector(\'[data-testid="select-hero-layout"]\');s.value="split";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
     await click('[data-testid="button-create-workspace"]');
     await until(async () => {
       const status = await evaluate('document.querySelector(\'[data-testid="status-save"]\')?.getAttribute("data-status")');
@@ -243,13 +246,23 @@ suite("dedicated account on isolated real auth and template storage", () => {
     expect(firstUrl).toContain("site=");
     await send("Page.reload");
     await until(() => evaluate('document.querySelector(\'[data-testid="input-headline"]\')?.value==="Saved with a real isolated session"'), "reload source parity");
+    await click('[data-testid="tab-style"]');
+    expect(await evaluate('document.querySelector(\'[data-testid="select-hero-layout"]\').value')).toBe("split");
+    expect(await evaluate('document.querySelector(\'[data-testid="select-feature-layout"]\').value')).toBe("bento");
     const list = await evaluate('fetch("/api/template-sites").then(r=>r.json())');
     expect(list).toHaveLength(1);
     const id = list[0].conversationId;
+    const saved = await evaluate(`fetch("/api/conversations/${id}/template-site").then(r=>r.json())`);
+    expect(JSON.parse(saved.manifestJson)).toMatchObject({ designStyle: "bold", heroLayout: "split", featureLayout: "bento", formId: 1 });
+    expect(saved.html).toContain('data-hero-layout="split"');
+    expect(saved.html).toContain('data-design-style="bold"');
     await send("Page.navigate", { url: origin + "/my-apps" });
     await click(`[data-testid="button-open-build-project-${list[0].projectId}"]`);
     await until(() => evaluate('document.querySelector(\'[data-testid="input-headline"]\')?.value==="Saved with a real isolated session"'), "My Apps reopen");
     expect(await evaluate("location.href")).toContain(`site=${id}`);
+    await click('[data-testid="tab-style"]');
+    expect(await evaluate('document.querySelector(\'[data-testid="select-design-style"]\').value')).toBe("bold");
+    await click('[data-testid="tab-content"]');
     await fill('[data-testid="input-headline"]', "Updated in the same workspace");
     await click('[data-testid="button-save"]');
     await until(() => evaluate('document.querySelector(\'[data-testid="status-save"]\')?.getAttribute("data-status")==="saved"'), "resave");

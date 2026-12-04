@@ -1,3 +1,4 @@
+import { renderDesigned } from "./render-designed";
 import { palettes, siteManifestSchema, illustrationData, type SiteManifest, type SiteResources } from "./catalog";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -16,7 +17,13 @@ export function checkSite(input: unknown, resources: SiteResources = {}) {
   return { warnings, aiRequests: 0 as const, scope: "Local checks only; not a complete security audit." };
 }
 export function renderSite(input: unknown, resources: SiteResources = {}): string {
-  const m = siteManifestSchema.parse(input), e = escapeHtml;
+  const m = siteManifestSchema.parse(input);
+  // Saved manifests without any design field keep the exact original output.
+  if (m.designStyle || m.heroLayout || m.galleryLayout || m.contactLayout || m.featureLayout === "bento" || m.featureLayout === "editorial" || m.footer === "statement") return renderDesigned(m, resources);
+  return renderLegacy(m, resources);
+}
+function renderLegacy(m: SiteManifest, resources: SiteResources): string {
+  const e = escapeHtml;
   const p = palettes[m.palette], accent = m.accent || p.accent;
   // Only internally resolved resources reach HTML. Reject active URLs even in preview.
   const dataImage = (s: string) => /^(?:data:image\/(?:webp|png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+|assets\/images\/[a-f0-9-]+\.webp)$/.test(s) ? s : "";
