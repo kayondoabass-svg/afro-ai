@@ -17,6 +17,18 @@ and image flow, setup, and where customers can download their own copies.
 **How to apply:** Keep guidance grounded in implemented controls and current
 documentation. Distinguish instructions from actions actually performed, and
 verified release evidence from hardware certification or planned features.
+
+Product-knowledge updates must cover recent developments across Afro AI,
+including MCP, not only templates. Audit whether Afro AI can execute a task as
+well as explain it.
+
+**Why:** The user explicitly requested a week-wide inventory and execution-gap
+audit after the template-only guidance update.
+
+**How to apply:** Trace each recent capability into both its runtime guidance
+and its authorized action tools. Report missing guidance and missing execution
+separately; adding instructions does not create an execution capability.
+
 For downloads, verify the current controls and distinguish optimized image
 copies, source/local-runner bundles, chat transcripts and software installers.
 
