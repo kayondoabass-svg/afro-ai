@@ -1,6 +1,7 @@
 import { hasAfroAiProvider } from "./ai-chat-provider";
 import { KEYO_VERSION, KEYO_DESKTOP_VERSION } from "../../../packages/keyo-studio/src/version.mjs";
 import { PRODUCT_USAGE_GUIDES } from "./product-usage-guides";
+import { TEMPLATE_DESIGN_SUMMARY } from "./template-builder-product-guide";
 
 export const PRODUCT_LANGUAGE_NAMES: Record<string, string> = {
   en: "English", sw: "Swahili (Kiswahili)", ar: "Arabic (العربية)",
@@ -74,7 +75,7 @@ ${options.includeUsageGuides === false
 
 === CORE PLATFORM FEATURES ===
 - Website builder: draft and refine static websites, browser games, dashboards, booking interfaces and other tools through chat. Generated UI alone does not implement real payments, accounts or a backend. Preserve existing source; customer branding and reviewed-change safeguards still apply.
-- Design starting points: /templates and /builder provide templates and section-based page composition; /marketplace offers shared starting points. Do not invent exact template counts.
+- Design starting points: ${options.includeUsageGuides === false ? TEMPLATE_DESIGN_SUMMARY : "Use the included template guide for the current /templates → /template-builder workflow, verified counts, design names and controls."} Do not invent exact template counts. Style/layout switches and manual copy edits need no model calls; ordinary chat is not automatically free. /builder is a separate section composer and /marketplace offers shared starting points. Preserve the intended project's editor rather than creating another project. Do not describe Preview-only evidence as a production release.
 - Business tools: /forms manages forms/submissions; /blog manages posts; /email manages subscribers and campaigns; /seo offers page metadata guidance; /analytics shows available app traffic; /pwa supplies installable web-app files/instructions, not native iOS applications.
 - Developer tools: /chatbots manages embeddable customer chatbots and their knowledge; /integrations provides configured external-service requests; /webhooks provides event delivery; /collaborate manages project invitations and roles; /ussd designs feature-phone menus with separately configured live-service integration. A dashboard control is not an action performed by this chat.
 - Project/account tools: /dashboard, /overview, /files, /logs and /settings provide project management, available metrics, files, recorded account activity and preferences. Account activity and project-tool progress are separate records.

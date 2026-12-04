@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { productSelfKnowledge, productLanguageName, PRODUCT_LANGUAGE_NAMES } from "../product-self-knowledge";
+import { starters } from "@shared/site-harness/catalog";
+import { designPresets } from "@shared/site-harness/designs";
 
 const original = {
   HF_TOKEN: process.env.HF_TOKEN,
@@ -18,6 +20,26 @@ afterEach(() => {
 });
 
 describe("trusted product context", () => {
+  it("loads current template guidance from the existing guide chain and the real design catalogue", () => {
+    const context = productSelfKnowledge({ afroAuthorized: false, channel: "builder" });
+    expect(context).toContain(`existing ${starters.length} choices`);
+    expect(context).toContain(`${designPresets.length} curated designs`);
+    for (const preset of designPresets) expect(context).toContain(preset.label);
+    for (const rule of [
+      "validated JSON → HTML/CSS", "named form dropdown",
+      "do not ask customers to type a numeric Form ID",
+      "Older saved sites retain their original appearance",
+      "preserves customer text, images, articles, connected form and section order",
+      "Ordinary free-text chat and AI-generated suggestions can still incur model usage",
+      "Source, tests and Preview do not prove production deployment",
+      "never use customer API keys as fallback",
+    ]) expect(context).toContain(rule);
+    expect(context).not.toContain("Custom design/copy/media still need AI");
+    const compact = productSelfKnowledge({ afroAuthorized: false, channel: "project-agent", includeUsageGuides: false });
+    for (const preset of designPresets) expect(compact).toContain(preset.label);
+    expect(compact).not.toContain("=== PRODUCT SETUP AND USAGE GUIDES ===");
+    expect(context.split("API-INDEPENDENT TEMPLATE BUILDER")).toHaveLength(2);
+  });
   it.each(["builder", "founder", "selected-file", "project-agent", "knowledge", "voice"] as const)(
     "includes ordered API onboarding, customer-key isolation and honest connection checks in %s",
     channel => {
