@@ -305,6 +305,27 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     expect(resumed.fresh).toBe(false);expect(resumed.turn.status).toBe("unknown");expect(state.aiCalls).toBe(0);
     expect((await browser("/api/conversations/1/product-actions")).status).toBe(200);
   });
+  it("recovers this connection's action references for plain-language follow-ups without another action",async()=>{
+    const grant=await nativeConnect();
+    const shared=await withProductMcp(db,"owner",origin,async sdk=>(await call(sdk,"chatbot_create",{name:"Previous request",idempotencyKey:randomUUID()})).value);
+    const {sdk:external}=await connect();
+    const foreignConnection=(await call(external,"chatbot_create",{name:"External request",idempotencyKey:randomUUID()})).value;
+    const {turn}=await beginProductTurn(db,"owner",1,origin,randomUUID(),"Did that request finish?","English");
+    const model=vi.fn(async(options:any)=>{
+      const system=options.messages[0].content;
+      expect(system).toContain(shared.id);expect(system).not.toContain(foreignConnection.id);
+      if(!options.messages.some((m:any)=>m.role==="tool"))return {text:"",model:"isolated-followup",provider:"openai" as const,
+        promptTokens:50,completionTokens:20,toolCalls:[{id:"check-saved",type:"function",function:{
+          name:"operation_get",arguments:JSON.stringify({operationId:shared.id})}}]};
+      expect(options.messages.at(-1).content).toContain('"status":"pending"');
+      return {text:"Your previous request is still waiting for approval.",model:"isolated-followup",provider:"openai" as const,promptTokens:50,completionTokens:20};
+    });
+    const result=await runProductChat({db,owner:"owner",origin,turn,request:"Did that request finish?",history:[],tier:"starter",
+      signal:new AbortController().signal,language:"English",beforeCall:async(_input,output)=>output,afterCall:async()=>{}},model);
+    expect(result.text).toContain("waiting for approval");expect(model).toHaveBeenCalledTimes(2);
+    expect((await db.query("SELECT count(*)::int n FROM mcp_operations WHERE grant_id=$1",[grant.id])).rows[0].n).toBe(1);
+    expect(state.orders).toBe(0);expect(state.aiCalls).toBe(0);
+  });
   it("connects native Auth reads and USSD simulation/paid-test approval without bypassing the wallet",async()=>{
     await nativeConnect(SCOPES,selections);
     await withProductMcp(db,"owner",origin,async sdk=>{
