@@ -86,10 +86,11 @@ beforeEach(() => {
   auth.user = { id: "u1" };
   Object.values(api).forEach(f => f.mockReset());
   api.list.mockResolvedValue([]);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([]), { headers: { "Content-Type": "application/json" } })));
   vi.spyOn(window, "confirm").mockReturnValue(true);
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("TemplateBuilderPage create", () => {
   it("sends ONE request with the full manifest and a stable importKey, and keeps edits made while it is in flight", async () => {
@@ -254,5 +255,148 @@ describe("TemplateBuilderPage accounts", () => {
     act(() => loc.navigate("/template-builder?site=5"));
     await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByDisplayValue("U1 Private")).toBeNull();
+  });
+});
+
+describe("TemplateBuilderPage same-project AI assistance", () => {
+  it("reviews suggestions before changing the draft and saves to the same conversation", async () => {
+    api.get.mockResolvedValue(docOf(5, "Server Name", "r1"));
+    const suggested = { ...base, name: "Server Name", headline: "A reviewed headline" };
+    api.propose.mockResolvedValue({
+      conversationId: 5, expectedRevision: "r1", manifestJson: JSON.stringify(suggested),
+    });
+    api.save.mockImplementation(async ({ data }) => ({
+      ...docOf(5, "Server Name", "r2"), manifestJson: data.manifestJson,
+    }));
+    const { loc } = mount("/template-builder?site=5");
+    await waitFor(() => expect(nameInput().value).toBe("Server Name"));
+    fireEvent.change(screen.getByTestId("input-ai-instruction"), { target: { value: "Improve the headline" } });
+    fireEvent.click(screen.getByTestId("button-ai-suggest"));
+    await screen.findByTestId("panel-ai-review");
+    expect((screen.getByTestId("input-headline") as HTMLInputElement).value).toBe(base.headline);
+    expect(api.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("button-ai-apply"));
+    expect((screen.getByTestId("input-headline") as HTMLInputElement).value).toBe(suggested.headline);
+    expect(status()).toBe("unsaved");
+    fireEvent.click(screen.getByTestId("button-save"));
+    await waitFor(() => expect(status()).toBe("saved"));
+    expect(api.save.mock.calls[0][0]).toMatchObject({ conversationId: 5, data: { expectedRevision: "r1" } });
+    expect(loc.current).toBe("/template-builder?site=5");
+    expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps manual editing and saving available when the AI provider has no credit", async () => {
+    api.get.mockResolvedValue(docOf(5, "Server Name", "r1"));
+    api.propose.mockRejectedValue(new Error("AI service is out of credit"));
+    api.save.mockResolvedValue(docOf(5, "Manual work survives", "r2"));
+    mount("/template-builder?site=5");
+    await waitFor(() => expect(nameInput().value).toBe("Server Name"));
+    fireEvent.change(screen.getByTestId("input-ai-instruction"), { target: { value: "Improve the design" } });
+    fireEvent.click(screen.getByTestId("button-ai-suggest"));
+    await screen.findByTestId("text-ai-error");
+    expect(api.propose).toHaveBeenCalledTimes(1);
+    typeName("Manual work survives");
+    fireEvent.click(screen.getByTestId("button-save"));
+    await waitFor(() => expect(status()).toBe("saved"));
+    expect(api.propose).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a suggestion if manual edits were made while it was loading", async () => {
+    api.get.mockResolvedValue(docOf(5, "Server Name", "r1"));
+    const pending = deferred<object>();
+    api.propose.mockReturnValue(pending.promise);
+    mount("/template-builder?site=5");
+    await waitFor(() => expect(nameInput().value).toBe("Server Name"));
+    fireEvent.change(screen.getByTestId("input-ai-instruction"), { target: { value: "Improve headline" } });
+    fireEvent.click(screen.getByTestId("button-ai-suggest"));
+    typeName("My newer draft");
+    await act(async () => {
+      pending.resolve({ conversationId: 5, expectedRevision: "r1", manifestJson: JSON.stringify({ ...base, name: "AI name" }) });
+      await pending.promise;
+    });
+    await screen.findByTestId("text-ai-error");
+    expect(nameInput().value).toBe("My newer draft");
+    expect(screen.queryByTestId("panel-ai-review")).toBeNull();
+  });
+});
+
+describe("TemplateBuilderPage publishing safeguards", () => {
+  it("requires saving before publishing and never sends unsaved HTML", async () => {
+    api.get.mockResolvedValue(docOf(5, "Server Name", "r1"));
+    mount("/template-builder?site=5");
+    await waitFor(() => expect(nameInput().value).toBe("Server Name"));
+    typeName("Not yet saved");
+    fireEvent.click(screen.getByTestId("button-open-publish"));
+    await screen.findByTestId("text-publish-needs-save");
+    expect(screen.queryByTestId("button-publish")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/publish")).toBe(false);
+  });
+
+  it.each([
+    ["success", 'data: {"type":"result","url":"https://test.example.com"}\n\n', true],
+    ["missing confirmation", 'data: {"type":"step","detail":"Working"}\n\n', false],
+    ["failure", 'data: {"type":"error","message":"Hosting limit reached"}\n\n', false],
+  ])("handles a %s publisher stream truthfully", async (_label, stream, confirmed) => {
+    const savedDoc = { ...docOf(5, "Server Name", "r1"), html: "<!doctype html><h1>Saved source</h1>" };
+    api.get.mockResolvedValue(savedDoc);
+    const publishFetch = vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === "/api/publish") return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+      return new Response("[]", { headers: { "Content-Type": "application/json" } });
+    });
+    mount("/template-builder?site=5");
+    await waitFor(() => expect(nameInput().value).toBe("Server Name"));
+    fireEvent.click(screen.getByTestId("button-open-publish"));
+    fireEvent.click(await screen.findByTestId("button-publish"));
+    await screen.findByTestId(confirmed ? "text-publish-url" : "text-publish-error");
+    const call = publishFetch.mock.calls.find(([url]) => url === "/api/publish")!;
+    expect(JSON.parse(call[1]!.body as string)).toMatchObject({
+      conversationId: 5, expectedRevision: "r1", htmlContent: savedDoc.html,
+    });
+    expect(status()).toBe(confirmed ? "published" : "saved");
+  });
+});
+
+describe("TemplateBuilderPage simplified entry and controls", () => {
+  it("starts in the existing 21-template library rather than an empty editor", async () => {
+    mount("/template-builder");
+    await screen.findByTestId("text-templates-heading");
+    expect(screen.getAllByTestId(/^card-template-/)).toHaveLength(21);
+    expect(screen.queryByTestId("empty-preview")).toBeNull();
+    expect(screen.getByTestId("input-import-draft")).toBeTruthy();
+    expect(screen.queryByTestId("link-template-builder")).toBeNull();
+  });
+
+  it("restores a recoverable local draft instead of replacing it with the library", async () => {
+    writeDraft({ owner: ownerKey("u1"), site: "new" }, { ...base, name: "Recovered local site" }, { importKey: "0b1c2d3e-4f50-4a61-8b72-938a4b5c6d7e" });
+    mount("/template-builder");
+    await waitFor(() => expect(nameInput().value).toBe("Recovered local site"));
+    expect(screen.queryByTestId("text-templates-heading")).toBeNull();
+  });
+
+  it("keeps exports out of the main toolbar and supports keyboard access to More options", async () => {
+    const userEvent = (await import("@testing-library/user-event")).default.setup();
+    mount("/template-builder?starter=restaurant");
+    await screen.findByTestId("input-name");
+    expect(screen.queryByTestId("button-download-html")).toBeNull();
+    expect(screen.queryByTestId("button-download-draft-toolbar")).toBeNull();
+    expect((screen.getByTestId("details-quick-edits") as HTMLDetailsElement).open).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect(screen.getByTestId("button-download-html").getAttribute("role")).toBe("menuitem");
+    expect(screen.getByTestId("button-download-draft-toolbar")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("button-download-html")).toBeNull());
+  });
+
+  it("switches the mobile editing pane without changing the project or discarding text", async () => {
+    const { loc } = mount("/template-builder?starter=restaurant");
+    await screen.findByTestId("input-name");
+    typeName("Mobile local edit");
+    fireEvent.click(screen.getByTestId("button-pane-preview"));
+    expect(screen.getByTestId("button-pane-preview").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("iframe-preview").getAttribute("srcdoc")).toContain("Mobile local edit");
+    fireEvent.keyDown(screen.getByTestId("button-pane-preview"), { key: "ArrowLeft" });
+    expect(screen.getByTestId("button-pane-edit").getAttribute("aria-selected")).toBe("true");
+    expect(nameInput().value).toBe("Mobile local edit");
+    expect(loc.current).toBe("/template-builder?starter=restaurant");
   });
 });

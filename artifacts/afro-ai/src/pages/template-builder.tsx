@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TemplateCommandBar } from "@/components/template-command-bar";
+import { TemplateFormSelect } from "@/components/template-form-select";
+import { TemplateLibrary } from "@/pages/templates";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,7 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   ArrowDown, ArrowUp, Check, CloudUpload, Download, FileArchive, History, ImagePlus, Globe, Plus, Save, Trash2,
-  AlertTriangle, ShieldCheck, Monitor, Smartphone, FolderOpen, MessageSquare, Search, Loader2, LayoutTemplate, Wand2, X,
+  AlertTriangle, Monitor, Smartphone, FolderOpen, MessageSquare, Search, Loader2, LayoutTemplate, Wand2, X, MoreHorizontal, Eye, PencilLine, FileJson, FileCode2,
 } from "lucide-react";
 import { readDraft, writeDraft, clearDraft, newImportKey, ownerKey, downloadManifest, type DraftSlot } from "@/lib/template-draft-storage";
 import { deriveStatus, STATUS_KEY, diffManifest, checkSuggestion, type FieldChange } from "@/lib/template-status";
@@ -89,6 +94,8 @@ export default function TemplateBuilderPage() {
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [pane, setPane] = useState<"edit" | "preview">("edit");
+  const importInputRef = useRef<HTMLInputElement>(null);
   const initFor = useRef<string>("");
   const params = new URLSearchParams(search);
   const starterParam = params.get("starter");
@@ -314,7 +321,7 @@ export default function TemplateBuilderPage() {
     try {
       const res = await saveWs.mutateAsync({ conversationId: siteId, data: { manifestJson: JSON.stringify(sent), expectedRevision: expected } });
       applySaved(res, sent);
-      toast({ title: "Saved", description: `Revision ${res.revision.slice(0, 10)} stored. No model requests were made.` });
+      toast({ title: "Saved", description: "Your website changes are safely saved." });
     } catch (err) {
       if (isConflict(err)) {
         try {
@@ -490,25 +497,40 @@ export default function TemplateBuilderPage() {
     setDraft(anonImport); setAnonImport(null);
     if (siteId) { keepMemoryDraft.current = true; preserveNextSite.current = true; allowNav(); navigate("/template-builder"); }
   };
+  const hasStoredLocal = useMemo(() => !siteId && !!readDraft({ owner, site: "new" }), [siteId, owner, draft]);
+  const showLibrary = !siteId && !draft && !starterParam && !legacyTemplateParam && !hasStoredLocal && !anonImport && !orphan;
+  const helper = !draft ? "Pick a starting design, then change the words, colours and photos."
+    : status === "conflict" ? "This project changed somewhere else. Choose which version to keep below."
+    : status === "failed" ? "Your last save did not go through. Your edits are still here; try again."
+    : !user ? "Edit freely. Sign in when you want to save, add photos or publish."
+    : !siteId ? "This is a draft on this device. Save it as a project to keep it safe."
+    : dirty ? "You have changes that are not saved yet."
+    : publishedUrl ? "Saved. Publish again to update your live site."
+    : "Saved. Publish when you are ready to share it.";
   const loadingDoc = !!siteId && !!user && doc.isLoading;
   const docError = !!siteId && !!user && doc.isError;
 
+  if (showLibrary) return <TemplateLibrary embedded onImportDraft={file => { void importFile(file); }} />;
+
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-background">
-      {/* Top bar */}
-      <div className="border-b px-4 py-3 flex flex-wrap items-center gap-3 bg-card/60">
-        <div className="min-w-0">
-          <h1 className="text-lg font-bold leading-tight" data-testid="text-builder-heading">Template Builder</h1>
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5" data-testid="text-no-ai">
-            <ShieldCheck className="w-3.5 h-3.5 text-primary" /> 0 model requests. Works when AI credits run out. Hosting and storage limits still apply.
-          </p>
+      {/* Top bar: project name, truthful status, primary actions; technical exports live in More options. */}
+      <div className="border-b px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2 bg-card/60">
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground" data-testid="text-builder-heading">Website editor</p>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-lg font-bold leading-tight truncate" data-testid="text-project-name">{draft?.name?.trim() || "Untitled website"}</h1>
+            {draft && (
+              <span data-testid="status-save" role="status" aria-live="polite" data-status={status}
+                className={`shrink-0 inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${status === "failed" || status === "conflict" ? "border-destructive/50 text-destructive bg-destructive/5" : dirty || status === "local" ? "border-primary/60 text-foreground bg-primary/10" : "text-muted-foreground"}`}>
+                <span aria-hidden className={`w-1.5 h-1.5 rounded-full ${status === "saving" || status === "publishing" ? "bg-primary motion-safe:animate-pulse" : status === "failed" || status === "conflict" ? "bg-destructive" : dirty || status === "local" ? "bg-primary" : "bg-muted-foreground/60"}`} />
+                {status === "saved" && lastSavedAt ? t("tpl.status.savedAt", { time: lastSavedAt }) : t(STATUS_KEY[status])}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground mt-0.5" data-testid="text-no-ai">{helper}</p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {draft && (
-            <span data-testid="status-save" role="status" aria-live="polite" data-status={status} className={`text-xs px-2 py-1 rounded border font-mono ${dirty ? "border-primary/60 text-foreground bg-primary/10" : "text-muted-foreground"}`}>
-              {status === "saved" && lastSavedAt ? t("tpl.status.savedAt", { time: lastSavedAt }) : t(STATUS_KEY[status])}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
           {draft && user && siteId > 0 && (
             <Button size="sm" onClick={() => save()} disabled={(!dirty && !!revision) || busy === "save"} data-testid="button-save">
               {busy === "save" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save
@@ -520,15 +542,8 @@ export default function TemplateBuilderPage() {
             </Button>
           )}
           {draft && !user && (
-            <Button size="sm" variant="outline" asChild data-testid="link-signin-save"><Link href="/login" onClick={() => { flushDraft(); allowNav(); try { sessionStorage.setItem("after_login_redirect", "/template-builder"); } catch { /* ignore */ } }}>Sign in to save</Link></Button>
+            <Button size="sm" asChild data-testid="link-signin-save"><Link href="/login" onClick={() => { flushDraft(); allowNav(); try { sessionStorage.setItem("after_login_redirect", "/template-builder"); } catch { /* ignore */ } }}>Sign in to save</Link></Button>
           )}
-          {draft && (dirty || !siteId) && <Button size="sm" variant="ghost" onClick={downloadDraft} data-testid="button-download-draft-toolbar" aria-label={t("tpl.downloadDraft")}><Download className="w-4 h-4" /> JSON</Button>}
-          <label className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border text-xs font-medium cursor-pointer hover:bg-muted focus-within:ring-2 focus-within:ring-ring" data-testid="label-import-draft">
-            <FolderOpen className="w-4 h-4" /> {t("tpl.importDraft")}
-            <input type="file" accept="application/json,.json" className="sr-only" onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ""; }} data-testid="input-import-draft" />
-          </label>
-          {draft && <Button size="sm" variant="outline" onClick={downloadHtml} disabled={issues.length > 0} data-testid="button-download-html"><Download className="w-4 h-4" /> HTML</Button>}
-          {draft && siteId > 0 && <Button size="sm" variant="outline" onClick={downloadZip} disabled={busy === "zip" || dirty || !revision} title={dirty ? t("tpl.zipNeedsSave") : undefined} data-testid="button-download-zip"><FileArchive className="w-4 h-4" /> ZIP</Button>}
           {draft && siteId > 0 && (
             <Button size="sm" variant="secondary" onClick={() => { setSubdomain(s => s || slugify(draft.name)); setPubState({ status: "idle" }); setPubOpen(true); }} data-testid="button-open-publish">
               <Globe className="w-4 h-4" /> {publishedUrl ? t("tpl.updateLive") : t("tpl.publish")}
@@ -537,8 +552,57 @@ export default function TemplateBuilderPage() {
           {publishedUrl && !dirty && (
             <a href={publishedUrl} target="_blank" rel="noreferrer" className="text-xs underline max-w-[14rem] truncate" data-testid="link-published-url">{publishedUrl.replace(/^https?:\/\//, "")}</a>
           )}
+          <input ref={importInputRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden
+            onChange={e => { void importFile(e.target.files?.[0]); e.target.value = ""; }} data-testid="input-import-draft" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" aria-label="More options" data-testid="button-more-options"><MoreHorizontal className="w-4 h-4" /><span className="hidden sm:inline">More</span></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Download a copy</DropdownMenuLabel>
+              {draft && (
+                <DropdownMenuItem disabled={issues.length > 0} onSelect={downloadHtml} data-testid="button-download-html">
+                  <FileCode2 className="w-4 h-4" /><span className="flex-1">Web page (HTML)</span>
+                </DropdownMenuItem>
+              )}
+              {draft && siteId > 0 && (
+                <DropdownMenuItem disabled={busy === "zip" || dirty || !revision} onSelect={() => { void downloadZip(); }} data-testid="button-download-zip">
+                  <FileArchive className="w-4 h-4" /><span className="flex-1">Full site (ZIP)</span>
+                  {dirty && <span className="text-[10px] text-muted-foreground">{t("tpl.zipNeedsSave")}</span>}
+                </DropdownMenuItem>
+              )}
+              {draft && (dirty || !siteId) && (
+                <DropdownMenuItem onSelect={downloadDraft} data-testid="button-download-draft-toolbar">
+                  <FileJson className="w-4 h-4" /><span className="flex-1">{t("tpl.downloadDraft")}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => importInputRef.current?.click()} data-testid="label-import-draft">
+                <FolderOpen className="w-4 h-4" /><span className="flex-1">{t("tpl.importDraft")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate("/templates")} data-testid="menu-browse-templates">
+                <LayoutTemplate className="w-4 h-4" /><span className="flex-1">{t("tpl.browseLibrary")}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
+
+      {/* Mobile: switch between editing and the live preview instead of stacking them. */}
+      {draft && (
+        <div className="lg:hidden px-4 pt-3">
+          <div role="tablist" aria-label="Editor view" className="grid grid-cols-2 rounded-lg border bg-muted/40 p-1">
+            {(["edit", "preview"] as const).map(v => (
+              <button key={v} type="button" role="tab" aria-selected={pane === v} aria-controls={`pane-${v}`} onClick={() => setPane(v)} data-testid={`button-pane-${v}`}
+                onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); const next = pane === "edit" ? "preview" : "edit"; setPane(next); (e.currentTarget.parentElement?.querySelector(`[data-testid="button-pane-${next}"]`) as HTMLElement | null)?.focus(); } }}
+                tabIndex={pane === v ? 0 : -1}
+                className={`flex items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pane === v ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>
+                {v === "edit" ? <PencilLine className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {v === "edit" ? "Edit" : "Preview"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {storageIssue && draft && (
         <div role="alert" className="mx-4 mt-3 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm flex flex-wrap items-center gap-2" data-testid="alert-storage">
@@ -598,22 +662,22 @@ export default function TemplateBuilderPage() {
 
       <div className="flex-1 min-h-0 grid lg:grid-cols-[400px_1fr]">
         {/* Editor column */}
-        <aside className="border-r min-h-0 overflow-y-auto">
+        <aside id="pane-edit" className={`border-r min-h-0 overflow-y-auto ${draft && pane === "preview" ? "hidden lg:block" : ""}`}>
           {/* Workspaces */}
           <section className="p-4 border-b space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Start from a template</h2>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Your design</h2>
               {draft && <span className="text-[11px] text-muted-foreground truncate">{draft.starterId ? starters.find(x => x.id === draft.starterId)?.title : templates.find(x => x.id === draft.template)?.label}</span>}
             </div>
-            <Button variant="outline" className="w-full justify-between" asChild>
-              <Link href="/templates" data-testid="link-browse-templates"><span className="flex items-center gap-2"><LayoutTemplate className="w-4 h-4" /> {t("tpl.browseLibrary")}</span></Link>
-            </Button>
             {draft?.starterId && (
-              <p className="text-[11px] text-muted-foreground" data-testid="text-starter-integration">{t("tpl.notIncluded", { text: starters.find(x => x.id === draft.starterId)?.integration ?? "" })}</p>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">Connected services and setup</summary>
+                <p className="mt-2" data-testid="text-starter-integration">{t("tpl.notIncluded", { text: starters.find(x => x.id === draft.starterId)?.integration ?? "" })}</p>
+              </details>
             )}
             {user ? (
-              <div className="space-y-1.5">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground flex items-center gap-1.5"><FolderOpen className="w-3.5 h-3.5" /> Saved workspaces</h3>
+              <details className="space-y-1.5">
+                <summary className="cursor-pointer text-xs font-medium">Your saved projects</summary>
                 {list.isLoading ? <Skeleton className="h-8 w-full" /> : list.isError ? (
                   <button className="text-xs underline" onClick={() => list.refetch()} data-testid="button-retry-list">Could not load. Retry</button>
                 ) : list.data?.length ? list.data.map(w => (
@@ -622,11 +686,8 @@ export default function TemplateBuilderPage() {
                     {w.name}
                   </button>
                 )) : <p className="text-xs text-muted-foreground">No saved workspaces yet. Pick a template, then Save as new project.</p>}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">Browsing, editing and HTML download work without an account. <Link href="/login" className="underline">Sign in</Link> to save, add photos, export ZIP and publish.</p>
-            )}
-            <p className="text-xs text-muted-foreground">Need something custom? <Link href={user ? "/chat" : "/login"} className="underline" data-testid="link-ai-chat">Open AI chat</Link> (uses credits).</p>
+              </details>
+            ) : null}
           </section>
 
           {loadingDoc && <div className="p-4 space-y-3"><Skeleton className="h-6 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>}
@@ -639,7 +700,10 @@ export default function TemplateBuilderPage() {
 
           {draft && !loadingDoc && (
             <Tabs defaultValue="content" className="p-4">
-              <div className="mb-4"><TemplateCommandBar manifest={draft} onChange={setDraft} /></div>
+              <details className="mb-4 rounded-md border p-3 text-sm" data-testid="details-quick-edits">
+                <summary className="cursor-pointer font-medium">Quick text shortcuts</summary>
+                <div className="mt-3"><TemplateCommandBar manifest={draft} onChange={setDraft} /></div>
+              </details>
               {user && siteId > 0 && (
                 <details className="mb-4 rounded-md border p-3 text-sm" data-testid="panel-ai-suggest">
                   <summary className="cursor-pointer flex items-center gap-1.5 font-medium"><Wand2 className="w-4 h-4 text-primary" /> {t("tpl.ai.title")} <span className="text-xs text-muted-foreground font-normal">{t("tpl.ai.credits")}</span></summary>
@@ -814,10 +878,10 @@ export default function TemplateBuilderPage() {
                     );
                   })}
                 </div>
-                <Field label="Form ID (optional)" hint="Connect an active form from your Forms service. Setup is required if you have none. The server verifies it on save.">
-                  <Input type="number" min={1} value={draft.formId ?? ""} onChange={e => { const n = Number(e.target.value); update({ formId: Number.isInteger(n) && n > 0 ? n : undefined }); }} data-testid="input-form-id" />
+                <Field label="Contact form (optional)" hint="Enquiries from your site arrive in Forms. Only your active forms are listed.">
+                  <TemplateFormSelect userKey={userKey} value={draft.formId} onChange={id => update({ formId: id })} />
                 </Field>
-                {user && <Link href="/forms" className="text-xs underline" data-testid="link-forms">Open Forms</Link>}
+                {user && <Link href="/forms" className="text-xs underline" data-testid="link-forms">Manage forms</Link>}
 
                 {siteId > 0 && doc.data?.revisions?.length ? (
                   <div className="space-y-1.5">
@@ -836,13 +900,13 @@ export default function TemplateBuilderPage() {
         </aside>
 
         {/* Preview column */}
-        <section className="min-h-[70dvh] lg:min-h-0 flex flex-col bg-muted/30">
+        <section id="pane-preview" className={`min-h-[70dvh] lg:min-h-0 flex-col bg-muted/30 ${draft && pane === "edit" ? "hidden lg:flex" : "flex"}`}>
           <div className="flex items-center gap-2 px-4 py-2 border-b text-xs">
             <span className="font-semibold uppercase tracking-[0.12em] text-muted-foreground">Preview</span>
-            <span className="text-muted-foreground">Rendered on this device. Form submissions are disabled here.</span>
+            <span className="text-muted-foreground">Forms are disabled in preview.</span>
             <div className="ml-auto flex gap-1">
-              <Button size="icon" variant={device === "desktop" ? "secondary" : "ghost"} className="h-7 w-7" onClick={() => setDevice("desktop")} data-testid="button-device-desktop"><Monitor className="w-4 h-4" /></Button>
-              <Button size="icon" variant={device === "mobile" ? "secondary" : "ghost"} className="h-7 w-7" onClick={() => setDevice("mobile")} data-testid="button-device-mobile"><Smartphone className="w-4 h-4" /></Button>
+              <Button size="icon" variant={device === "desktop" ? "secondary" : "ghost"} aria-label="Desktop preview" aria-pressed={device === "desktop"} className="h-7 w-7" onClick={() => setDevice("desktop")} data-testid="button-device-desktop"><Monitor className="w-4 h-4" /></Button>
+              <Button size="icon" variant={device === "mobile" ? "secondary" : "ghost"} aria-label="Phone preview" aria-pressed={device === "mobile"} className="h-7 w-7" onClick={() => setDevice("mobile")} data-testid="button-device-mobile"><Smartphone className="w-4 h-4" /></Button>
             </div>
           </div>
           {preview.warnings.length > 0 && (
@@ -854,7 +918,7 @@ export default function TemplateBuilderPage() {
           <div className="flex-1 min-h-0 p-4 flex justify-center">
             {draft && preview.html ? (
               <iframe title="Site preview" sandbox="" srcDoc={preview.html} data-testid="iframe-preview"
-                className={`h-full bg-card border rounded-md shadow-sm transition-[width] ${device === "mobile" ? "w-[390px]" : "w-full"}`} />
+                className={`h-full max-w-full bg-card border rounded-md shadow-sm transition-[width] ${device === "mobile" ? "w-[390px]" : "w-full"}`} />
             ) : (
               <div className="self-center text-center max-w-sm space-y-2" data-testid="empty-preview">
                 <div className="mx-auto w-12 h-12 rounded-full bg-primary/15 flex items-center justify-center"><MessageSquare className="w-5 h-5 text-primary" /></div>

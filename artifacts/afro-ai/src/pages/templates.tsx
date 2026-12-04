@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { starters, createStarter } from "@shared/site-harness/catalog";
 import { renderSite } from "@shared/site-harness/render";
 import { useLanguage } from "@/hooks/use-language";
-import { ArrowRight, LayoutTemplate, PlugZap, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, LayoutTemplate, PlugZap, ShieldCheck } from "lucide-react";
 
 type Starter = (typeof starters)[number];
 const CATEGORIES = ["Business", "E-Commerce", "Portfolio", "Community", "Events"] as const;
@@ -51,14 +51,18 @@ function StarterPreview({ starter, tall }: { starter: Starter; tall?: boolean })
   );
 }
 
+/** `embedded` renders the library inside the bare /template-builder route (no link back to the editor). */
 export default function TemplatesPage() {
+  return <TemplateLibrary />;
+}
+
+export function TemplateLibrary({ embedded = false, onImportDraft }: { embedded?: boolean; onImportDraft?: (file: File) => void } = {}) {
   const [preview, setPreview] = useState<Starter | null>(null);
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const grouped = useMemo(() => CATEGORIES.map(name => ({ name, items: starters.filter(s => s.category === name) })), []);
 
   const use = (s: Starter) => navigate(`/template-builder?starter=${encodeURIComponent(s.id)}`);
-  const aiPrompt = (s: Starter) => `Build a ${s.title.toLowerCase()} website: ${s.summary}`;
 
   return (
     <div className="flex-1 overflow-auto min-h-0">
@@ -76,9 +80,17 @@ export default function TemplatesPage() {
               <ShieldCheck className="w-3.5 h-3.5 text-primary" /> {t("tpls.noAi")}
             </p>
           </div>
-          <Button variant="outline" asChild>
-            <Link href="/template-builder" data-testid="link-template-builder">{t("tpls.openEditor")} <ArrowRight className="w-4 h-4 ml-1" /></Link>
-          </Button>
+          {onImportDraft ? (
+            <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
+              Restore a draft
+              <input type="file" accept="application/json,.json" className="sr-only" data-testid="input-import-draft"
+                onChange={e => { const file = e.target.files?.[0]; if (file) onImportDraft(file); e.target.value = ""; }} />
+            </label>
+          ) : !embedded && (
+            <Button variant="outline" asChild>
+              <Link href="/my-apps" data-testid="link-my-projects">My projects <ArrowRight className="w-4 h-4 ml-1" /></Link>
+            </Button>
+          )}
         </header>
 
         {grouped.map(cat => (
@@ -91,7 +103,7 @@ export default function TemplatesPage() {
               {cat.items.map(s => {
                 const k = slug(s.title);
                 return (
-                  <article key={s.id} className="group rounded-lg border bg-card overflow-hidden flex flex-col transition-colors hover:border-primary/50" data-testid={`card-template-${k}`}>
+                  <article key={s.id} className="group rounded-lg border bg-card overflow-hidden flex flex-col transition-[border-color,transform] duration-200 hover:border-primary/60 motion-safe:hover:-translate-y-0.5 focus-within:border-primary/60" data-testid={`card-template-${k}`}>
                     <StarterPreview starter={s} />
                     <div className="p-4 flex flex-col gap-3 flex-1">
                       <div>
@@ -128,13 +140,9 @@ export default function TemplatesPage() {
               <p className="text-xs text-muted-foreground flex gap-1.5" data-testid="text-preview-integration">
                 <PlugZap className="w-3.5 h-3.5 shrink-0 text-primary" /> {t("tpl.notIncluded", { text: preview.integration })}
               </p>
-              <DialogFooter className="gap-2 sm:justify-between">
-                <Button variant="ghost" size="sm" className="gap-1.5"
-                  onClick={() => navigate(`/chat?project=${encodeURIComponent(preview.title)}&type=website&description=${encodeURIComponent(aiPrompt(preview))}`)}
-                  data-testid="button-template-ai-instead">
-                  <Sparkles className="w-3.5 h-3.5" /> {t("tpls.aiInstead")}
-                </Button>
-                <Button onClick={() => use(preview)} data-testid="button-use-template-dialog">{t("tpls.use")}</Button>
+              <DialogFooter className="gap-2 sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground">You can ask for optional AI suggestions later, inside the editor, on this same project.</p>
+                <Button onClick={() => use(preview)} className="gap-1" data-testid="button-use-template-dialog">{t("tpls.use")} <ArrowRight className="w-3.5 h-3.5" /></Button>
               </DialogFooter>
             </>
           )}
