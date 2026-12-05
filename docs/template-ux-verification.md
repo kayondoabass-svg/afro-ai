@@ -86,15 +86,19 @@ new examples; its `--baseline` capture refuses to overwrite the old reference.
 | Signed-in save/reopen/My Apps journey | Disposable Chromium against the production build, real Worker login/session bridge and isolated PostgreSQL/SQLite storage | Passed |
 | Owned active form selection and persistence | Same signed-in browser journey; another account's form and paused forms excluded | Passed |
 | Cross-account source/export access and session revocation | Second fixture account logged in normally; unauthorized reads/exports rejected; logout removed access | Passed |
-| Authenticated AI review journey | Component/proposal evidence exists; signed-in browser journey not yet extended to AI | Not verified in browser |
-| Actual isolated publish/update/read-back journey | Publisher component evidence exists; real publisher not mounted in the isolated test process | Not verified |
+| Signed-in AI suggestion review | Isolated Chromium login, stale-revision refusal, protected-form refusal, review/reject, apply, then explicit save; provider fixture only | Passed |
+| Isolated publish, update and read-back | Signed-in Chromium with the existing publisher route, isolated PostgreSQL, DNS/email fixtures and R2 disabled; checks saved-source enforcement, same-address update, version snapshot, project status and My Apps | Passed |
+| Logout revokes the signed-in session | Same isolated browser; protected API returns 401 after logout | Passed |
 | Production release | Not requested in this cleanup turn | Not performed |
 
-The focused regression checks ran **179 tests in 12 files**. The opt-in
-authenticated browser suite passed separately against the complete production
-build, with no uncaught errors. Server-side outbound services were blocked
-apart from the explicit local CAPTCHA-verifier fixture; browser third-party
-requests were intercepted rather than sent:
+The existing focused regression checks ran **179 tests in 12 files**. The
+extended opt-in authenticated browser suite passed **4 tests**, including the
+AI review and publisher/update read-back journeys. The targeted editor checks
+passed **26 tests**, the API server typecheck passed, and the complete build
+passed. Server-side outbound services were blocked apart from the explicit
+local CAPTCHA-verifier fixture; AI, DNS, email and object storage used
+non-delivering fixtures or were disabled. Browser third-party requests were
+intercepted rather than sent:
 
 ```sh
 pnpm exec vitest run \
@@ -121,11 +125,14 @@ AFRO_ISOLATED_BROWSER_TEST=1 pnpm exec vitest run scripts/template-auth-browser.
 
 The additional renderer browser suite passed both tests, covering all 21
 templates at three widths and checking distinct hero geometry without external
-services. The signed-in suite also selected a design and a custom hero layout,
-saved them with the owned form, checked the stored HTML, reloaded and reopened
-the same project from My Apps. The public journey exported HTML and restored a
-local draft without model requests. These are development/isolated results,
-not certification of the live production site.
+services. The signed-in suite selected a design and custom hero layout, saved
+them with the owned form, checked stored HTML, reloaded and reopened the same
+project from My Apps, reviewed an AI proposal without auto-applying it,
+explicitly saved the accepted change, and published/updated the saved source
+through the existing publisher against isolated side-effect fixtures. The
+public journey exported HTML and restored a local draft without model requests.
+These are development/isolated results, not certification of the live
+production site.
 
 ## Isolated test sign-in
 
@@ -152,7 +159,9 @@ The opt-in test process instead:
 - Serves the built application on a private loopback-only ephemeral test
   listener, not a replacement application workflow.
 - Blocks outbound services and unmounted APIs rather than forwarding them
-  to production; no real DNS, publishing, object storage, email or paid AI runs.
+  to production. The publisher route runs against the isolated database, but
+  DNS/email use fixtures, object storage is disabled, and AI uses a fixture;
+  no customer site is published and no paid provider is contacted.
 - Removes its PostgreSQL schema, SQLite databases, browser profile and sessions
   on normal completion/failure. An abruptly terminated process may need
   operator cleanup of its uniquely named test schema.
@@ -169,12 +178,12 @@ a confirmed save as unsaved. Service tests now retain the real file validator;
 manifest comparison preserves values and array ordering without depending on
 object-key order.
 
-## Remaining release gate
+## Verification boundary
 
-Complete the signed-in AI review and isolated publisher/update/read-back
-journeys without modifying customer sites or spending on real jobs. The
-authenticated suite currently proves manual editing, save/reopen, named form
-ownership and access/session isolation, not those remaining journeys.
+The signed-in AI and isolated publish/update/read-back journeys are verified
+in the development test harness. Live production authentication, DNS, email,
+object storage and public hosting were not exercised; no production release
+was performed.
 
 The managed browser-testing service rejected its documented test configuration;
 the installed Chromium was used for public and isolated authenticated journeys
