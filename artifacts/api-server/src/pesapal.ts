@@ -226,5 +226,5 @@ export function isPaymentComplete(status: PesapalTransactionStatus): boolean {
 }
 
 export function isPaymentFailed(status: PesapalTransactionStatus): boolean {
-  return status.status_code === 2 || status.status_code === 3;
+  return status.status_code === 2;
 }
