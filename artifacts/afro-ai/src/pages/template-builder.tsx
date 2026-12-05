@@ -546,7 +546,7 @@ export default function TemplateBuilderPage() {
             <Button size="sm" asChild data-testid="link-signin-save"><Link href="/login" onClick={() => { flushDraft(); allowNav(); try { sessionStorage.setItem("after_login_redirect", "/template-builder"); } catch { /* ignore */ } }}>Sign in to save</Link></Button>
           )}
           {draft && siteId > 0 && (
-            <Button size="sm" variant="secondary" onClick={() => { setSubdomain(s => s || slugify(draft.name)); setPubState({ status: "idle" }); setPubOpen(true); }} data-testid="button-open-publish">
+            <Button size="sm" variant="secondary" onClick={() => { setSubdomain(s => s || publishedUrl?.match(/^https?:\/\/([a-z0-9-]+)\.afroaigroup\.com(?:\/|$)/i)?.[1] || slugify(draft.name)); setPubState({ status: "idle" }); setPubOpen(true); }} data-testid="button-open-publish">
               <Globe className="w-4 h-4" /> {publishedUrl ? t("tpl.updateLive") : t("tpl.publish")}
             </Button>
           )}
