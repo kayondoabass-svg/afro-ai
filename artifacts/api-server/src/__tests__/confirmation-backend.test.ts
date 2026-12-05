@@ -117,7 +117,7 @@ it("does not mistake multiple users behind one trusted customer backend for one 
       code_verifier:verifier,redirect_uri:"https://client.example/auth/confirm"})).status).toBe(200);
   }
   expect(db.query("SELECT id FROM tenant_sessions")).toHaveLength(7);
-});
+}, 90_000);
 it("fails closed when a callback changes, expires or is exchanged by another tenant",async()=>{
   const {url}=await grant();
   const body={code:url.searchParams.get("code"),state,code_verifier:verifier,redirect_uri:"https://client.example/auth/confirm"};

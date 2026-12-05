@@ -68,7 +68,7 @@ describe("generated and published client branding", () => {
     expect(chat).toContain("contextPrompt += CUSTOMER_BRANDING_POLICY");
     expect(chat).toContain("customerIntake(namingHistory");
     expect(chat.indexOf("hasForbiddenCustomerBrand(fullResponse")).toBeLessThan(chat.indexOf('createMessage(conversationId, "assistant", fullResponse)'));
-    expect(readFileSync("server/routes.ts", "utf8")).toContain("hasForbiddenCustomerBrand(sanitizedHtml");
+    expect(readFileSync("server/publish-route.ts", "utf8")).toContain("hasForbiddenCustomerBrand(sanitizedHtml");
     expect(readFileSync("server/project-tools.ts", "utf8")).toContain("${CUSTOMER_BRANDING_POLICY}");
   });
 });
