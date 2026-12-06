@@ -33,3 +33,14 @@ being ignored, and rejected empty promises.
 **How to apply:** Distinguish useful recommendations from incompatible or unsafe
 sample code. State what is proposed, implemented, tested and deployed separately;
 do not label a partial draft as the full deliverable.
+
+Do not call MCP active or complete from deployed code, public discovery responses,
+unauthenticated challenges or isolated tests alone.
+
+**Why:** The user challenged a completion claim because customers still had no
+usable MCP connection; the release checks had not exercised live consent.
+
+**How to apply:** Require an authorized verified-account consent flow followed by
+a harmless authenticated tool call before claiming live usability. Keep session
+and owner approvals intact, never mint production sessions to bypass this check,
+and state the missing verification plainly when no test account is available.

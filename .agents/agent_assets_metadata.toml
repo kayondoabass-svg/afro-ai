@@ -14,3 +14,31 @@ mtime_ms = 1793940438114
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/7bc0fb61-ea7d-40f3-b503-3050cf9fb555/35a02c45-cd5a-48c7-a35b-b52917a9cd3b"
 storage_version_token = "1793940470851809"
 content_type = "text/csv"
+
+[[outputs]]
+id = "jxEvEGF8Z-Ua0bPztxin9"
+uri = "file://generated-artifacts/agent-ux/workspace-390.jpg"
+type = "image"
+title = "Updated Agent — phone"
+description = "Actual production-built interface in an isolated signed-in test, using a synthetic customer project. Not deployed yet."
+logical_id = "eccc89a7-552c-4041-b468-e86832b4f13e"
+content_hash = "sha256:5b65eadc61ddf0cabbe5fb3aa47d3d30840a4abe0ef94b3cd4bcc381099c8408"
+size = 19252
+mtime_ms = 1796537335519
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/eccc89a7-552c-4041-b468-e86832b4f13e/949e0c92-0618-4282-9584-f37f855537c8"
+storage_version_token = "1796537582746071"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "5PgnKI3rHFdLk38xBk20G"
+uri = "file://generated-artifacts/agent-ux/workspace-1366.jpg"
+type = "image"
+title = "Updated Agent — laptop"
+description = "Actual production-built interface with chat, preview and navigation. Synthetic test data; not a live customer session."
+logical_id = "da851149-ce16-4336-a05a-f0a7724b9953"
+content_hash = "sha256:861b79d02edb1dcbe4ea5828ab6de581c404b2e9784e7d78619d87140ee29cfa"
+size = 62431
+mtime_ms = 1796537335783
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/da851149-ce16-4336-a05a-f0a7724b9953/8ce18e5d-18f8-4e68-b427-4132314b59c0"
+storage_version_token = "1796537584087209"
+content_type = "image/jpeg"
