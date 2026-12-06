@@ -79,7 +79,7 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     admin=new Pool({connectionString:databaseUrl,max:1});await admin.query(`CREATE SCHEMA ${schema}`);
     db=new Pool({connectionString:databaseUrl,max:12,options:`-c search_path=${schema}`});state.db=db;
     await db.query(`
-      CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,first_name TEXT,last_name TEXT,email_verified BOOLEAN DEFAULT true,plan TEXT DEFAULT 'starter',
+      CREATE TABLE users(id VARCHAR PRIMARY KEY,email TEXT,first_name TEXT,last_name TEXT,email_verified TIMESTAMP DEFAULT now(),plan TEXT DEFAULT 'starter',
         payg_balance INTEGER DEFAULT 100,payg_spent INTEGER DEFAULT 0,payg_limit INTEGER DEFAULT 100,updated_at TIMESTAMPTZ DEFAULT now());
       CREATE TABLE conversations(id SERIAL PRIMARY KEY,user_id VARCHAR REFERENCES users(id) ON DELETE CASCADE);
       CREATE TABLE messages(id SERIAL PRIMARY KEY,conversation_id INTEGER REFERENCES conversations(id) ON DELETE CASCADE,role TEXT,content TEXT);
@@ -195,6 +195,17 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     expect(response.headers.get("location")).toBe("/chat?conversationId=1&services=connected");
     return productChatGrant(db,"owner",origin);
   }
+  it("uses verification dates for service connections and rejects access when verification is absent",async()=>{
+    const { tokens } = await connect();
+    const oauth = new McpOAuth(db, origin);
+    expect((await oauth.grant(tokens.access_token)).owner_id).toBe("owner");
+    const grant = await nativeConnect();
+    expect(grant.owner_id).toBe("owner");
+    expect((await browser("/api/chat/products/connection")).status).toBe(200);
+    await db.query("UPDATE users SET email_verified=NULL WHERE id='owner'");
+    await expect(oauth.grant(tokens.access_token)).rejects.toThrow("expired or revoked");
+    await expect(productChatGrant(db,"owner",origin)).rejects.toThrow("Connect");
+  });
   it("requires explicit first-party consent, binds its owner and stores no reusable bearer credentials",async()=>{
     expect((await (await browser("/api/chat/products/connection")).json() as any).connected).toBe(false);
     const external=await connect();

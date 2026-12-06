@@ -261,7 +261,8 @@ describe("main chat search route wiring", () => {
     await handler()(req("Hello", false), res);
     expect(res.write.mock.calls.join("")).toContain('"saved":true');
     expect(mocks.rows.at(-1).content).toContain("Select **Publish**");
-    expect(mocks.rows.at(-1).content).toContain("then open the published link");
+    expect(mocks.rows.at(-1).content).toContain("in the top bar");
+    expect(mocks.rows.at(-1).content).not.toContain("Local **Preview**, **Code**, and **Copy**");
     expect(mocks.rows.at(-1).content).not.toContain("[Link to your website]");
     expect(mocks.saveFiles).toHaveBeenCalledWith("owner", 12, [
       expect.objectContaining({ path: "index.html", language: "html" }),

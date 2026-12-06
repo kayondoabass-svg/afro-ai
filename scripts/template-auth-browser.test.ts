@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomBytes, randomUUID, webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Server } from "node:http";
 import express from "express";
@@ -105,6 +106,7 @@ suite("dedicated account on isolated real auth and template storage", () => {
   let siteId = 0, projectId = 0;
   let liveBytes: (html: string, title: string) => string;
   const liveSubdomain = `harbor-${randomBytes(4).toString("hex")}`;
+  let serviceAccountChecks = 0;
   const liveUrl = `https://${liveSubdomain}.afroaigroup.com`;
   const saveStatus = () => browser.evaluate('document.querySelector(\'[data-testid="status-save"]\')?.getAttribute("data-status")');
   const headline = () => browser.evaluate('document.querySelector(\'[data-testid="input-headline"]\')?.value');
@@ -207,6 +209,47 @@ suite("dedicated account on isolated real auth and template storage", () => {
     app.use(cfAuthBridge());
     app.get("/api/auth/user", isAuthenticated, async (req: any, res) => { res.json(await authStorage.getUser(req.user.claims.sub)); });
     app.get("/api/forms", isAuthenticated, async (req: any, res) => { res.json(await storage.getFormsByUser(req.user.claims.sub)); });
+    const { chatStorage } = await import("../artifacts/api-server/src/replit_integrations/chat/storage");
+    app.get("/api/conversations", isAuthenticated, async (req: any, res) => {
+      res.json(await chatStorage.getConversationsByUser(req.user.claims.sub));
+    });
+    app.get("/api/conversations/:id", isAuthenticated, async (req: any, res) => {
+      const conversation = await chatStorage.getConversation(Number(req.params.id));
+      if (!conversation || conversation.userId !== req.user.claims.sub) { res.sendStatus(404); return; }
+      res.json({ ...conversation, messages: await chatStorage.getMessagesByConversation(conversation.id) });
+    });
+    // Explicit read-only UI fixtures for unavailable services and empty optional
+    // tooling. Auth/session/ownership and saved conversation reads remain real.
+    app.get("/api/chat/products/connection", isAuthenticated, (_req, res) => {
+      serviceAccountChecks++;
+      res.status(503).json({ error: "Service actions are unavailable. Inspect saved actions before submitting another request." });
+    });
+    app.get("/api/conversations/:id/:tool", isAuthenticated, async (req: any, res, next) => {
+      const conversation = await chatStorage.getConversation(Number(req.params.id));
+      if (!conversation || conversation.userId !== req.user.claims.sub) { res.sendStatus(404); return; }
+      if (req.params.tool === "versions") { res.json([]); return; }
+      if (req.params.tool === "project-proposal") { res.json(null); return; }
+      if (req.params.tool === "product-actions") { res.json({ turns: [], operations: [] }); return; }
+      next();
+    });
+    app.get("/api/conversations/:id/workbench/:tool", isAuthenticated, async (req: any, res) => {
+      const conversation = await chatStorage.getConversation(Number(req.params.id));
+      if (!conversation || conversation.userId !== req.user.claims.sub) { res.sendStatus(404); return; }
+      if (req.params.tool === "events") {
+        res.setHeader("Content-Type", "text/event-stream");
+        res.flushHeaders(); res.write(": isolated empty activity stream\n\n"); return;
+      }
+      res.json(req.params.tool === "visual-audit" ? { capability: { enabled: false }, runs: [] }
+        : req.params.tool === "activity" ? { items: [], hasMore: false } : { items: [] });
+    });
+    app.get("/api/d1/project-files", isAuthenticated, async (req: any, res) => {
+      const conversation = await chatStorage.getConversation(Number(req.query.conversationId));
+      if (!conversation || conversation.userId !== req.user.claims.sub) { res.sendStatus(404); return; }
+      res.json([]);
+    });
+    app.get("/api/published-apps", isAuthenticated, async (req: any, res) => {
+      res.json(await storage.getPublishedAppsByUser(req.user.claims.sub));
+    });
     app.get("/api/app-library", isAuthenticated, async (req: any, res) => { res.json(await getAppLibrary(req.user.claims.sub)); });
     app.post("/api/projects/reconcile-published", isAuthenticated, async (req: any, res) => { res.json(await reconcilePublishedProjects(req.user.claims.sub)); });
     registerTemplateSiteRoutes(app);
@@ -461,6 +504,82 @@ suite("dedicated account on isolated real auth and template storage", () => {
     expect(state.dns).toEqual([liveSubdomain]);
     await until(async () => state.mail.length === 2, "update notice captured by the mail fixture");
     expect((await database.query("SELECT id FROM projects")).rows).toHaveLength(1);
+    expect(state.refused).toEqual([]);
+    expect(externalAttempts).toEqual([]);
+    expect(exceptions).toEqual([]);
+  }, 120_000);
+
+  it("keeps the signed-in Agent usable on phone, tablet, laptop and reduced keyboard space", async () => {
+    const { send, evaluate, click, fill, until } = browser;
+    const conversation = (await database.query("INSERT INTO conversations(user_id,title) VALUES($1,'Responsive workspace') RETURNING id", [owner])).rows[0].id;
+    const html = "<!DOCTYPE html><html><body><h1>Customer studio</h1><p>Your saved website preview.</p></body></html>";
+    const message = (await database.query("INSERT INTO messages(conversation_id,role,content) VALUES($1,'assistant',$2) RETURNING id",
+      [conversation, `Your draft is ready for review.\n\n\`\`\`html\n${html}\n\`\`\``])).rows[0].id;
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send("Page.navigate", { url: `${origin}/chat?conversation=${conversation}` });
+    await until(() => evaluate(`!!document.querySelector('[data-testid="message-assistant-db-${message}"]')`), "saved Agent conversation");
+    await fill('[data-testid="input-prompt"]', "Keep this unsent draft while I check my website");
+    const measure = () => evaluate(`(() => {
+      const shell=document.querySelector('[data-testid="agent-shell"]'), thread=document.querySelector('[data-testid="agent-messages"]');
+      const composer=document.querySelector('.agent-composer'), input=document.querySelector('[data-testid="input-prompt"]');
+      const r=shell.getBoundingClientRect(), c=composer.getBoundingClientRect(), t=thread.getBoundingClientRect();
+      return {overflow:document.documentElement.scrollWidth>innerWidth+2, shellBottom:r.bottom, height:innerHeight,
+        composerBottom:c.bottom, threadHeight:t.height, headers:shell.querySelectorAll(':scope > header').length,
+        globalHeaders:document.querySelectorAll('main > header').length, publishButtons:shell.querySelectorAll('[data-testid="button-publish"]').length,
+        messagePublish:shell.querySelectorAll('[data-testid^="button-publish-message"]').length,
+        searchButtons:shell.querySelectorAll('button[aria-label="Search code and web sources"]').length,
+        sidebarGap:document.querySelector('[data-slot="sidebar-gap"]')?.getBoundingClientRect().width||0,
+        previewVisible:!!document.querySelector('[data-testid="workspace-preview"]')?.getBoundingClientRect().width,
+        inputSize:parseFloat(getComputedStyle(input).fontSize), draft:input.value};
+    })()`);
+    await mkdir("generated-artifacts/agent-ux", { recursive: true });
+    for (const [width, height] of [[390, 844], [820, 1024], [1366, 900], [320, 640], [390, 420]]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 768 });
+      await until(async () => {
+        const result = await measure();
+        return result.height === height && Math.abs(result.shellBottom - height) <= 2 && result.composerBottom <= height + 2;
+      }, `workspace fits ${width}x${height}`);
+      const result = await measure();
+      expect(result, `${width}x${height}`).toMatchObject({ overflow: false, headers: 1, globalHeaders: 0, publishButtons: 1, messagePublish: 0, searchButtons: 1,
+        draft: "Keep this unsent draft while I check my website", previewVisible: width >= 768 });
+      expect(result.threadHeight, `${width}x${height} thread`).toBeGreaterThan(150);
+      if (width < 1024) expect(result.sidebarGap).toBe(0);
+      if (width < 768) expect(result.inputSize).toBeGreaterThanOrEqual(16);
+      if ([390, 820, 1366].includes(width) && height > 420) {
+        const screenshot = await send("Page.captureScreenshot", { format: "jpeg", quality: 80 });
+        await writeFile(`generated-artifacts/agent-ux/workspace-${width}.jpg`, Buffer.from(screenshot.data, "base64"));
+      }
+    }
+    // The short viewport emulates reduced keyboard space, not a physical iOS keyboard.
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await until(async () => {
+      const result = await measure();
+      return result.height === 844 && Math.abs(result.shellBottom - 844) <= 2;
+    });
+    const before = await measure();
+    expect(serviceAccountChecks).toBe(0); // Optional services are not fetched just by opening chat.
+    await click('[data-testid="button-services"]');
+    await until(() => evaluate('!!document.querySelector(\'[data-testid="services-unavailable"]\')'), "bounded account read retries");
+    expect(serviceAccountChecks).toBe(3);
+    expect(await evaluate('document.querySelector(\'[data-testid="services-unavailable"]\').innerText')).not.toMatch(/HTTP 503|Inspect saved actions/);
+    expect(await evaluate('!!document.querySelector(\'[data-testid="button-enter-services-mode"]\')')).toBe(false);
+    await click('[data-testid="button-close-services"]');
+    await until(() => evaluate('!document.querySelector(\'[role="dialog"]\')'));
+    expect((await measure()).threadHeight).toBe(before.threadHeight);
+    expect((await measure()).draft).toBe(before.draft);
+    await click('[data-testid="button-mobile-files"]');
+    await until(() => evaluate('document.querySelector(\'[role="dialog"]\')?.innerText.includes("Project files")'));
+    await click('[role="dialog"] button:has(.sr-only)');
+    await until(() => evaluate('!document.querySelector(\'[role="dialog"]\')'));
+    await evaluate(`Array.from(document.querySelectorAll('[aria-label="Workspace view"] button')).find(b=>b.textContent==="Preview").click()`);
+    await until(() => evaluate('!!document.querySelector(\'[data-testid="workspace-preview"]\')?.getBoundingClientRect().width'));
+    expect(await evaluate('document.querySelector(\'iframe[title^="Saved website preview"]\')?.getAttribute("srcdoc")')).toBe(html);
+    await evaluate(`Array.from(document.querySelectorAll('[aria-label="Workspace view"] button')).find(b=>b.textContent==="Chat").click()`);
+    await click('[data-testid="button-publish"]');
+    await until(() => evaluate('!!document.querySelector(\'[data-testid="input-publish-title"]\')'), "existing publish dialog");
+    await click('[role="dialog"] button:has(.sr-only)');
+    await until(() => evaluate('!document.querySelector(\'[role="dialog"]\')'));
+    expect((await measure()).draft).toBe(before.draft);
     expect(state.refused).toEqual([]);
     expect(externalAttempts).toEqual([]);
     expect(exceptions).toEqual([]);

@@ -2407,7 +2407,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       // we can debug from DevTools without server log access.
       res.write(`data: ${JSON.stringify({ type: "version-saved", ...versionSaveResult })}\n\n`);
       if (versionSaveResult.saved) {
-        const nextStep = "\n\nYour website version is saved. Select **Publish** to put it online, then open the published link to preview your live site. Local **Preview**, **Code**, and **Copy** are also available.";
+        const nextStep = "\n\nSaved. Select **Publish** in the top bar when you're ready to go live.";
         fullResponse += nextStep;
         res.write(`data: ${JSON.stringify({ content: nextStep })}\n\n`);
       }

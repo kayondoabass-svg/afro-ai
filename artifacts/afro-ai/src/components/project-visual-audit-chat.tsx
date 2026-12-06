@@ -230,7 +230,7 @@ function mergeActivity(previous: Activity[], incoming: Activity[]): Activity[] {
 }
 
 export function ProjectVisualAuditChat({
-  conversationId, onRepair, visualAuditConsent, onVisualAuditConsentChange, messageItems = [], onOpenPreview, liveToolActivity = [],
+  conversationId, onRepair, visualAuditConsent, onVisualAuditConsentChange, messageItems = [], onOpenPreview, liveToolActivity = [], compactTools = false,
 }: {
   conversationId: number;
   onRepair: (request: string) => void;
@@ -238,6 +238,7 @@ export function ProjectVisualAuditChat({
   onVisualAuditConsentChange: (consent: boolean) => void;
   messageItems?: { id: string; timestamp: number; node: ReactNode }[];
   onOpenPreview?: (target: WorkspacePreviewTarget) => void;
+  compactTools?: boolean;
   liveToolActivity?: { tool: string; callId: string; status: string; persisted?: boolean; summary?: string; id?: string; jobId?: string; createdAt?: string; paths?: string[] }[];
 }) {
   const queryClient = useQueryClient();
@@ -545,7 +546,10 @@ export function ProjectVisualAuditChat({
   const proposalImage = (event: Activity) => `/api/conversations/${conversationId}/workbench/proposals/${encodeURIComponent(event.artifactId!)}/image`;
   const evidenceImage = (item: Evidence) => `/api/conversations/${conversationId}/workbench/evidence/${encodeURIComponent(item.id)}/image`;
 
+  const ToolsContainer = compactTools ? "details" : "div";
   return <section aria-label="Conversation and visual tools" className="my-2 min-w-0 text-zinc-100">
+    <ToolsContainer className={compactTools ? "mb-3 rounded-lg border border-zinc-800/60 px-3" : undefined} data-testid={compactTools ? "project-tools-disclosure" : undefined}>
+      {compactTools && <summary className="cursor-pointer py-2.5 text-xs text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">Project tools</summary>}
     <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className={`h-2 w-2 shrink-0 rounded-full ${streamState === "connected" ? "bg-emerald-400" : streamState === "connecting" ? "bg-amber-300" : "bg-zinc-500"}`} />
@@ -561,6 +565,7 @@ export function ProjectVisualAuditChat({
         </Button>
       </div>
     </header>
+    </ToolsContainer>
 
     {(runs.some(run => run.status === "captured" && run.evidenceIds.length > 0) || uniqueEvidence.length > 0) && <section aria-label="Saved visual artifacts" className="mb-4">
       <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500"><ImageIcon className="h-3.5 w-3.5" />Saved visuals</div>

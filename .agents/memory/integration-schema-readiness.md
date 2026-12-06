@@ -32,3 +32,13 @@ Tests that pre-created all legacy tables had not represented that installation.
 schemas before treating an additive upgrade as production-ready. Preserve
 existing applications and financial history; do not replace missing setup with
 fabricated commissions or replay old payments.
+
+Use the actual storage types in authentication and service integration fixtures;
+do not reduce verification metadata to a convenient yes/no field.
+
+**Why:** The Worker and primary database represent email confirmation differently.
+A boolean-only fixture let a date-versus-boolean comparison pass tests while
+signed-in service connection checks returned errors in production.
+
+**How to apply:** Match the primary authentication schema in real-database tests
+and test both present and absent verification metadata, preserving the access gate.

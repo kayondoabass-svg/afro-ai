@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { MY_APPS_ROUTE_ALIASES } from "@/lib/my-apps-routes";
 import { useToast } from "@/hooks/use-toast";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { WorkspaceChromeContext, WORKSPACE_ROUTES } from "@/components/workspace-chrome";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import LandingPage from "@/pages/landing";
@@ -120,18 +121,26 @@ function AuthenticatedLayout() {
     "--sidebar-width-icon": "3rem",
   };
 
+  const [location] = useLocation();
+  const workspace = WORKSPACE_ROUTES.has(location);
+  const chrome = {
+    leading: <SidebarTrigger className="h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-sidebar-toggle" />,
+    trailing: <div className="flex items-center gap-1"><LanguageSelector compact /><ThemeToggle /></div>,
+  };
+
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
+    <WorkspaceChromeContext.Provider value={workspace ? chrome : null}>
+    <SidebarProvider style={style as React.CSSProperties} mobileBreakpoint={workspace ? 1024 : 768}>
       <div className="flex h-[100dvh] w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1 min-w-0">
-          <header className="flex items-center justify-between gap-4 p-3 border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
+          {!workspace && <header className="flex items-center justify-between gap-4 p-3 border-b bg-background/80 backdrop-blur-sm sticky top-0 z-50">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <div className="flex items-center gap-2">
               <LanguageSelector compact />
               <ThemeToggle />
             </div>
-          </header>
+          </header>}
           <main className="flex-1 flex flex-col overflow-y-auto min-h-0">
             <ErrorBoundary>
             <Suspense fallback={<RouteFallback />}>
@@ -216,6 +225,7 @@ function AuthenticatedLayout() {
         </div>
       </div>
     </SidebarProvider>
+    </WorkspaceChromeContext.Provider>
   );
 }
 

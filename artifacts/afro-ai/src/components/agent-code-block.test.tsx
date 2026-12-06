@@ -36,14 +36,14 @@ describe("Agent generated HTML controls", () => {
     render(<AgentCodeBlock code="<html><body>" language="html" complete={false} />);
     expect(screen.getByRole("button", { name: "View Code" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-    expect(screen.getByText("Writing HTML…")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+    expect(screen.getByText("Building your website…")).toBeVisible();
   });
   it("preserves source-only project restrictions", () => {
     const onPublish = vi.fn();
     render(<AgentCodeBlock code={html} language="html" previewBlocked onPublish={onPublish} />);
     expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View Code" }));
     expect(screen.getByText(html)).toBeVisible();
   });
@@ -51,12 +51,13 @@ describe("Agent generated HTML controls", () => {
     render(<AgentHtmlPreview html={html} onClose={() => {}} />);
     expect(screen.getByTitle("Generated website preview")).toHaveAttribute("sandbox", "allow-scripts");
   });
-  it("publishes through the existing callback without requiring a local preview", () => {
+  it("leaves publishing and search in the workspace header instead of duplicating actions", () => {
     const onPublish = vi.fn();
     render(<AgentCodeBlock code={html} language="html" onPublish={onPublish} />);
     expect(onPublish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-    expect(onPublish).toHaveBeenCalledWith(html);
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /search/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(3);
     expect(screen.queryByTitle("Generated website preview")).not.toBeInTheDocument();
   });
   it("copies the exact source and confirms success", async () => {

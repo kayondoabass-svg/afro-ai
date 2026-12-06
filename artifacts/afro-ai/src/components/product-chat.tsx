@@ -13,6 +13,7 @@ import { openPaymentCheckout } from "@/components/payment-checkout";
 import {
   PRODUCT_LABEL, apiErrorMessage, isExpired, managementKey, parseCheckout, parseQuote, statusInfo, type McpProduct,
 } from "@/lib/mcp";
+import { retryServiceAccountCheck, serviceAccountMessage } from "@/lib/service-availability";
 
 // ---------- Keys ----------
 
@@ -144,7 +145,12 @@ export function needsPoll(data: ProductChatActions | undefined) {
 
 export function useProductConnection(owner: string) {
   return useGetProductChatConnection({
-    query: { queryKey: productConnectionKey(owner), enabled: !!owner, retry: false, refetchOnWindowFocus: true, staleTime: 10_000 },
+    query: {
+      queryKey: productConnectionKey(owner), enabled: !!owner,
+      retry: retryServiceAccountCheck,
+      retryDelay: attempt => Math.min(2_000 * 2 ** attempt, 8_000),
+      refetchOnWindowFocus: true, staleTime: 10_000,
+    },
   });
 }
 
@@ -230,9 +236,12 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
       {conn.isLoading ? (
         <div className="mt-3 space-y-2" data-testid="services-loading" aria-busy="true"><Skeleton className="h-4 w-40 bg-zinc-800" /><Skeleton className="h-10 w-full bg-zinc-800" /></div>
       ) : conn.isError ? (
-        <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-red-300">
-          <AlertTriangle className="h-3.5 w-3.5" />{apiErrorMessage(conn.error, "Could not check your account.")}
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => conn.refetch()} data-testid="button-retry-services">Try again</Button>
+        <div role="status" className="mt-3 space-y-3 rounded-md border border-amber-400/20 bg-amber-400/5 p-3 text-zinc-300" data-testid="services-unavailable">
+          <p className="flex items-start gap-2 leading-relaxed"><AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />{serviceAccountMessage(conn.error)}</p>
+          <p className="text-zinc-400">This account check hasn't submitted any service changes. Existing actions are not retried.</p>
+          <Button size="sm" variant="outline" className="h-10 text-xs" disabled={conn.isFetching} onClick={() => conn.refetch()} data-testid="button-retry-services">
+            <RefreshCw aria-hidden="true" className={`mr-2 h-3.5 w-3.5 ${conn.isFetching ? "motion-safe:animate-spin" : ""}`} />{conn.isFetching ? "Checking services…" : "Check again"}
+          </Button>
         </div>
       ) : !connected ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

@@ -95,7 +95,7 @@ export class McpOAuth implements OAuthServerProvider {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new InvalidTokenError("Invalid MCP access token.");
     const row = (await this.db.query(`SELECT g.*,t.scopes AS token_scopes FROM mcp_tokens t JOIN mcp_grants g ON g.id=t.grant_id
       JOIN users u ON u.id=g.owner_id WHERE t.hash=$1 AND t.kind='access' AND t.consumed_at IS NULL AND t.expires_at>now()
-      AND g.expires_at>now() AND g.revoked_at IS NULL AND u.email_verified=true
+      AND g.expires_at>now() AND g.revoked_at IS NULL AND u.email_verified IS NOT NULL
       AND EXISTS (SELECT 1 FROM mcp_authorizations a WHERE a.grant_id=g.id AND a.resource=$2)`, [digest(token), this.resource])).rows[0] as McpGrant | undefined;
     if (!row) throw new InvalidTokenError("Connection expired or revoked.");
     return { ...row, scopes: row.scopes.filter(s => (row as McpGrant & { token_scopes: string[] }).token_scopes.includes(s)) };

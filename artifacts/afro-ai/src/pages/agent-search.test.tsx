@@ -250,7 +250,9 @@ describe("active /chat Agent search", () => {
     expect(control).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("Here is the page.")).toBeVisible();
     expect(screen.queryByTitle("Generated website preview")).not.toBeInTheDocument();
-    fireEvent.click(within(reply).getByRole("button", { name: "Publish" }));
+    expect(within(reply).queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("button-publish-message-db-1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("button-publish"));
     expect(screen.getByTestId("publish-dialog")).toHaveTextContent(html);
     expect(screen.queryByTitle("Generated website preview")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close publish" }));

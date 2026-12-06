@@ -42,6 +42,7 @@ import { DailyQuotaError, inspectQuota } from "@/lib/quota-response";
 import { openProjectWorkspace, resolveConversationWorkspace, type ProjectWorkspace } from "@workspace/api-client-react";
 import { ProductActionCards, ProductServicesPanel, productActionsKey } from "@/components/product-chat";
 import { ownerKey } from "@/lib/mcp";
+import { useWorkspaceChrome } from "@/components/workspace-chrome";
 import { decideConversation, decideProject, isStructuredEditorRequired } from "@/lib/workspace-routing";
 
 // ---------- Types ----------
@@ -163,6 +164,7 @@ export default function AgentPage() {
   const queryParams = new URLSearchParams(routeSearch);
   const getQueryParam = (name: string) => queryParams.get(name);
   const qc = useQueryClient();
+  const chrome = useWorkspaceChrome();
   const { data: user } = useQuery<any>({ queryKey: ["/api/auth/user"] });
 
   const handleLogout = async () => {
@@ -989,8 +991,6 @@ export default function AgentPage() {
           title: t("chat.toastEmptyConv"),
           description: t("chat.toastEmptyConvDesc"),
         });
-      } else {
-        toast({ title: t("chat.toastLoadedConv"), description: t("chat.toastLoadedConvDesc", { n: msgs.length }) });
       }
     } catch (e: any) {
       toast({ title: t("chat.toastErrLoadConv"), description: e.message, variant: "destructive" });
@@ -1196,11 +1196,11 @@ export default function AgentPage() {
       <input ref={fileInputRef} type="file" accept="image/*,.pdf,.txt,.md,.csv,.json" multiple className="hidden" onChange={handleFileChange} data-testid="input-file" />
 
       {/* Top bar */}
-      <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800/80 flex-shrink-0 min-w-0 md:col-span-2 md:row-start-1">
+      <header className="agent-header flex items-center justify-between gap-2 px-2 sm:px-3 py-2 border-b border-zinc-800/80 flex-shrink-0 min-w-0 md:col-span-2 md:row-start-1">
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" aria-label={t("chat.goBack")} title={t("chat.goBack")} className="agent-tooltip h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Back to dashboard" onClick={() => setLocation("/dashboard")} data-testid="button-back">
+          {chrome?.leading ?? <Button variant="ghost" size="icon" aria-label={t("chat.goBack")} title={t("chat.goBack")} className="agent-tooltip h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Back to dashboard" onClick={() => setLocation("/dashboard")} data-testid="button-back">
             <ArrowLeft className="w-4 h-4" />
-          </Button>
+          </Button>}
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
             <SheetContent side="left" className="bg-zinc-950 border-zinc-800 text-zinc-100 w-80">
               <SheetHeader>
@@ -1375,6 +1375,7 @@ export default function AgentPage() {
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {chrome && <div className="agent-header-prefs hidden sm:flex items-center">{chrome.trailing}</div>}
           <AgentSearchButton
             code={extractHtml([...messages].reverse().find(m => m.role === "assistant" && extractHtml(m.content))?.content || "") || ""}
             activities={[...messages.flatMap(m => m.searchActivity ? [m.searchActivity] : []), ...(working && searchActivity ? [searchActivity] : [])]}
@@ -1461,12 +1462,13 @@ export default function AgentPage() {
           </DropdownMenu>
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" aria-label="Open chat menu" className="md:hidden h-10 gap-1 px-2 text-amber-200" data-testid="button-mobile-menu">
-                <MoreVertical className="h-4 w-4" /> Menu
+              <Button variant="ghost" size="sm" aria-label="Open chat menu" className="md:hidden h-10 w-10 px-0 text-zinc-300 hover:text-zinc-100" data-testid="button-mobile-menu">
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[min(88vw,340px)] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto">
               <SheetHeader><SheetTitle className="text-zinc-100">Chat menu</SheetTitle></SheetHeader>
+              {chrome && <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-400" data-testid="mobile-menu-preferences"><span>Language and theme</span>{chrome.trailing}</div>}
               <div className="mt-6 grid gap-2">
                 <Button variant={projectAgent ? "secondary" : "ghost"} aria-pressed={projectAgent} onClick={toggleProjectAgent} className="h-11 w-full justify-start" data-testid="button-mobile-project-agent">
                   Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""} · review before saving
@@ -1478,7 +1480,6 @@ export default function AgentPage() {
                   ["Undo previous version", handleUndo],
                   ["Redo version", handleRedo],
                   ["Project files & review", () => setProjectPanelOpen(true)],
-                  [isFullstack ? "Export to GitHub" : "Publish site", isFullstack ? () => { openGithubExport(); } : openPublishFromLatest],
                   ["Classic builder", goToCode],
                   ["Open published site", goToWeb],
                   ["Shell", goToShell],
@@ -1536,6 +1537,7 @@ export default function AgentPage() {
         {providerNotice && <p role="status" className="rounded border border-amber-700/50 bg-amber-950/20 p-3 text-sm text-amber-200">{providerNotice}</p>}
         {conversationId && <ProjectVisualAuditChat
           key={conversationId}
+          compactTools
           conversationId={conversationId}
           onRepair={request => { setProjectAgent(true); setInput(request); }}
           visualAuditConsent={visualAuditConsent}
@@ -1660,7 +1662,10 @@ export default function AgentPage() {
 
       {/* Input area */}
       <div className={`agent-composer border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
-        {servicesPanelOpen && <ProductServicesPanel
+        <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
+          <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto p-4 pt-12">
+            <SheetHeader className="sr-only"><SheetTitle>Services</SheetTitle></SheetHeader>
+            {servicesPanelOpen && <ProductServicesPanel
           owner={owner}
           conversationId={conversationId}
           active={servicesMode}
@@ -1669,6 +1674,9 @@ export default function AgentPage() {
           onActiveChange={value => { if (value && (working || projectAgent || isFullstack)) return; setServicesMode(value); if (value) setPendingAttachments([]); }}
           onClose={() => setServicesPanelOpen(false)}
         />}
+            <p className="mt-3 text-xs text-zinc-500">Regular chat keeps working even if services are unavailable. Services mode only turns on when you choose it.</p>
+          </SheetContent>
+        </Sheet>
         {servicesMode && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-teal-400/25 bg-teal-400/5 px-2.5 py-1.5 text-xs text-teal-200" role="status" data-testid="banner-services-mode">
           <span>Services mode · text only · you approve every action</span>
           <button type="button" onClick={() => setServicesMode(false)} disabled={working} className="shrink-0 underline underline-offset-2 disabled:opacity-50" data-testid="button-exit-services-banner">Exit</button>
@@ -1827,24 +1835,11 @@ function MessageBlock({ msg, onPublish, previewBlocked = false }: { msg: AgentMe
     );
   }
 
-  const showPublish = onPublish && messageHasWebsite(msg.content);
+  // Publishing lives in the workspace header as the single primary action.
   return (
     <div className="space-y-2" data-testid={`message-assistant-${msg.id}`}>
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
       <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
-      {showPublish && (
-        <div className="pt-1">
-          <Button
-            size="sm"
-            className="h-8 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
-            onClick={() => onPublish!(msg.content)}
-            data-testid={`button-publish-message-${msg.id}`}
-          >
-            <Rocket className="w-3.5 h-3.5" />
-            {t("chat.publishThisSite")}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

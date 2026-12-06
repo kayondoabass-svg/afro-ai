@@ -89,3 +89,14 @@ Inventory custom WebSocket/Socket.IO transport paths separately from Express
 routes, and verify an actual gateway upgrade with the browser's real origin.
 **Why:** route inventories and isolated transport tests can both pass while a
 custom transport path is still sent to the SPA instead of its API handler.
+
+Worker-backed development utilities need startup verification after any
+working-directory change, even when their imports and production build pass.
+
+**Why:** A development logging transport inherited a relative tsx configuration
+after the legacy workspace runner changed directories. Its worker crashed the
+otherwise listening API; the production logger did not use that transport.
+
+**How to apply:** Exercise the managed development entry point as well as the
+production bundle before adding worker-backed logging or tooling. Check inherited
+loader configuration and avoid importing an unused transport just for diagnostics.

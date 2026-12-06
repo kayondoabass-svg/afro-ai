@@ -48,7 +48,18 @@
 .agent-tooltip:hover::after, .agent-tooltip:focus-visible::after { opacity: 1; }
 .agent-shell header .agent-tooltip::after { bottom: auto; top: calc(100% + 8px); }
 @media (max-width: 767px) {
-  .agent-shell { height: 100%; }
   .agent-scroll { padding-inline: 12px; }
+  .agent-composer textarea { font-size: 16px; }
   .agent-shell nav { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+.agent-services-sheet [data-testid="panel-services"] { margin-bottom: 0; }
+.agent-header { min-height: 52px; }
+.agent-header-prefs { padding-right: 4px; margin-right: 2px; border-right: 1px solid rgb(39 39 42 / .8); }
+.agent-scroll > * { max-width: 46rem; margin-inline: auto; }
+@media (max-height: 480px) {
+  .agent-composer { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .agent-composer textarea { max-height: 4.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-shell *, .agent-services-sheet { transition-duration: 0s !important; animation-duration: 0s !important; }
 }

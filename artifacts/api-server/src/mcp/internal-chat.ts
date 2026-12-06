@@ -42,7 +42,7 @@ const flowAad = (owner: string, client: string, origin: string) => JSON.stringif
 export async function productChatGrant(db: Pool, owner: string, origin: string): Promise<McpGrant> {
   const grant = (await db.query(`SELECT g.* FROM chat_mcp_bindings b
     JOIN mcp_grants g ON g.id=b.grant_id AND g.owner_id=b.owner_id JOIN users u ON u.id=b.owner_id
-    WHERE b.owner_id=$1 AND b.origin=$2 AND u.email_verified=true
+    WHERE b.owner_id=$1 AND b.origin=$2 AND u.email_verified IS NOT NULL
     AND g.revoked_at IS NULL AND g.expires_at>now()
     AND EXISTS(SELECT 1 FROM mcp_authorizations a WHERE a.grant_id=g.id
       AND a.client_id=g.client_id AND a.resource=$3 AND a.consumed_at IS NOT NULL)`,
