@@ -183,24 +183,119 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
   const connect = useConnectProductChat();
   const disconnect = useDisconnectProductChat();
   const [err, setErr] = useState("");
+  const [connectionMessage, setConnectionMessage] = useState("");
+  const [popupWaiting, setPopupWaiting] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const ownerRef = useRef(owner);
+  const popupRef = useRef<Window | null>(null);
+  const popupWatchRef = useRef<number | null>(null);
   ownerRef.current = owner;
-  useEffect(() => { setErr(""); setConfirmRevoke(false); }, [owner]);
+  useEffect(() => {
+    setErr("");
+    setConnectionMessage("");
+    setConfirmRevoke(false);
+    setPopupWaiting(false);
+    popupRef.current?.close();
+    popupRef.current = null;
+  }, [owner]);
+  useEffect(() => {
+    const stopWatching = () => {
+      if (popupWatchRef.current !== null) {
+        window.clearInterval(popupWatchRef.current);
+        popupWatchRef.current = null;
+      }
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== popupRef.current) return;
+      const message = event.data;
+      if (message?.type !== "afro-ai:mcp-connection" || !["connected", "cancelled"].includes(message.status)) return;
+      stopWatching();
+      popupRef.current?.close();
+      popupRef.current = null;
+      setPopupWaiting(false);
+      if (ownerRef.current !== owner) return;
+      if (message.status === "connected") {
+        setConnectionMessage("Connected. Your selected services are ready in this chat.");
+        void qc.invalidateQueries({ queryKey: productConnectionKey(ownerRef.current) });
+      } else {
+        setConnectionMessage("You cancelled. No service access was added.");
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      stopWatching();
+      window.removeEventListener("message", onMessage);
+      popupRef.current?.close();
+      popupRef.current = null;
+    };
+  }, [qc, owner]);
   const accounts = parseSnapshot(conn.data?.snapshotJson);
   const connected = !!conn.data?.connected;
 
   const start = () => {
     setErr("");
+    setConnectionMessage("");
+    const popup = window.open(
+      "about:blank",
+      "AfroAiServiceConsent",
+      "popup=yes,width=560,height=760,resizable=yes,scrollbars=yes",
+    );
+    if (!popup) {
+      setErr("Your browser blocked the approval window. Allow pop-ups for Afro AI, then try again.");
+      return;
+    }
+    popupRef.current = popup;
+    setPopupWaiting(true);
+    try {
+      popup.document.title = "Afro AI service permissions";
+      popup.document.body.textContent = "Preparing your secure service connection…";
+    } catch { /* The consent page will still load if the browser limits the blank window. */ }
+    if (popupWatchRef.current !== null) window.clearInterval(popupWatchRef.current);
+    popupWatchRef.current = window.setInterval(() => {
+      if (popupRef.current && popupRef.current.closed) {
+        popupRef.current = null;
+        popupWatchRef.current = null;
+        setPopupWaiting(false);
+        setConnectionMessage("The approval window closed before access was confirmed. No connection is assumed.");
+      }
+    }, 500);
     const asOwner = owner;
     connect.mutate({ data: conversationId && conversationId > 0 ? { conversationId } : {} }, {
       onSuccess: res => {
-        if (ownerRef.current !== asOwner) return;
+        if (ownerRef.current !== asOwner) {
+          popup.close();
+          return;
+        }
         const url = sameOriginUrl(res.redirectUrl);
-        if (!url) { setErr("The approval link did not point to Afro AI, so it was not opened."); return; }
-        window.location.assign(url);
+        if (!url) {
+          popup.close();
+          popupRef.current = null;
+          if (popupWatchRef.current !== null) window.clearInterval(popupWatchRef.current);
+          popupWatchRef.current = null;
+          setPopupWaiting(false);
+          setErr("The approval link did not point to Afro AI, so it was not opened.");
+          return;
+        }
+        try { popup.location.replace(url); }
+        catch {
+          popup.close();
+          popupRef.current = null;
+          if (popupWatchRef.current !== null) window.clearInterval(popupWatchRef.current);
+          popupWatchRef.current = null;
+          setPopupWaiting(false);
+          setErr("The approval window could not be opened. Please try again.");
+        }
       },
-      onError: e => { if (ownerRef.current === asOwner) setErr(apiErrorMessage(e, "Could not start the connection.")); },
+      onError: e => {
+        popup.close();
+        if (popupRef.current === popup) popupRef.current = null;
+        if (popupWatchRef.current !== null) window.clearInterval(popupWatchRef.current);
+        popupWatchRef.current = null;
+        if (ownerRef.current === asOwner) {
+          setPopupWaiting(false);
+          setErr(apiErrorMessage(e, "Could not start the connection."));
+        }
+      },
     });
   };
   const revoke = () => {
@@ -245,9 +340,9 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
         </div>
       ) : !connected ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-zinc-400" data-testid="text-services-disconnected">Not connected. You choose which services Afro AI can see on the next screen.</p>
-          <Button size="sm" className="h-8 bg-teal-500 text-zinc-950 hover:bg-teal-400" onClick={start} disabled={connect.isPending} data-testid="button-connect-services">
-            {connect.isPending ? "Opening" : "Connect AI assistant"}
+          <p className="text-zinc-400" data-testid="text-services-disconnected">Choose what this chat can access in a small approval window. It returns here when you finish.</p>
+          <Button size="sm" className="h-8 bg-teal-500 text-zinc-950 hover:bg-teal-400" onClick={start} disabled={connect.isPending || popupWaiting} data-testid="button-connect-services">
+            {connect.isPending ? "Opening approval…" : popupWaiting ? "Waiting for approval…" : "Connect AI assistant"}
           </Button>
         </div>
       ) : (
@@ -286,6 +381,7 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
           {disabled && !active && disabledReason && <p className="mt-2 text-amber-200/80" data-testid="text-services-disabled">{disabledReason}</p>}
         </>
       )}
+      {connectionMessage && <p role="status" className="mt-2 text-teal-200" data-testid="text-services-connection-result">{connectionMessage}</p>}
       {err && <p role="alert" className="mt-2 text-red-300" data-testid="text-services-error">{err}</p>}
     </section>
   );

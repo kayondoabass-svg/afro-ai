@@ -60,18 +60,34 @@ export default function McpConnectPage() {
   if (isExpired(data.expiresAt)) return shell(<Problem title="This request has expired." body="For your safety consent links are short-lived. Ask your assistant to connect again." />);
 
   const outages = (data.resources.errors ?? []).filter(Boolean);
+  const isProductChat = data.clientName === "Afro AI Chat";
+  const ownerLabel = user?.email || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Signed-in Afro AI account";
   const host = callbackHost(data.redirectUri);
   const anyResource = MCP_PRODUCTS.some(p => sel[p].length) || sel.create.length > 0;
 
   return shell(
     <>
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Connection request</p>
-      <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-4xl"><span data-testid="text-client-name">{data.clientName}</span> wants to work on your account.</h1>
-      <p className="mt-3 text-muted-foreground">Nothing is selected. Tick only what this assistant needs. Every change and charge will still ask you first.</p>
+      <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-4xl">
+        {isProductChat ? "Choose what this chat can access" : <><span data-testid="text-client-name">{data.clientName}</span> wants to work on your account.</>}
+      </h1>
+      <p className="mt-3 text-muted-foreground">
+        {isProductChat
+          ? "Nothing is selected. Choose only the permissions and projects you need. Every change and charge will still ask you first."
+          : "Nothing is selected. Tick only what this assistant needs. Every change and charge will still ask you first."}
+      </p>
+
+      <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4 text-sm" data-testid="consent-owner-account">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Afro AI account granting access</p>
+        <p className="mt-1 break-words font-medium" data-testid="text-consent-owner">{ownerLabel}</p>
+        <p className="mt-1 text-muted-foreground">Only projects owned by this account can be selected. If this isn’t your owner account, deny and sign in to the correct Afro AI account before connecting again.</p>
+      </div>
 
       <div className="mt-6 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
         <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <p>After you decide, your browser returns to <strong className="font-mono" data-testid="text-callback-host">{host}</strong>. Continue only if you started this from an assistant you trust at that address.</p>
+        <p>{isProductChat
+          ? "After you allow your selections, this window closes and returns you to the same Afro AI chat."
+          : <>After you decide, your browser returns to <strong className="font-mono" data-testid="text-callback-host">{host}</strong>. Continue only if you started this from an assistant you trust at that address.</>}</p>
       </div>
 
       {outages.length > 0 && (
@@ -135,7 +151,7 @@ export default function McpConnectPage() {
       <div className="sticky bottom-0 mt-6 flex flex-col-reverse gap-2 border-t border-border bg-background/95 py-4 backdrop-blur sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={() => submit(false)} disabled={decide.isPending} data-testid="button-deny-consent">Deny</Button>
         <Button onClick={() => submit(true)} disabled={decide.isPending || scopes.length === 0 || !anyResource} data-testid="button-approve-consent">
-          <ShieldCheck className="mr-2 h-4 w-4" />{decide.isPending ? "Saving" : "Allow selected access"}
+          <ShieldCheck className="mr-2 h-4 w-4" />{decide.isPending ? "Saving" : isProductChat ? "Allow selected access and return" : "Allow selected access"}
         </Button>
       </div>
       {(scopes.length === 0 || !anyResource) && <p className="text-right text-xs text-muted-foreground">Select at least one permission and one resource to allow.</p>}

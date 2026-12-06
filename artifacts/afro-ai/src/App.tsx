@@ -103,6 +103,7 @@ const AuthDocsPage = lazy(() => import("@/pages/docs-auth"));
 const McpPage = lazy(() => import("@/pages/mcp"));
 const McpConnectPage = lazy(() => import("@/pages/mcp-connect"));
 const McpActionPage = lazy(() => import("@/pages/mcp-action"));
+const McpReturnPage = lazy(() => import("@/pages/mcp-return"));
 
 function RouteFallback() {
   return (
@@ -192,6 +193,7 @@ function AuthenticatedLayout() {
                 <Route path="/dashboard/auth/:id" component={AfroAuthProjectPage} />
                 <Route path="/dashboard/auth" component={AfroAuthDashboardPage} />
                 <Route path="/mcp/connect" component={McpConnectPage} />
+                <Route path="/mcp/return" component={McpReturnPage} />
                 <Route path="/mcp/action/:id" component={McpActionPage} />
                 <Route path="/mcp" component={McpPage} />
                 <Route path="/email-api" component={EmailApiPage} />
@@ -271,6 +273,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/dashboard/auth": "Afro Auth Projects — Afro AI",
   "/mcp": "MCP & integrations — Afro AI",
   "/mcp/connect": "Connect AI assistant — Afro AI",
+  "/mcp/return": "Connection result — Afro AI",
 };
 
 function PageTitleUpdater() {

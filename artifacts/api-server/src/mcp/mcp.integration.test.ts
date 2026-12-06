@@ -192,7 +192,10 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     const callback=await prepareNative(scopes,resources);
     const response=await fetch(callback,{headers:{"x-test-owner":"owner"},redirect:"manual"});
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/chat?conversationId=1&services=connected");
+    const returned = new URL(response.headers.get("location")!, origin);
+    expect(returned.pathname).toBe("/mcp/return");
+    expect(returned.searchParams.get("result")).toBe("connected");
+    expect(returned.searchParams.get("returnTo")).toBe("/chat?conversationId=1");
     return productChatGrant(db,"owner",origin);
   }
   it("uses verification dates for service connections and rejects access when verification is absent",async()=>{

@@ -185,7 +185,10 @@ export function registerProductChat(app: Express, auth: RequestHandler, db: Pool
     const target = new URL(flow.return_to, origin);
     if (req.query.error) {
       await db.query("DELETE FROM chat_mcp_flows WHERE state_hash=$1 AND owner_id=$2", [digest(state), owner]);
-      target.searchParams.set("services", "cancelled"); res.redirect(303, target.pathname + target.search); return;
+      const returnPage = new URL("/mcp/return", origin);
+      returnPage.searchParams.set("result", "cancelled");
+      returnPage.searchParams.set("returnTo", target.pathname + target.search);
+      res.redirect(303, returnPage.pathname + returnPage.search); return;
     }
     const code = z.string().min(1).max(512).parse(req.query.code);
     const oauth = new McpOAuth(db, origin), client = await oauth.clientsStore.getClient(flow.client_id);
@@ -220,8 +223,10 @@ export function registerProductChat(app: Express, auth: RequestHandler, db: Pool
       // Persist only the consent binding, never bearer/refresh tokens or customer API keys.
       await db.query("DELETE FROM mcp_tokens WHERE hash=ANY($1::text[])", [[digest(tokens.access_token), digest(tokens.refresh_token)]]);
     }
-    target.searchParams.set("services", "connected");
-    res.redirect(303, target.pathname + target.search);
+    const returnPage = new URL("/mcp/return", origin);
+    returnPage.searchParams.set("result", "connected");
+    returnPage.searchParams.set("returnTo", target.pathname + target.search);
+    res.redirect(303, returnPage.pathname + returnPage.search);
   }));
   app.delete("/api/chat/products/connection", auth, browserGuard, wrap(async (req, res) => {
     const owner = req.user.claims.sub;

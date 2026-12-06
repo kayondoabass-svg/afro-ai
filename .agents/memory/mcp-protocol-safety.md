@@ -26,14 +26,24 @@ as for external agents. A signed-in session is not blanket permission to select
 all resources or execute writes. Keep account/service tools separate from file
 editing, and recover saved actions without another model request.
 
+For the in-app Services connection, open the explicit permission screen in a
+small approval window and return to the same chat after the decision. Keep every
+permission and resource unchecked by default; show blocked or cancelled states
+without claiming a connection.
+
 **Why:** The user requires useful task execution, not just product guidance,
 while preserving the existing infrastructure and avoiding duplicate payments.
+They also asked that connecting not navigate away or open a normal tab: choose
+what is needed, authorize it, then return to the original chat.
 
 **How to apply:** Bind first-party access to explicit resource/scoped consent;
 derive identity and stable operation keys on the server. Never let model text,
 checkout creation, a redirect, or an uncertain timeout stand in for owner
 approval, verified payment, or activation. Account changes must invalidate late
 UI results before opening checkout or following consent redirects.
+Use a synchronously opened, same-origin popup for first-party consent; notify
+only its opener using a validated same-origin completion message. Keep a manual
+return path for browsers that cannot close or message the popup.
 
 Payment verification and service activation are separate proofs. Never tell an
 owner to pay again merely because activation is delayed or a paid plan expired.

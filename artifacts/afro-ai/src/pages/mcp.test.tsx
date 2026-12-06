@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -23,6 +24,7 @@ vi.mock("wouter", () => ({
 import McpConnectPage from "./mcp-connect";
 import McpActionPage from "./mcp-action";
 import McpPage from "./mcp";
+import McpReturnPage, { safeChatReturnPath } from "./mcp-return";
 import { safeCallbackUrl } from "@/lib/mcp";
 
 const UUID = "11111111-2222-4333-8444-555555555555";
@@ -41,6 +43,28 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+describe("first-party consent return", () => {
+  it("sends a same-origin result to the opening chat and closes the approval window", async () => {
+    const postMessage = vi.fn();
+    Object.defineProperty(window, "opener", { configurable: true, value: { closed: false, postMessage } });
+    const close = vi.spyOn(window, "close").mockImplementation(() => {});
+    m.search = "result=connected&returnTo=%2Fchat%3FconversationId%3D47";
+    mount(<McpReturnPage />);
+    await waitFor(() => expect(postMessage).toHaveBeenCalledWith(
+      { type: "afro-ai:mcp-connection", status: "connected" },
+      window.location.origin,
+    ));
+    expect(close).toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Return to chat" })).toHaveAttribute("href", "/chat?conversationId=47");
+  });
+
+  it("only returns to a local chat route", () => {
+    expect(safeChatReturnPath("/chat?conversationId=47", "https://afro.ai")).toBe("/chat?conversationId=47");
+    expect(safeChatReturnPath("https://evil.example/chat", "https://afro.ai")).toBe("/chat");
+    expect(safeChatReturnPath("/settings", "https://afro.ai")).toBe("/chat");
+  });
+});
+
 describe("consent defaults", () => {
   const consent = {
     id: UUID, clientName: "Claude Code", redirectUri: "https://agent.example.com/cb", scopes: ["auth.read", "auth.write"],
@@ -49,13 +73,25 @@ describe("consent defaults", () => {
 
   it("starts with nothing selected and shows the callback hostname", async () => {
     m.search = `request=${UUID}`;
+    m.auth.user = { id: "u1", email: "owner@example.com" };
     m.fetch.mockResolvedValueOnce(json(consent));
     mount(<McpConnectPage />);
     expect(await screen.findByTestId("text-callback-host")).toHaveTextContent("agent.example.com");
+    expect(screen.getByTestId("text-consent-owner")).toHaveTextContent("owner@example.com");
+    expect(screen.getByTestId("consent-owner-account")).toHaveTextContent("Only projects owned by this account can be selected");
     for (const id of ["check-scope-auth.read", "check-scope-auth.write", "check-auth-a1", "check-create-auth"]) {
       expect(screen.getByTestId(id)).toHaveAttribute("data-state", "unchecked");
     }
     expect(screen.getByTestId("button-approve-consent")).toBeDisabled();
+  });
+
+  it("explains that first-party consent returns to the same chat", async () => {
+    m.search = `request=${UUID}`;
+    m.fetch.mockResolvedValueOnce(json({ ...consent, clientName: "Afro AI Chat" }));
+    mount(<McpConnectPage />);
+    expect(await screen.findByRole("heading", { name: "Choose what this chat can access" })).toBeInTheDocument();
+    expect(screen.getByText(/this window closes and returns you to the same Afro AI chat/i)).toBeInTheDocument();
+    expect(screen.getByTestId("button-approve-consent")).toHaveTextContent("Allow selected access and return");
   });
 
   it("sends only explicit selections and follows a safe server redirect", async () => {
