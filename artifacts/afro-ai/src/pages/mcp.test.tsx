@@ -86,6 +86,19 @@ describe("consent defaults", () => {
 });
 
 describe("owner safety", () => {
+  it("identifies MCP and explains sign-in and explicit permission choices", async () => {
+    m.fetch.mockResolvedValueOnce(json({
+      endpoint: "https://afro.example/api/mcp", connections: [], operations: [],
+      resources: { auth: [], chatbots: [], ussd: [], create: [] },
+    }));
+    mount(<McpPage />);
+    expect(screen.getByText("MCP & integrations")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Connect your AI assistant" })).toBeInTheDocument();
+    expect(screen.getByText(/verify your email before granting access/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Connect AI assistant" })).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is preselected. Approve to return/)).toBeInTheDocument();
+  });
+
   it("drops the previous owner's cached data on account switch", async () => {
     const mgmt = (name: string) => ({ endpoint: "https://afro.example/mcp", connections: [{ id: "c1", name, scopes: [], resources: { auth: [], chatbots: [], ussd: [], create: [] }, expiresAt: future, revoked: false }], resources: { auth: [], chatbots: [], ussd: [], create: [] }, operations: [] });
     m.fetch.mockResolvedValueOnce(json(mgmt("Owner one bot")));

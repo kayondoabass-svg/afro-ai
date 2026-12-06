@@ -227,7 +227,7 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
     <section aria-label="Services" className="mb-2 rounded-lg border border-teal-400/25 bg-teal-400/[0.04] p-3 text-xs text-zinc-300" data-testid="panel-services">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-sm font-medium text-teal-200"><Briefcase className="h-3.5 w-3.5" />Your services</p>
+          <p className="flex items-center gap-1.5 text-sm font-medium text-teal-200"><Briefcase className="h-3.5 w-3.5" />Connect services (MCP)</p>
           <p className="mt-0.5 text-zinc-400">Manage your Afro Auth projects, chatbots and USSD apps here. Every change waits for your approval.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close services panel" className="rounded p-1 text-zinc-500 hover:text-zinc-200" data-testid="button-close-services"><X className="h-3.5 w-3.5" /></button>
@@ -247,7 +247,7 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-zinc-400" data-testid="text-services-disconnected">Not connected. You choose which services Afro AI can see on the next screen.</p>
           <Button size="sm" className="h-8 bg-teal-500 text-zinc-950 hover:bg-teal-400" onClick={start} disabled={connect.isPending} data-testid="button-connect-services">
-            {connect.isPending ? "Opening" : "Connect services"}
+            {connect.isPending ? "Opening" : "Connect AI assistant"}
           </Button>
         </div>
       ) : (

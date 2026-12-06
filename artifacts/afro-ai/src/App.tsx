@@ -269,8 +269,8 @@ const PAGE_TITLES: Record<string, string> = {
    "/afro-auth": "Afro Auth — Customer-App Authentication | Built in Africa for the World",
    "/docs/auth": "Afro Auth Documentation — Signup, Sessions & OAuth | Afro AI",
   "/dashboard/auth": "Afro Auth Projects — Afro AI",
-  "/mcp": "Assistant Access — Afro AI",
-  "/mcp/connect": "Connect an Assistant — Afro AI",
+  "/mcp": "MCP & integrations — Afro AI",
+  "/mcp/connect": "Connect AI assistant — Afro AI",
 };
 
 function PageTitleUpdater() {

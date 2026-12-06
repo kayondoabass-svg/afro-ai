@@ -1664,7 +1664,7 @@ export default function AgentPage() {
       <div className={`agent-composer border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
         <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
           <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto p-4 pt-12">
-            <SheetHeader className="sr-only"><SheetTitle>Services</SheetTitle></SheetHeader>
+            <SheetHeader className="sr-only"><SheetTitle>Connect services (MCP)</SheetTitle></SheetHeader>
             {servicesPanelOpen && <ProductServicesPanel
           owner={owner}
           conversationId={conversationId}
@@ -1703,9 +1703,9 @@ export default function AgentPage() {
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline ml-1">Attach</span>
             </Button>
-            <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Services" onClick={() => setServicesPanelOpen(v => !v)} className={`h-9 px-2 hover:bg-zinc-800 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
+            <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Connect services (MCP)" onClick={() => setServicesPanelOpen(v => !v)} className={`h-9 px-2 hover:bg-zinc-800 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
               <Briefcase className="w-4 h-4" />
-              <span className="hidden sm:inline ml-1">Services</span>
+              <span className="hidden sm:inline ml-1">MCP</span>
             </Button>
           </div>
 

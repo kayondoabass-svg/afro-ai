@@ -84,7 +84,7 @@ export const ALL_MENU_ITEMS = [
   { titleKey: "sidebar.webhooks", title: "Webhooks", url: "/webhooks", icon: Zap },
   { titleKey: "sidebar.emailApi", title: "Email API", url: "/email-api", icon: Send },
   { titleKey: "sidebar.afroAuth", title: "Afro Auth", url: "/dashboard/auth", icon: KeyRound },
-  { titleKey: "sidebar.mcp", title: "Assistant Access (MCP)", url: "/mcp", icon: Cable },
+  { titleKey: "sidebar.mcp", title: "MCP & integrations", url: "/mcp", icon: Cable },
   { titleKey: "sidebar.chatbotApi", title: "Chatbot API", url: "/chatbots", icon: Bot },
   { titleKey: "sidebar.knowledge", title: "Knowledge", url: "/knowledge", icon: Brain },
   { titleKey: "sidebar.ussd", title: "USSD Builder", url: "/ussd", icon: PhoneCall },

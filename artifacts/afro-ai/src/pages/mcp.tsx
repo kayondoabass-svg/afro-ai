@@ -82,10 +82,13 @@ export default function McpPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
       <header className="mb-10 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">Assistant access</p>
-          <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight sm:text-5xl">Your AI, on a short leash.</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary">MCP &amp; integrations</p>
+          <h1 className="mt-2 font-serif text-4xl font-bold tracking-tight sm:text-5xl">Connect your AI assistant</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">
             Let your own AI assistant work on the Afro Auth projects, chatbots and USSD apps you pick. It sees only what you select, and every change or charge waits here for your yes.
+          </p>
+          <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+            Sign in to Afro AI and verify your email before granting access. Choose permissions and projects explicitly; disconnect at any time. Never share your password with an assistant.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching || !owner} data-testid="button-mcp-refresh">
@@ -101,7 +104,7 @@ export default function McpPage() {
 
       {error && !visible && (
         <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-6" role="alert">
-          <p className="font-semibold">Could not load assistant access.</p>
+          <p className="font-semibold">Could not load MCP connections.</p>
           <p className="mt-1 text-sm text-muted-foreground">{apiErrorMessage(error, "Please try again.")}</p>
           <Button className="mt-4" size="sm" onClick={() => refetch()}>Try again</Button>
         </div>
@@ -179,7 +182,7 @@ export default function McpPage() {
           </section>
 
           <section aria-labelledby="setup-h" className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-            <h2 id="setup-h" className="font-serif text-2xl font-semibold">Connect an assistant</h2>
+            <h2 id="setup-h" className="font-serif text-2xl font-semibold">Connect AI assistant</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Afro AI runs a remote MCP server over Streamable HTTP and signs assistants in with OAuth. Add the address below to an assistant that supports remote MCP servers with OAuth. Compatibility with any given assistant is not verified until you test it.
             </p>
@@ -194,7 +197,7 @@ export default function McpPage() {
             <ol className="mt-6 space-y-3 text-sm">
               <li><span className="mr-2 font-mono text-primary">01</span>Add the server to your assistant. For Claude Code:</li>
               <li><pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs" data-testid="claude-example">{`claude mcp add --transport http afro-ai ${visible.endpoint}`}</pre></li>
-              <li><span className="mr-2 font-mono text-primary">02</span>The assistant opens an Afro AI consent page. Pick each project and permission you allow. Nothing is preselected.</li>
+              <li><span className="mr-2 font-mono text-primary">02</span>Sign in to Afro AI when prompted. On the consent page, pick each project and permission you allow. Nothing is preselected. Approve to return to your assistant, or deny to leave it disconnected.</li>
               <li><span className="mr-2 font-mono text-primary">03</span>Changes and purchases appear above for approval. Revoke at any time.</li>
             </ol>
           </section>
