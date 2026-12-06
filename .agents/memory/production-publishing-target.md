@@ -17,6 +17,15 @@ check the live domain after the VPS deployment before claiming it is updated.
 Check the actual CI jobs, not just the overall success status: a passing run may
 contain verification only, with no deployment job.
 
+When the user asks to push to go live, finish the deployment and public-site
+verification before ending the request; a background build is not completion.
+
+**Why:** The user repeatedly objected to receiving an unfinished deployment
+instead of a verified live release.
+
+**How to apply:** Wait for the guarded deployment's final result and verify the
+public site. If blocked, report the precise blocker rather than calling it live.
+
 Report a running release from identity embedded in the built executable, not
 from the checkout or a mutable deployment marker.
 
