@@ -11,6 +11,49 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /founder/programmes/{programme}/{id}/replies:
+    parameters:
+      - { name: programme, in: path, required: true, schema: { type: string, enum: [affiliate, business] } }
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      operationId: getFounderProgrammeReplies
+      responses:
+        "200":
+          description: Founder-only saved replies for one application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProgrammeReplyHistory" }
+    post:
+      operationId: saveFounderProgrammeReply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProgrammeReplyInput" }
+      responses:
+        "200":
+          description: Saved version, not sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProgrammeReply" }
+  /founder/programmes/{programme}/{id}/replies/{replyId}/send:
+    parameters:
+      - { name: programme, in: path, required: true, schema: { type: string, enum: [affiliate, business] } }
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      - { name: replyId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: approveFounderProgrammeReply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProgrammeReplyApproval" }
+      responses:
+        "200":
+          description: Same saved send job on repeated approval; never proof of delivery
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProgrammeReply" }
   /founder/overview:
     get:
       operationId: getFounderOverview
@@ -497,6 +540,44 @@ components:
         type: string
         format: uuid
   schemas:
+    ProgrammeReplyInput:
+      type: object
+      required: [id, revision, parentEmailId, subject, text]
+      properties:
+        id: { type: string, format: uuid }
+        revision: { type: integer, minimum: 0 }
+        parentEmailId: { type: [integer, "null"] }
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        text: { type: string, minLength: 1, maxLength: 10000 }
+    ProgrammeReplyApproval:
+      type: object
+      required: [revision, confirmation]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        confirmation: { type: string, enum: [SEND] }
+    ProgrammeReply:
+      type: object
+      required: [id, revision, parentEmailId, recipient, subject, text, state, mailJobId, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        revision: { type: integer }
+        parentEmailId: { type: [integer, "null"] }
+        recipient: { type: string }
+        subject: { type: string }
+        text: { type: string }
+        state: { type: string, enum: [draft, queued, sending, sent, uncertain] }
+        mailJobId: { type: [string, "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    ProgrammeReplyHistory:
+      type: object
+      required: [recipient, sender, replies]
+      properties:
+        recipient: { type: string }
+        sender: { type: string }
+        replies:
+          type: array
+          items: { $ref: "#/components/schemas/ProgrammeReply" }
     FounderOverview:
       type: object
       required: [checkedAt, sections, health, alerts, finance, links]

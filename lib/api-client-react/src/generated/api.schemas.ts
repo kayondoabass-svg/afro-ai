@@ -5,6 +5,69 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ProgrammeReplyInput {
+  id: string;
+  /** @minimum 0 */
+  revision: number;
+  /** @nullable */
+  parentEmailId: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  subject: string;
+  /**
+     * @minLength 1
+     * @maxLength 10000
+     */
+  text: string;
+}
+
+export type ProgrammeReplyApprovalConfirmation = typeof ProgrammeReplyApprovalConfirmation[keyof typeof ProgrammeReplyApprovalConfirmation];
+
+
+export const ProgrammeReplyApprovalConfirmation = {
+  SEND: 'SEND',
+} as const;
+
+export interface ProgrammeReplyApproval {
+  /** @minimum 1 */
+  revision: number;
+  confirmation: ProgrammeReplyApprovalConfirmation;
+}
+
+export type ProgrammeReplyState = typeof ProgrammeReplyState[keyof typeof ProgrammeReplyState];
+
+
+export const ProgrammeReplyState = {
+  draft: 'draft',
+  queued: 'queued',
+  sending: 'sending',
+  sent: 'sent',
+  uncertain: 'uncertain',
+} as const;
+
+export interface ProgrammeReply {
+  id: string;
+  revision: number;
+  /** @nullable */
+  parentEmailId: number | null;
+  recipient: string;
+  subject: string;
+  text: string;
+  state: ProgrammeReplyState;
+  /** @nullable */
+  mailJobId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProgrammeReplyHistory {
+  recipient: string;
+  sender: string;
+  replies: ProgrammeReply[];
+}
+
 export type FounderOverviewSectionsItemStatus = typeof FounderOverviewSectionsItemStatus[keyof typeof FounderOverviewSectionsItemStatus];
 
 

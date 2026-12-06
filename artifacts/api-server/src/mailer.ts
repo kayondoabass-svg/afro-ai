@@ -47,7 +47,9 @@ async function send(to: string, subject: string, html: string, text: string): Pr
 // ─────────── Templates ───────────
 
 /** Programme mail accepts plain text and a trusted internal action path only. */
-export async function sendProgrammeEmail(to: string, opts: { subject: string; text: string; actionPath: string }): Promise<boolean> {
+export async function sendProgrammeEmail(to: string, opts: { subject: string; text: string; actionPath: string; expectedFrom?: string }): Promise<boolean> {
+  // Queued founder replies must not silently change sender after approval/restart.
+  if (opts.expectedFrom && opts.expectedFrom !== FROM) return false;
   if (!/^\/(?:programme-portal|founder)(?:[/?#]|$)/.test(opts.actionPath)) return false;
   const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
   const url = `https://afroaigroup.com${opts.actionPath}`;

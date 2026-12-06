@@ -9,22 +9,22 @@ function key() {
   if (!process.env.SESSION_SECRET) throw new Error("Programme mail encryption is not configured.");
   return createHash("sha256").update(process.env.SESSION_SECRET).digest();
 }
-function encrypt(value: object) {
+export function encryptProgrammeMail(value: object) {
   const iv = randomBytes(12), cipher = createCipheriv("aes-256-gcm", key(), iv);
   const body = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
   return [iv, cipher.getAuthTag(), body].map(b => b.toString("base64")).join(".");
 }
-function decrypt(value: string) {
+export function decryptProgrammeMail(value: string) {
   const [iv, tag, body] = value.split(".").map(s => Buffer.from(s, "base64"));
   const cipher = createDecipheriv("aes-256-gcm", key(), iv); cipher.setAuthTag(tag);
   return JSON.parse(Buffer.concat([cipher.update(body), cipher.final()]).toString("utf8"));
 }
 export async function queueMail(db: Db, p: Programme, id: number, eventKey: string, recipient: string,
-  subject: string, text: string, actionPath = "/programme-portal") {
+  subject: string, text: string, actionPath = "/programme-portal", expectedFrom?: string) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw new Error("Programme notification recipient is not configured.");
   await db.query(`INSERT INTO programme_mail_jobs(programme,application_id,event_key,recipient,subject,encrypted_payload)
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(event_key) DO NOTHING`,
-    [p, id, `${p}:${id}:${eventKey}:${hash(recipient)}`, recipient, subject, encrypt({ text, actionPath })]);
+    [p, id, `${p}:${id}:${eventKey}:${hash(recipient)}`, recipient, subject, encryptProgrammeMail({ text, actionPath, ...(expectedFrom ? { expectedFrom } : {}) })]);
 }
 let busy = false;
 // Legacy applications may predate the durable mail queue. Only the founder is
@@ -54,7 +54,7 @@ export async function deliverProgrammeMail() {
         ORDER BY id LIMIT 5 FOR UPDATE SKIP LOCKED) RETURNING id,recipient,subject,encrypted_payload`);
     for (const row of rows) {
       let sent = false;
-      try { sent = await sendProgrammeEmail(row.recipient, { subject: row.subject, ...decrypt(row.encrypted_payload) }); }
+      try { sent = await sendProgrammeEmail(row.recipient, { subject: row.subject, ...decryptProgrammeMail(row.encrypted_payload) }); }
       catch { /* Do not log provider diagnostics or invitation tokens. */ }
       await pool.query("UPDATE programme_mail_jobs SET state=$2 WHERE id=$1", [row.id, sent ? "sent" : "uncertain"]);
     }
@@ -84,6 +84,8 @@ export async function resendProgrammeMail(id: number, actor: string) {
   const row = rows[0];
   if (!row) throw new Error("Notification not found.");
   if (row.state === "sending") throw new Error("Notification is still being processed.");
+  if (String(row.event_key).includes(":founder-reply:"))
+    throw new Error("A saved reply cannot be resent here. Review its existing outcome before composing a new message.");
   await queueMail(pool, row.programme, row.application_id, `explicit-resend:${actor}:${randomBytes(12).toString("hex")}`,
-    row.recipient, row.subject, decrypt(row.encrypted_payload).text, decrypt(row.encrypted_payload).actionPath);
+    row.recipient, row.subject, decryptProgrammeMail(row.encrypted_payload).text, decryptProgrammeMail(row.encrypted_payload).actionPath);
 }

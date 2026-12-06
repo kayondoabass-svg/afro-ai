@@ -42,6 +42,10 @@ import type {
   ProductChatConnectInput,
   ProductChatConnection,
   ProductChatConsentLink,
+  ProgrammeReply,
+  ProgrammeReplyApproval,
+  ProgrammeReplyHistory,
+  ProgrammeReplyInput,
   ProjectImageInput,
   ProjectImages,
   ProjectWorkspace,
@@ -84,6 +88,281 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetFounderProgrammeRepliesUrl = (programme: 'affiliate' | 'business',
+    id: number,) => {
+
+
+
+
+  return `/api/founder/programmes/${programme}/${id}/replies`
+}
+
+export const getFounderProgrammeReplies = async (programme: 'affiliate' | 'business',
+    id: number, options?: Parameters<typeof customFetch>[1]): Promise<ProgrammeReplyHistory> => {
+
+  return customFetch<ProgrammeReplyHistory>(getGetFounderProgrammeRepliesUrl(programme,id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFounderProgrammeRepliesQueryKey = (programme: 'affiliate' | 'business',
+    id: number,) => {
+    return [
+    `/api/founder/programmes/${programme}/${id}/replies`
+    ] as const;
+    }
+
+
+export const getGetFounderProgrammeRepliesQueryOptions = <TData = Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError = ErrorType<unknown>>(programme: 'affiliate' | 'business',
+    id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFounderProgrammeRepliesQueryKey(programme,id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFounderProgrammeReplies>>> = ({ signal }) => getFounderProgrammeReplies(programme,id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: programme !== null && programme !== undefined && id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFounderProgrammeRepliesQueryResult = NonNullable<Awaited<ReturnType<typeof getFounderProgrammeReplies>>>
+export type GetFounderProgrammeRepliesQueryError = ErrorType<unknown>
+
+
+export function useGetFounderProgrammeReplies<TData = Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError = ErrorType<unknown>>(
+ programme: 'affiliate' | 'business',
+    id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFounderProgrammeReplies>>,
+          TError,
+          Awaited<ReturnType<typeof getFounderProgrammeReplies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFounderProgrammeReplies<TData = Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError = ErrorType<unknown>>(
+ programme: 'affiliate' | 'business',
+    id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFounderProgrammeReplies>>,
+          TError,
+          Awaited<ReturnType<typeof getFounderProgrammeReplies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetFounderProgrammeReplies<TData = Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError = ErrorType<unknown>>(
+ programme: 'affiliate' | 'business',
+    id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetFounderProgrammeReplies<TData = Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError = ErrorType<unknown>>(
+ programme: 'affiliate' | 'business',
+    id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFounderProgrammeReplies>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFounderProgrammeRepliesQueryOptions(programme,id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveFounderProgrammeReplyUrl = (programme: 'affiliate' | 'business',
+    id: number,) => {
+
+
+
+
+  return `/api/founder/programmes/${programme}/${id}/replies`
+}
+
+export const saveFounderProgrammeReply = async (programme: 'affiliate' | 'business',
+    id: number,
+    programmeReplyInput: ProgrammeReplyInput, options?: Parameters<typeof customFetch>[1]): Promise<ProgrammeReply> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProgrammeReply>(getSaveFounderProgrammeReplyUrl(programme,id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(programmeReplyInput)
+  }
+);}
+
+
+
+
+
+export const getSaveFounderProgrammeReplyMutationKey = () => ['saveFounderProgrammeReply'] as const;
+
+export const getSaveFounderProgrammeReplyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFounderProgrammeReply>>, TError,SaveFounderProgrammeReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveFounderProgrammeReply>>, TError,SaveFounderProgrammeReplyMutationVariables, TContext> => {
+
+const mutationKey = getSaveFounderProgrammeReplyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveFounderProgrammeReply>>, SaveFounderProgrammeReplyMutationVariables> = (props) => {
+          const {programme,id,data} = props ?? {};
+
+          return  saveFounderProgrammeReply(programme,id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveFounderProgrammeReplyMutationResult = NonNullable<Awaited<ReturnType<typeof saveFounderProgrammeReply>>>
+    export type SaveFounderProgrammeReplyMutationBody = BodyType<ProgrammeReplyInput>
+    export type SaveFounderProgrammeReplyMutationError = ErrorType<unknown>
+    export type SaveFounderProgrammeReplyMutationVariables = {programme: 'affiliate' | 'business';id: number;data: BodyType<ProgrammeReplyInput>}
+
+    export const useSaveFounderProgrammeReply = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFounderProgrammeReply>>, TError,SaveFounderProgrammeReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveFounderProgrammeReply>>,
+        TError,
+        SaveFounderProgrammeReplyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveFounderProgrammeReplyMutationOptions(options), queryClient);
+    }
+
+export const getApproveFounderProgrammeReplyUrl = (programme: 'affiliate' | 'business',
+    id: number,
+    replyId: string,) => {
+
+
+
+
+  return `/api/founder/programmes/${programme}/${id}/replies/${replyId}/send`
+}
+
+export const approveFounderProgrammeReply = async (programme: 'affiliate' | 'business',
+    id: number,
+    replyId: string,
+    programmeReplyApproval: ProgrammeReplyApproval, options?: Parameters<typeof customFetch>[1]): Promise<ProgrammeReply> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProgrammeReply>(getApproveFounderProgrammeReplyUrl(programme,id,replyId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(programmeReplyApproval)
+  }
+);}
+
+
+
+
+
+export const getApproveFounderProgrammeReplyMutationKey = () => ['approveFounderProgrammeReply'] as const;
+
+export const getApproveFounderProgrammeReplyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveFounderProgrammeReply>>, TError,ApproveFounderProgrammeReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveFounderProgrammeReply>>, TError,ApproveFounderProgrammeReplyMutationVariables, TContext> => {
+
+const mutationKey = getApproveFounderProgrammeReplyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveFounderProgrammeReply>>, ApproveFounderProgrammeReplyMutationVariables> = (props) => {
+          const {programme,id,replyId,data} = props ?? {};
+
+          return  approveFounderProgrammeReply(programme,id,replyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveFounderProgrammeReplyMutationResult = NonNullable<Awaited<ReturnType<typeof approveFounderProgrammeReply>>>
+    export type ApproveFounderProgrammeReplyMutationBody = BodyType<ProgrammeReplyApproval>
+    export type ApproveFounderProgrammeReplyMutationError = ErrorType<unknown>
+    export type ApproveFounderProgrammeReplyMutationVariables = {programme: 'affiliate' | 'business';id: number;replyId: string;data: BodyType<ProgrammeReplyApproval>}
+
+    export const useApproveFounderProgrammeReply = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveFounderProgrammeReply>>, TError,ApproveFounderProgrammeReplyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approveFounderProgrammeReply>>,
+        TError,
+        ApproveFounderProgrammeReplyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveFounderProgrammeReplyMutationOptions(options), queryClient);
+    }
 
 export const getGetFounderOverviewUrl = () => {
 

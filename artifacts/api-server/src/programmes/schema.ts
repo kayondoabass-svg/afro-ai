@@ -92,6 +92,16 @@ export async function prepareProgrammes(db: Db = pool) {
       END IF;
     END $migration$;
     CREATE INDEX IF NOT EXISTS programme_mail_queue ON programme_mail_jobs(state,created_at);
+    CREATE TABLE IF NOT EXISTS programme_reply_drafts (
+      id uuid PRIMARY KEY, programme text NOT NULL CHECK(programme IN ('affiliate','business')),
+      application_id integer NOT NULL, parent_email_id bigint REFERENCES programme_mail_jobs(id),
+      recipient varchar(254) NOT NULL, subject text NOT NULL, encrypted_body text NOT NULL,
+      revision integer NOT NULL DEFAULT 1, actor_id varchar NOT NULL,
+      mail_job_id bigint UNIQUE REFERENCES programme_mail_jobs(id),
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS programme_reply_application
+      ON programme_reply_drafts(programme,application_id,created_at);
     CREATE INDEX IF NOT EXISTS programme_owner ON programme_applications(owner_user_id);
     CREATE INDEX IF NOT EXISTS programme_member_user ON programme_members(user_id,status);
     CREATE INDEX IF NOT EXISTS programme_events_application ON programme_events(programme,application_id,created_at);

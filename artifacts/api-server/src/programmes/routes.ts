@@ -7,6 +7,7 @@ import { access, csv, event, identity, numericId, programme, ProgrammeError, req
 import { beneficiary, details, founderList, myWorkspaces, resourceText } from "./data";
 import { acceptInvitation, changeMember, inviteMember, manualPayout, reverseCommission, review, updateProfile } from "./actions";
 import { resendProgrammeMail } from "./mail";
+import { replyHistory, saveReply, approveReply } from "./replies";
 
 const privateResponse:RequestHandler=(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();};
 const management:RequestHandler=(req,res,next)=>{
@@ -87,6 +88,15 @@ export function registerProgrammeRoutes(app:Express,{isAuthenticated,isFounder}:
   app.get("/api/founder/programmes",isFounder,route(async(req,res)=>res.json(await founderList(programme(req.query.programme??"affiliate"),req.query))));
   app.get("/api/founder/programmes/:programme/:id",isFounder,route(async(req,res)=>{
     const [p,id]=pId(req);res.json(await details(p,id,{id:req.user.claims.sub,email:""},true));
+  }));
+  app.get("/api/founder/programmes/:programme/:id/replies",isFounder,route(async(req,res)=>{
+    const [p,id]=pId(req);res.json(await replyHistory(p,id,req.user.claims.sub));
+  }));
+  app.post("/api/founder/programmes/:programme/:id/replies",isFounder,management,mutation,route(async(req,res)=>{
+    const [p,id]=pId(req);res.json(await saveReply(p,id,req.user.claims.sub,req.body));
+  }));
+  app.post("/api/founder/programmes/:programme/:id/replies/:replyId/send",isFounder,management,mutation,route(async(req,res)=>{
+    const [p,id]=pId(req);res.json(await approveReply(p,id,req.user.claims.sub,String(req.params.replyId),req.body));
   }));
   app.post("/api/founder/programmes/:programme/:id/review",isFounder,management,mutation,route(async(req,res)=>{
     const [p,id]=pId(req);res.json(await review(p,id,req.user.claims.sub,req.body));

@@ -8,6 +8,101 @@
 import * as zod from 'zod';
 
 
+
+
+
+export const GetFounderProgrammeRepliesParams = zod.object({
+  "programme": zod.enum(['affiliate', 'business']),
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const GetFounderProgrammeRepliesResponse = zod.object({
+  "recipient": zod.string(),
+  "sender": zod.string(),
+  "replies": zod.array(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "parentEmailId": zod.number().int().nullable(),
+  "recipient": zod.string(),
+  "subject": zod.string(),
+  "text": zod.string(),
+  "state": zod.enum(['draft', 'queued', 'sending', 'sent', 'uncertain']),
+  "mailJobId": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}))
+})
+
+
+
+
+
+export const SaveFounderProgrammeReplyParams = zod.object({
+  "programme": zod.enum(['affiliate', 'business']),
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const saveFounderProgrammeReplyBodyRevisionMin = 0;
+
+export const saveFounderProgrammeReplyBodySubjectMax = 200;
+
+export const saveFounderProgrammeReplyBodyTextMax = 10000;
+
+
+
+export const SaveFounderProgrammeReplyBody = zod.object({
+  "id": zod.string().uuid(),
+  "revision": zod.number().int().min(saveFounderProgrammeReplyBodyRevisionMin),
+  "parentEmailId": zod.number().int().nullable(),
+  "subject": zod.string().min(1).max(saveFounderProgrammeReplyBodySubjectMax),
+  "text": zod.string().min(1).max(saveFounderProgrammeReplyBodyTextMax)
+})
+
+export const SaveFounderProgrammeReplyResponse = zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "parentEmailId": zod.number().int().nullable(),
+  "recipient": zod.string(),
+  "subject": zod.string(),
+  "text": zod.string(),
+  "state": zod.enum(['draft', 'queued', 'sending', 'sent', 'uncertain']),
+  "mailJobId": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+
+
+
+export const ApproveFounderProgrammeReplyParams = zod.object({
+  "programme": zod.enum(['affiliate', 'business']),
+  "id": zod.coerce.number().int().min(1),
+  "replyId": zod.coerce.string().uuid()
+})
+
+
+
+
+export const ApproveFounderProgrammeReplyBody = zod.object({
+  "revision": zod.number().int().min(1),
+  "confirmation": zod.enum(['SEND'])
+})
+
+export const ApproveFounderProgrammeReplyResponse = zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "parentEmailId": zod.number().int().nullable(),
+  "recipient": zod.string(),
+  "subject": zod.string(),
+  "text": zod.string(),
+  "state": zod.enum(['draft', 'queued', 'sending', 'sent', 'uncertain']),
+  "mailJobId": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
 /**
  * Existing founder overview, extended with read-only MCP reporting. Does not reconcile payments, activate services or call providers.
  */

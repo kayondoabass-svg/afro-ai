@@ -26,3 +26,9 @@ The Founder Command Centre is intended to manage and improve Afro AI itself with
 **Why:** The user confirmed this broader founder purpose and explicitly requested email replies alongside existing infrastructure.
 
 **How to apply:** Plan dedicated, narrowly scoped founder operations and reuse existing product, programme, mail and approval services. Do not mistake product MCP integration for complete founder-platform access.
+
+For email replies, the user clarified that existing in-app email records need a typing/reply area near approval controls and history for that particular email. Gmail is the only personal mailbox provider they use; a new mailbox connection is not a prerequisite for replying through existing platform mail.
+
+**Why:** The user corrected a proposed mailbox-onboarding dependency and explicitly requested the reply experience within the existing flow.
+
+**How to apply:** Extend existing records and preserve linked reply history first. Distinguish platform-sent replies from personal Gmail sending, inbound Gmail synchronization and actual provider conversation threading.
