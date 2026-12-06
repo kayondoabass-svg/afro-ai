@@ -20,3 +20,9 @@ Keep the approved snapshot separate from the working draft, with explicit Needs 
 **Why:** The user explicitly highlighted versioned approval behavior and external versus first-party OAuth as requirements before coding.
 
 **How to apply:** Do not mutate approved content with edits or reuse first-party window handlers for external providers. The reviewed specification defines when saved edits pause reads and how reapproval resumes them.
+
+The Founder Command Centre is intended to manage and improve Afro AI itself with owner-approved actions, not just the founder's selected customer-product projects. The user also wants support/complaint email replies and business/affiliate application handling there.
+
+**Why:** The user confirmed this broader founder purpose and explicitly requested email replies alongside existing infrastructure.
+
+**How to apply:** Plan dedicated, narrowly scoped founder operations and reuse existing product, programme, mail and approval services. Do not mistake product MCP integration for complete founder-platform access.
