@@ -103,3 +103,16 @@ loader configuration and avoid importing an unused transport just for diagnostic
 Resolve loader configuration absolutely before starting the loader whenever a
 legacy runner changes directories; correct package-relative config paths can
 still become invalid in inherited worker environments.
+
+Publishing may run language-specific installers for enabled Replit modules
+before any application build. A successful pnpm install and JavaScript release
+build do not verify that Python dependency installation will succeed.
+
+**Why:** Publishing invoked `uv sync` for this mixed-runtime workspace and stopped
+because the root Python project manifest was absent. Python also supports the
+backup restoration utility, so removing the runtime to skip installation would
+have discarded a legitimate maintenance dependency.
+
+**How to apply:** Keep root Python metadata compatible with the enabled runtime,
+preserve existing declared dependencies, and validate uv resolution as well as
+the Node build. Do not claim a publishing retry succeeded from local checks.
