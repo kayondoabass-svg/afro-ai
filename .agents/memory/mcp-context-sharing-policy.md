@@ -14,3 +14,9 @@ Keep setup within existing flows with proper, smooth UX, and tell the user if fo
 **Why:** The user explicitly emphasized integration with existing setups and requested notice of founder-dashboard changes.
 
 **How to apply:** Avoid a separate setup wizard or dashboard for context sharing. Distinguish the founder's personal context controls from platform operations; explain proposed founder changes before implementing them.
+
+Keep the approved snapshot separate from the working draft, with explicit Needs review differences. Scope popup-and-return recovery strictly to Afro AI's own flow; external clients need retry/re-consent guidance.
+
+**Why:** The user explicitly highlighted versioned approval behavior and external versus first-party OAuth as requirements before coding.
+
+**How to apply:** Do not mutate approved content with edits or reuse first-party window handlers for external providers. The reviewed specification defines when saved edits pause reads and how reapproval resumes them.

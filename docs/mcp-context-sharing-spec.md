@@ -73,10 +73,22 @@ through refresh tokens. Preserve drafts using an opaque server-side reference,
 not context or tokens in URLs. Preserve existing grants until any explicitly
 approved replacement succeeds.
 
-Reuse Afro AI chat's popup-and-return flow. External hosts control their own
-OAuth windows; do not promise a popup for every provider. Supply a safe return
-link when automatic return/closure is unavailable. Recover from popup blocking,
-cancelled login, expired requests, conflicts and connectivity loss inline.
+Popup opening, completion messaging, automatic closure and same-chat return
+recovery apply strictly to Afro AI's first-party chat/UI flow. Validate its
+first-party flow identity, expected origin and pending request; never infer
+trust from an assistant display name or apply these handlers to external clients.
+Supply a safe first-party return link when automatic return/closure fails.
+Recover from popup blocking, cancelled login and connectivity loss inline.
+
+External hosts manage their own OAuth windows and callback. Do not open, close
+or redirect their windows through Afro AI's first-party recovery handler. For
+an expired external session, explain: **Your assistant's session has expired.
+Return to that assistant and reconnect Afro AI, then review the permissions
+again.** Offer retry guidance for that provider, not an automatic consent loop.
+Keep the private draft through re-consent where a validated owner/client-bound
+continuation exists; otherwise let the owner recover it explicitly from /mcp.
+Failed or cancelled re-consent must not approve a draft, transfer context to a
+new grant automatically, or revoke a still-valid existing connection.
 
 ## 4. Lifecycle and authorization
 
@@ -91,6 +103,42 @@ States: off, draft, approved-and-sharing, paused, needs-review, deleted.
   Changes never silently expand an approved snapshot.
 - Removing access, ownership loss, deletion, expiry and revocation block reads.
 - Other MCP tools remain available according to their existing permissions.
+
+### Approved snapshot versus working draft
+
+Store the last approved payload/revision separately from the working draft and
+its edit version. Draft edits must never mutate the approved snapshot in place.
+Only keep the current approved snapshot and current draft, not an indefinite
+history of prior summary text.
+
+The chosen serving policy is **pause while review is needed**, not silently
+continue serving the previous snapshot. Unsaved local edits are clearly labeled
+and cannot affect server state; existing sharing remains until a change is saved.
+When a changed draft is successfully saved, atomically enter **Needs review** and
+deny subsequent context reads. Show this consequence before Save and offer Pause
+sharing immediately if the owner wants to stop reads before saving an edit.
+Detected live configuration drift also enters Needs review and blocks reads.
+
+Show an owner-only before/after diff against the approved snapshot for:
+- Added/removed projects and fields, including the preferred project.
+- Changes to labels, short purpose, language and answer length.
+- Selected setup indicators and their current server-derived values.
+
+Owners may include or exclude safe setup indicators; they cannot edit a
+server-derived boolean to assert an unverified setup state. Never expose the
+diff or draft through MCP. Unknown/unavailable live state blocks approval rather
+than being silently converted to false.
+
+**Approve changes** must atomically check the reviewed draft version, prior
+approved revision and current project permissions/configuration, then replace
+the approved snapshot and resume sharing. A stale approval shows a conflict and
+refreshes the review, never silently approves a newer draft.
+
+**Discard changes** restores the draft to the retained approved snapshot but
+leaves sharing paused; resuming still requires review and explicit approval.
+If the project permissions or live configuration no longer match the snapshot,
+discard cannot make it shareable again. Pause/delete/revoke remain effective
+regardless of which panel or draft version is open.
 
 Each context read must revalidate the bearer grant, current owner, connection,
 `context:read`, product read scopes, exact resource IDs, ownership, expiry,
@@ -148,6 +196,10 @@ Implementation, when separately approved, must pass:
 - Cross-owner/account-switch and cross-connection isolation.
 - Refresh not broadening permissions; expiry/revoke/pause/delete denial.
 - Stale draft/approval conflicts, ownership changes and configuration diffs.
+- Separate snapshot/draft persistence; no draft leakage; purpose/setup/preference
+  diffs; reads before versus after draft save; discard without implicit resume.
+- First-party-only popup handling; external expiry/re-consent guidance; no
+  automatic draft approval, grant transfer or broadened access during recovery.
 - Secret rejection, unknown fields, byte limits and cache isolation.
 - Desktop/mobile accessibility, back/close/draft recovery and all error states.
 - Dedicated isolated database tests; no production writes or paid test calls.
