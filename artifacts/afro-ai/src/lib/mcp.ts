@@ -23,7 +23,12 @@ export const SCOPE_INFO: Record<string, { label: string; detail: string; risk: S
   "ussd:read": { label: "Read USSD apps", detail: "Can view the selected USSD apps. Cannot change anything.", risk: "read" },
   "ussd:write": { label: "Change USSD apps", detail: WRITE_DETAIL, risk: "write" },
   "ussd:test": { label: "Test USSD apps", detail: TEST_DETAIL, risk: "test" },
+  "founder:read": { label: "Read selected programme applications", detail: "Applicant name, email and status, plus email history for the application you select. Contains personal data. Never your whole Gmail.", risk: "read" },
+  "founder:draft": { label: "Draft programme replies", detail: "Can propose draft changes. Each change waits for your approval.", risk: "write" },
+  "founder:reply": { label: "Send reviewed programme replies", detail: "Can request sending an exact saved reply you review. Cannot approve or reject applications.", risk: "write" },
 };
+/** Founder scopes are only offered by the server to a verified founder and are never pre-selected. */
+export function isFounderScope(scope: string) { return scope.startsWith("founder:"); }
 export function describeScope(scope: string) {
   const known = SCOPE_INFO[scope];
   if (known) return known;

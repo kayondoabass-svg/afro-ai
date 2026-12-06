@@ -7,6 +7,8 @@ import { syncAuthEntitlement } from "../auth-branding";
 import { productEntitlements, planProduct } from "./product-services";
 import { canonicalJson, digest, McpError, type McpGrant } from "./policy";
 import { parseToolInput, toolByName } from "./catalog";
+import { encryptProgrammeMail, decryptProgrammeMail } from "../programmes/mail";
+import { requireMcpFounder } from "./founder-tools";
 
 export type Operation = {
   id: string; grant_id: string; owner_id: string; tool: string; args: Record<string, any>;
@@ -14,13 +16,23 @@ export type Operation = {
   created_at: Date; approved_at: Date | null;
 };
 export function operationFingerprint(grant: string, tool: string, args: unknown) { return digest(canonicalJson({grant,tool,args})); }
+function storedFounderValue(tool:string,value:Record<string,any>) {
+  return tool.startsWith("founder_") ? {sealedFounderValue:encryptProgrammeMail(value)} : value;
+}
+export function openOperation(row:Operation):Operation {
+  const open=(value:Record<string,any>|null)=>value?.sealedFounderValue
+    ? decryptProgrammeMail(value.sealedFounderValue) : value;
+  return row.tool.startsWith("founder_") ? {...row,args:open(row.args),outcome:open(row.outcome)} : row;
+}
 export function publicOperation(row: Operation) {
+  row=openOperation(row);
   return { id: row.id, tool: row.tool, argsJson: redactPrivateCredentials(JSON.stringify(row.args)),
     impact: toolByName(row.tool).impact(row.args), status: row.status, expiresAt: new Date(row.expires_at).toISOString(),
     ...(row.outcome ? { resultJson: redactPrivateCredentials(JSON.stringify(row.outcome)) } : {}),
     ...(row.outcome?.checkout?.paymentId || row.outcome?.paymentId ? { paymentId: Number(row.outcome.checkout?.paymentId || row.outcome.paymentId) } : {}) };
 }
 export function agentOperation(row: Operation, origin: string) {
+  row=openOperation(row);
   const paymentId = row.outcome?.checkout?.paymentId || row.outcome?.paymentId;
   return { id: row.id, tool: row.tool, status: row.status, impact: toolByName(row.tool).impact(row.args),
     approvalUrl: `${origin}/mcp/action/${row.id}`, expiresAt: row.expires_at,
@@ -61,14 +73,14 @@ export async function requestOperation(db: Pool, grant: McpGrant, name: string, 
     const prior=(await c.query("SELECT * FROM mcp_operations WHERE grant_id=$1 AND idempotency_key=$2",[grant.id,key])).rows[0] as Operation|undefined;
     if(prior) {
       if(prior.fingerprint!==fingerprint)throw new McpError(409,"This action identifier belongs to different arguments. Nothing was repeated.");
-      await c.query("COMMIT");return prior;
+      await c.query("COMMIT");return openOperation(prior);
     }
     const count=Number((await c.query("SELECT count(*) AS n FROM mcp_operations WHERE grant_id=$1 AND status='pending' AND expires_at>now()",[grant.id])).rows[0].n);
     if(count>=20)throw new McpError(429,"Review existing pending actions before requesting more.");
     const row=(await c.query(`INSERT INTO mcp_operations(id,grant_id,owner_id,idempotency_key,fingerprint,tool,args,expires_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,now()+interval '10 minutes') RETURNING *`,
-      [randomUUID(),grant.id,grant.owner_id,key,fingerprint,name,JSON.stringify(args)])).rows[0] as Operation;
-    await c.query("COMMIT");return row;
+      [randomUUID(),grant.id,grant.owner_id,key,fingerprint,name,JSON.stringify(storedFounderValue(name,args))])).rows[0] as Operation;
+    await c.query("COMMIT");return openOperation(row);
   }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
 }
 async function savedPayment(db:Pool,row:Operation) {
@@ -111,7 +123,8 @@ async function reconcileOperation(db:Pool,row:Operation) {
 export async function readOperation(db:Pool,id:string,owner:string,grantId?:string) {
   const row=(await db.query(`SELECT * FROM mcp_operations WHERE id=$1 AND owner_id=$2 ${grantId?"AND grant_id=$3":""}`,grantId?[id,owner,grantId]:[id,owner])).rows[0] as Operation|undefined;
   if(!row)throw new McpError(404,"Action not found.");
-  return reconcileOperation(db,row);
+  if(row.tool.startsWith("founder_"))await requireMcpFounder(owner,db);
+  return reconcileOperation(db,openOperation(row));
 }
 export async function decideOperation(db:Pool,owner:string,id:string,approve:boolean,origin:string) {
   const c=await db.connect();
@@ -120,7 +133,8 @@ export async function decideOperation(db:Pool,owner:string,id:string,approve:boo
     await c.query("BEGIN");
     const found=(await c.query("SELECT * FROM mcp_operations WHERE id=$1 AND owner_id=$2 FOR UPDATE",[id,owner])).rows[0] as Operation|undefined;
     if(!found)throw new McpError(404,"Action not found.");
-    row=found;
+    row=openOperation(found);
+    if(row.tool.startsWith("founder_"))await requireMcpFounder(owner,c);
     grant=(await c.query(`SELECT g.* FROM mcp_grants g WHERE id=$1 AND owner_id=$2 AND expires_at>now() AND revoked_at IS NULL
       AND EXISTS(SELECT 1 FROM mcp_authorizations a WHERE a.grant_id=g.id AND a.resource=$3) FOR UPDATE`,
       [row.grant_id,owner,`${origin}/api/mcp`])).rows[0];
@@ -128,7 +142,7 @@ export async function decideOperation(db:Pool,owner:string,id:string,approve:boo
     if(row.status!=="pending"){await c.query("COMMIT");return readOperation(db,id,owner);}
     if(new Date(row.expires_at).getTime()<=Date.now())throw new McpError(410,"Approval expired. Ask your assistant for a new action.");
     if(operationFingerprint(grant.id,row.tool,row.args)!==row.fingerprint)throw new McpError(409,"Action details changed. Nothing was executed.");
-    row=(await c.query("UPDATE mcp_operations SET status=$2,approved_at=CASE WHEN $3 THEN now() ELSE NULL END WHERE id=$1 RETURNING *",[id,approve?"running":"denied",approve])).rows[0];
+    row=openOperation((await c.query("UPDATE mcp_operations SET status=$2,approved_at=CASE WHEN $3 THEN now() ELSE NULL END WHERE id=$1 RETURNING *",[id,approve?"running":"denied",approve])).rows[0]);
     await c.query("COMMIT");
   }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
   if(!approve)return row;
@@ -148,7 +162,7 @@ export async function decideOperation(db:Pool,owner:string,id:string,approve:boo
     }
     const status=row.tool==="billing_request_checkout"?"waiting_payment":"succeeded";
     return (await db.query(`UPDATE mcp_operations SET status=$2,outcome=$3,finished_at=now(),args=args-'content' WHERE id=$1 RETURNING *`,
-      [id,status,JSON.stringify(outcome)])).rows[0] as Operation;
+      [id,status,JSON.stringify(storedFounderValue(row.tool,outcome as Record<string,any>))])).rows[0] as Operation;
   }catch(error) {
     const known=error instanceof McpError||error instanceof ProductAccessError||error instanceof z.ZodError;
     const paymentId=error instanceof ProductAccessError?error.paymentId:undefined;

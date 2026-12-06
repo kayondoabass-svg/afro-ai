@@ -32,3 +32,9 @@ For email replies, the user clarified that existing in-app email records need a 
 **Why:** The user corrected a proposed mailbox-onboarding dependency and explicitly requested the reply experience within the existing flow.
 
 **How to apply:** Extend existing records and preserve linked reply history first. Distinguish platform-sent replies from personal Gmail sending, inbound Gmail synchronization and actual provider conversation threading.
+
+Founder email access and project context sharing require separate consent descriptions. Email history can contain personal message content and recipient addresses; it must never be described as sanitized project-summary sharing.
+
+**Why:** The founder requested operational email access while retaining the earlier minimal-summary-only context-sharing policy. Treating these as the same permission would misrepresent what an external assistant receives.
+
+**How to apply:** Explain exactly which email data the selected founder permission shares. Keep personal Gmail consent separate and never infer Gmail access from a platform reply approval.

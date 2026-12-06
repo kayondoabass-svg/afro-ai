@@ -8,7 +8,8 @@ import { ConnectProductChatBody, GetProductChatConnectionResponse, GetProductCha
 import { redactPrivateCredentials } from "../chat-credential-safety";
 import { buildMcpServer, mcpPublicOrigin } from "./server";
 import { McpOAuth } from "./oauth";
-import { canonicalJson, digest, opaque, McpError, PRODUCTS, SCOPES, type McpGrant } from "./policy";
+import { canonicalJson, digest, opaque, McpError, PRODUCTS, SCOPES, FOUNDER_SCOPES, type McpGrant } from "./policy";
+import { requireMcpFounder } from "./founder-tools";
 import { ownerRateLimit, publicOperation, readOperation } from "./operations";
 import { productEntitlements } from "./product-services";
 
@@ -158,21 +159,23 @@ export function registerProductChat(app: Express, auth: RequestHandler, db: Pool
     }
   }));
   app.post("/api/chat/products/connection", auth, browserGuard, wrap(async (req, res) => {
-    const { conversationId } = ConnectProductChatBody.strict().parse(req.body);
+    const { conversationId, founder } = ConnectProductChatBody.strict().parse(req.body);
     const owner = req.user.claims.sub, origin = originFor(req), oauth = new McpOAuth(db, origin);
+    if(founder) await requireMcpFounder(owner,db);
     if (conversationId) await ownedConversation(owner, conversationId);
     const verifier = opaque(), state = opaque();
     cipherKey(); // Fail closed before client registration if pending-flow encryption is unavailable.
     const client = await oauth.clientsStore.registerClient({ client_name: "Afro AI Chat",
       redirect_uris: [`${origin}/api/chat/products/callback`], token_endpoint_auth_method: "none" });
-    const returnTo = conversationId ? `/chat?conversationId=${conversationId}` : "/chat";
+    const returnTo = founder ? "/admin-command" : conversationId ? `/chat?conversationId=${conversationId}` : "/chat";
     await db.query("DELETE FROM chat_mcp_flows WHERE owner_id=$1", [owner]);
     await db.query(`INSERT INTO chat_mcp_flows(state_hash,owner_id,client_id,origin,verifier,return_to,expires_at)
       VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`, [digest(state), owner, client.client_id, origin,
       sealVerifier(verifier, flowAad(owner, client.client_id, origin)), returnTo]);
     const params = new URLSearchParams({ response_type: "code", client_id: client.client_id, state,
       redirect_uri: `${origin}/api/chat/products/callback`, code_challenge_method: "S256",
-      code_challenge: createHash("sha256").update(verifier).digest("base64url"), scope: SCOPES.join(" "), resource: oauth.resource });
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      scope: (founder ? [...FOUNDER_SCOPES] : SCOPES.filter(s=>!s.startsWith("founder:"))).join(" "), resource: oauth.resource });
     res.json({ redirectUrl: `${origin}/authorize?${params}` });
   }));
   app.get("/api/chat/products/callback", auth, wrap(async (req, res) => {

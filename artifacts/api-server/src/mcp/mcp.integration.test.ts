@@ -59,7 +59,10 @@ vi.mock("../pesapal",()=>({
 import { prepareMcpSchema } from "./schema";
 import { registerMcpManagement, registerMcpProtocol } from "./server";
 import { MCP_TOOLS } from "./catalog";
-import { SCOPES, digest } from "./policy";
+import { SCOPES as ALL_SCOPES, digest } from "./policy";
+import * as founderIdentity from "../founder-access";
+import { replyHistory, saveReply } from "../programmes/replies";
+const SCOPES=ALL_SCOPES.filter(s=>!s.startsWith("founder:"));
 import { McpOAuth } from "./oauth";
 import { decideOperation, ownerRateLimit, readOperation, cleanupMcpEphemera } from "./operations";
 import { PRODUCT_RUNTIME_SCHEMA } from "../product-runtime-schema";
@@ -588,6 +591,67 @@ suite("MCP real HTTP SDK, isolated PostgreSQL, mocked external providers",()=>{
     state.mirrorFailure=true;
     const pending=await readOperation(db,op.id,"owner");
     expect(pending.status).toBe("waiting_payment");expect(pending.outcome?.activation).toBe("activation_pending");
+  });
+  it("requires founder consent, encrypts reviewed replies and queues one exact approved send",async()=>{
+    const empty={auth:[],chatbots:[],ussd:[],create:[]};
+    expect((await browser("/api/chat/products/connection","owner",{founder:true})).status).toBe(403);
+    vi.spyOn(founderIdentity,"isFounderEmail").mockImplementation(email=>email==="owner@example.invalid");
+    await db.query(`
+      CREATE TABLE IF NOT EXISTS affiliate_applications(id integer PRIMARY KEY,full_name text,email text,status text);
+      CREATE TABLE IF NOT EXISTS programme_applications(programme text,application_id integer,owner_user_id varchar);
+      CREATE TABLE IF NOT EXISTS programme_events(id bigserial PRIMARY KEY,programme text,application_id integer,actor_id varchar,action text,detail jsonb,created_at timestamptz DEFAULT now());
+      CREATE TABLE IF NOT EXISTS programme_mail_jobs(id bigserial PRIMARY KEY,programme text,application_id integer,
+        event_key text UNIQUE,recipient text,subject text,encrypted_payload text,state text DEFAULT 'queued',created_at timestamptz DEFAULT now());
+      CREATE TABLE IF NOT EXISTS programme_reply_drafts(id uuid PRIMARY KEY,programme text,application_id integer,
+        parent_email_id bigint,recipient text,subject text,encrypted_body text,revision integer DEFAULT 1,actor_id varchar,
+        mail_job_id bigint UNIQUE,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+      INSERT INTO affiliate_applications VALUES(7,'Example applicant','applicant@example.invalid','pending');
+    `);
+    const {sdk,grant}=await connect(["founder:read","founder:draft","founder:reply"],empty);
+    const names=(await sdk.listTools()).tools.map(t=>t.name);
+    expect(names).toContain("founder_reply_send");
+    expect(names).not.toContain("auth_list_projects");
+    const draft=await saveReply("affiliate",7,"owner",{id:randomUUID(),revision:0,parentEmailId:null,
+      subject:"Registration follow up",text:"Please confirm these registration details."});
+    const history=await replyHistory("affiliate",7,"owner");
+    const input={programme:"affiliate",applicationId:7,replyId:draft.id,revision:draft.revision,
+      recipient:draft.recipient,subject:draft.subject,text:draft.text,sender:history.sender,idempotencyKey:randomUUID()};
+    const start=await browser("/api/chat/products/connection","owner",{founder:true});
+    expect(start.status).toBe(200);
+    const authResponse=await fetch((await start.json() as any).redirectUrl,{redirect:"manual"});
+    const authorizationId=new URL(authResponse.headers.get("location")!).searchParams.get("request");
+    const consent=await browser(`/api/mcp/authorizations/${authorizationId}`,"owner",
+      {approve:true,scopes:["founder:read","founder:reply"],resources:empty});
+    expect(consent.status).toBe(200);
+    const callback=await fetch((await consent.json() as any).redirectUrl,
+      {headers:{"x-test-owner":"owner"},redirect:"manual"});
+    expect(callback.status).toBe(303);
+    expect(new URL(callback.headers.get("location")!,origin).searchParams.get("returnTo")).toBe("/admin-command");
+    const {idempotencyKey,...nativeArgs}=input;
+    const nativeRequest=await browser("/api/founder/mcp/actions","owner",
+      {tool:"founder_reply_send",argsJson:JSON.stringify(nativeArgs),idempotencyKey});
+    expect(nativeRequest.status).toBe(200);
+    expect((await nativeRequest.json() as any).status).toBe("pending");
+    const requested=await call(sdk,"founder_reply_send",input);
+    expect(requested.error).toBe(false);
+    expect(Number((await db.query("SELECT count(*) n FROM programme_mail_jobs")).rows[0].n)).toBe(0);
+    const stored=(await db.query("SELECT args FROM mcp_operations WHERE id=$1",[requested.value.id])).rows[0];
+    expect(JSON.stringify(stored)).not.toContain(draft.text);
+    expect(JSON.stringify(stored)).not.toContain(draft.recipient);
+    expect((await browser(`/api/mcp/operations/${requested.value.id}`,"other",{approve:true})).status).toBe(404);
+    const approved=await browser(`/api/mcp/operations/${requested.value.id}`,"owner",{approve:true});
+    expect((await approved.json() as any).status).toBe("succeeded");
+    await browser(`/api/mcp/operations/${requested.value.id}`,"owner",{approve:true});
+    expect(Number((await db.query("SELECT count(*) n FROM programme_mail_jobs")).rows[0].n)).toBe(1);
+    expect((await db.query("SELECT status FROM affiliate_applications WHERE id=7")).rows[0].status).toBe("pending");
+    const storedResult=(await db.query("SELECT outcome FROM mcp_operations WHERE id=$1",[requested.value.id])).rows[0];
+    expect(JSON.stringify(storedResult)).not.toContain(draft.text);
+    const changed=await call(sdk,"founder_reply_send",{...input,idempotencyKey:randomUUID(),text:"An unreviewed replacement"});
+    const changedDecision=await browser(`/api/mcp/operations/${changed.value.id}`,"owner",{approve:true});
+    expect((await changedDecision.json() as any).status).toBe("failed");
+    expect(Number((await db.query("SELECT count(*) n FROM programme_mail_jobs")).rows[0].n)).toBe(1);
+    await db.query("UPDATE mcp_grants SET revoked_at=now() WHERE id=$1",[grant.id]);
+    await expect(sdk.listTools()).rejects.toThrow();
   });
   it("preserves unknown provider orders and blocks another checkout with a different action key",async()=>{
     const {sdk}=await connect();state.providerFailure=true;

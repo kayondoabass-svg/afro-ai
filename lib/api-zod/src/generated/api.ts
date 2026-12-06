@@ -8,6 +8,28 @@
 import * as zod from 'zod';
 
 
+export const requestFounderMcpActionBodyArgsJsonMax = 16000;
+
+
+
+export const RequestFounderMcpActionBody = zod.object({
+  "tool": zod.string(),
+  "argsJson": zod.string().max(requestFounderMcpActionBodyArgsJsonMax),
+  "idempotencyKey": zod.string()
+})
+
+export const RequestFounderMcpActionResponse = zod.object({
+  "id": zod.string(),
+  "tool": zod.string(),
+  "argsJson": zod.string(),
+  "impact": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.string(),
+  "resultJson": zod.string().optional(),
+  "paymentId": zod.number().int().optional()
+})
+
+
 
 
 
@@ -174,7 +196,8 @@ export const GetProductChatConnectionResponse = zod.object({
 
 
 export const ConnectProductChatBody = zod.object({
-  "conversationId": zod.number().int().min(1).optional()
+  "conversationId": zod.number().int().min(1).optional(),
+  "founder": zod.boolean().optional()
 })
 
 export const ConnectProductChatResponse = zod.object({
@@ -317,7 +340,7 @@ export const DecideMcpConsentParams = zod.object({
   "id": zod.coerce.string().uuid()
 })
 
-export const decideMcpConsentBodyScopesMax = 9;
+export const decideMcpConsentBodyScopesMax = 12;
 
 export const decideMcpConsentBodyResourcesAuthMax = 100;
 

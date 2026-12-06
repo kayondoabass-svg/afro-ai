@@ -9,7 +9,7 @@ import type { McpSelection } from './mcpSelection';
 
 export interface McpConsentDecision {
   approve: boolean;
-  /** @maxItems 9 */
+  /** @maxItems 12 */
   scopes: string[];
   resources: McpSelection;
 }

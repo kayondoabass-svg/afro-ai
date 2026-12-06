@@ -47,6 +47,8 @@ import {
 } from "@/components/ui/dialog";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import FounderMcp from "@/components/founder/FounderMcp";
+import { managementKey, ownerKey } from "@/lib/mcp";
 
 interface Attachment {
   filename: string;
@@ -276,6 +278,8 @@ export default function AdminCommandPage() {
   const [isApplyingSurgery, setIsApplyingSurgery] = useState(false);
   const [surgeryResult, setSurgeryResult] = useState<{ applied: any[]; failed: any[]; backupDir: string } | null>(null);
   const [openDiffPath, setOpenDiffPath] = useState<string | null>(null);
+  const [showMcp, setShowMcp] = useState(false);
+  const [mcpMode, setMcpMode] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isFounder = (user as any)?.isFounder === true;
@@ -289,14 +293,14 @@ export default function AdminCommandPage() {
   }, [messages, streamingContent, isFounder]);
 
   useEffect(() => {
-    if (streamingContent) {
+    if (streamingContent && !mcpMode) {
       const code = extractHtmlCode(streamingContent);
       if (code) {
         setPreviewCode(code);
         setShowPreview(true);
       }
     }
-  }, [streamingContent]);
+  }, [streamingContent, mcpMode]);
 
   const openPreview = (code: string) => {
     setPreviewCode(code);
@@ -420,7 +424,7 @@ export default function AdminCommandPage() {
     if ((!input.trim() && pendingAttachments.length === 0) || isStreaming || isSurgeryLoading) return;
 
     const trimmed = input.trim();
-    const surgeryInstruction = extractSurgeryInstruction(trimmed);
+    const surgeryInstruction = mcpMode ? null : extractSurgeryInstruction(trimmed);
     if (surgeryInstruction) {
       setInput("");
       await runSurgery(surgeryInstruction, trimmed);
@@ -428,7 +432,7 @@ export default function AdminCommandPage() {
     }
 
     const userMessage = trimmed || "Check these attachments";
-    const currentAttachments = [...pendingAttachments];
+    const currentAttachments = mcpMode ? [] : [...pendingAttachments];
     setInput("");
     setPendingAttachments([]);
     setIsStreaming(true);
@@ -453,6 +457,7 @@ export default function AdminCommandPage() {
           content: userMessage,
           attachments: currentAttachments.length > 0 ? currentAttachments : undefined,
           mode: "founder",
+          ...(mcpMode ? { productActions: true, productTurnId: crypto.randomUUID() } : {}),
         }),
       });
 
@@ -464,6 +469,7 @@ export default function AdminCommandPage() {
       const decoder = new TextDecoder();
       let fullResponse = "";
       let buffer = "";
+      let finalized = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -475,13 +481,20 @@ export default function AdminCommandPage() {
           if (!line.startsWith("data: ")) continue;
           try {
             const data = JSON.parse(line.slice(6));
+            if (mcpMode && data.type === "error") {
+              fullResponse += `\n${data.message || "The request could not be confirmed. Check saved actions before retrying."}`;
+              setStreamingContent(fullResponse);
+            }
+            if (mcpMode && data.type === "product-actions")
+              void queryClient.invalidateQueries({ queryKey: managementKey(ownerKey(user)) });
             if (data.content) {
               fullResponse += data.content;
               setStreamingContent(fullResponse);
             }
             if (data.done) {
+              finalized = true;
               const code = extractHtmlCode(fullResponse);
-              if (code) {
+              if (code && !mcpMode) {
                 openPreview(code);
               }
               const assistantMsg: CommandMessage = {
@@ -493,9 +506,19 @@ export default function AdminCommandPage() {
               setMessages(prev => [...prev, assistantMsg]);
               setStreamingContent("");
               setIsStreaming(false);
+              if (mcpMode) void queryClient.invalidateQueries({ queryKey: managementKey(ownerKey(user)) });
             }
           } catch {}
         }
+      }
+      // MCP turns end their SSE response without the legacy chat's done marker.
+      if (mcpMode && !finalized) {
+        setMessages(prev => [...prev, {id:Date.now()+1,role:"assistant",
+          content:fullResponse || "Check saved founder actions for this request. It was not repeated.",
+          timestamp:new Date()}]);
+        setStreamingContent("");
+        setIsStreaming(false);
+        void queryClient.invalidateQueries({ queryKey: managementKey(ownerKey(user)) });
       }
     } catch (error) {
       toast({ title: "Error", description: "Failed to process command", variant: "destructive" });
@@ -634,7 +657,7 @@ export default function AdminCommandPage() {
   return (
     <div className="flex-1 flex overflow-hidden min-h-0">
       <div className={`flex flex-col min-h-0 ${showPreview && previewCode ? "md:w-1/2 md:min-w-[320px]" : "flex-1"} ${mobileView === "preview" && showPreview && previewCode ? "hidden md:flex" : "flex"}`}>
-        <div className="flex items-center gap-3 px-4 py-3 border-b bg-card/50">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b bg-card/50">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
             <Terminal className="w-4 h-4 text-primary-foreground" />
           </div>
@@ -642,6 +665,9 @@ export default function AdminCommandPage() {
             <h2 className="font-semibold text-sm" data-testid="text-command-title">Founder Command Center</h2>
             <p className="text-xs text-muted-foreground">Type what you want to build or change. AI will generate it instantly.</p>
           </div>
+          <Button size="sm" variant={showMcp ? "default" : "outline"} onClick={() => setShowMcp(v => !v)} data-testid="button-toggle-founder-mcp">
+            {mcpMode ? "Services on" : "Services"}
+          </Button>
           <Button size="sm" variant="outline" asChild>
             <a href="/admin-command/keyo-studio" data-testid="link-command-keyo-studio">KEYO Studio runner studio</a>
           </Button>
@@ -655,6 +681,7 @@ export default function AdminCommandPage() {
 
         <ScrollArea className="flex-1 p-4">
           <div className="max-w-2xl mx-auto space-y-6">
+            {(showMcp || mcpMode) && <FounderMcp mode={mcpMode} onModeChange={setMcpMode} />}
             {messages.length === 0 && !streamingContent && (
               <div className="text-center py-16 space-y-6">
                 <div className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
@@ -771,7 +798,7 @@ export default function AdminCommandPage() {
                 size="icon"
                 variant="ghost"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isStreaming || isUploading}
+                disabled={isStreaming || isUploading || mcpMode}
                 data-testid="button-admin-attach-file"
                 title="Attach photo, video, or screenshot"
               >

@@ -25,6 +25,7 @@ import { prepareAuthBrandingSchema } from "./auth-branding-schema";
 import { reconcileAuthEntitlements } from "./auth-branding";
 import { privateResponseCache } from "./private-response-cache";
 import { registerMcpProtocol } from "./mcp/server";
+import { registerFounderInboxSocket } from "./mcp/founder-socket";
 import { prepareMcpSchema } from "./mcp/schema";
 import { cleanupMcpEphemera } from "./mcp/operations";
 import { prepareFounderAlerts, startFounderAlertMonitor } from "./founder-alerts";
@@ -260,6 +261,7 @@ httpServer.listen(
   io.engine.use(passport.initialize());
   io.engine.use(passport.session());
   io.engine.use(cfAuthBridge());
+  registerFounderInboxSocket(io, pool);
 
   const { randomUUID } = await import("crypto");
   const { execSync } = await import("child_process");

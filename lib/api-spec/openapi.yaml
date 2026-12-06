@@ -11,6 +11,20 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /founder/mcp/actions:
+    post:
+      operationId: requestFounderMcpAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FounderMcpActionInput" }
+      responses:
+        "200":
+          description: Exact founder action awaiting signed-in approval
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpOperation" }
   /founder/programmes/{programme}/{id}/replies:
     parameters:
       - { name: programme, in: path, required: true, schema: { type: string, enum: [affiliate, business] } }
@@ -681,6 +695,13 @@ components:
         ussd: { type: array, items: { $ref: "#/components/schemas/McpResource" } }
         create: { type: array, items: { type: string } }
         errors: { type: array, items: { type: string } }
+    FounderMcpActionInput:
+      type: object
+      required: [tool, argsJson, idempotencyKey]
+      properties:
+        tool: { type: string }
+        argsJson: { type: string, maxLength: 16000 }
+        idempotencyKey: { type: string }
     McpSelection:
       type: object
       required: [auth, chatbots, ussd, create]
@@ -703,6 +724,7 @@ components:
       type: object
       properties:
         conversationId: { type: integer, minimum: 1 }
+        founder: { type: boolean }
     ProductChatConsentLink:
       type: object
       required: [redirectUrl]
@@ -764,7 +786,7 @@ components:
       required: [approve, scopes, resources]
       properties:
         approve: { type: boolean }
-        scopes: { type: array, maxItems: 9, items: { type: string } }
+        scopes: { type: array, maxItems: 12, items: { type: string } }
         resources: { $ref: "#/components/schemas/McpSelection" }
     McpConsentResult:
       type: object

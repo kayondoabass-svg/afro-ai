@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 export const PRODUCTS = ["auth", "chatbots", "ussd"] as const;
 export type Product = typeof PRODUCTS[number];
-export const SCOPES = PRODUCTS.flatMap(p => p === "auth" ? [`${p}:read`, `${p}:write`] : [`${p}:read`, `${p}:write`, `${p}:test`]);
+export const FOUNDER_SCOPES = ["founder:read", "founder:draft", "founder:reply"] as const;
+export const SCOPES = [...PRODUCTS.flatMap(p => p === "auth" ? [`${p}:read`, `${p}:write`] : [`${p}:read`, `${p}:write`, `${p}:test`]), ...FOUNDER_SCOPES];
 export const resourceSelections = z.object({
   auth: z.array(z.string().min(1).max(100)).max(100),
   chatbots: z.array(z.string().regex(/^[1-9]\d*$/)).max(100),

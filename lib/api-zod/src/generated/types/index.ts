@@ -7,6 +7,7 @@
  */
 
 export * from './completeProductChatConsentParams';
+export * from './founderMcpActionInput';
 export * from './founderMcpSummary';
 export * from './founderMcpSummaryMetricsItem';
 export * from './founderMcpSummaryProductsItem';

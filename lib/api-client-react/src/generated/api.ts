@@ -26,6 +26,7 @@ import type {
 
 import type {
   CompleteProductChatConsentParams,
+  FounderMcpActionInput,
   FounderOverview,
   FounderUnpublishConfirmation,
   GetFounderOperationsHealth200,
@@ -88,6 +89,88 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getRequestFounderMcpActionUrl = () => {
+
+
+
+
+  return `/api/founder/mcp/actions`
+}
+
+export const requestFounderMcpAction = async (founderMcpActionInput: FounderMcpActionInput, options?: Parameters<typeof customFetch>[1]): Promise<McpOperation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<McpOperation>(getRequestFounderMcpActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(founderMcpActionInput)
+  }
+);}
+
+
+
+
+
+export const getRequestFounderMcpActionMutationKey = () => ['requestFounderMcpAction'] as const;
+
+export const getRequestFounderMcpActionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestFounderMcpAction>>, TError,RequestFounderMcpActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestFounderMcpAction>>, TError,RequestFounderMcpActionMutationVariables, TContext> => {
+
+const mutationKey = getRequestFounderMcpActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestFounderMcpAction>>, RequestFounderMcpActionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestFounderMcpAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestFounderMcpActionMutationResult = NonNullable<Awaited<ReturnType<typeof requestFounderMcpAction>>>
+    export type RequestFounderMcpActionMutationBody = BodyType<FounderMcpActionInput>
+    export type RequestFounderMcpActionMutationError = ErrorType<unknown>
+    export type RequestFounderMcpActionMutationVariables = {data: BodyType<FounderMcpActionInput>}
+
+    export const useRequestFounderMcpAction = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestFounderMcpAction>>, TError,RequestFounderMcpActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestFounderMcpAction>>,
+        TError,
+        RequestFounderMcpActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestFounderMcpActionMutationOptions(options), queryClient);
+    }
 
 export const getGetFounderProgrammeRepliesUrl = (programme: 'affiliate' | 'business',
     id: number,) => {

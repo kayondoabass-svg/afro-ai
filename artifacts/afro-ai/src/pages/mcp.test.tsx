@@ -188,7 +188,7 @@ describe("scope, outage and billing adjustments", () => {
 
   it("describes exact scopes and warns that write checkouts need owner approval", async () => {
     const { SCOPE_INFO } = await import("@/lib/mcp");
-    expect(Object.keys(SCOPE_INFO).sort()).toEqual(["auth:read", "auth:write", "chatbots:read", "chatbots:test", "chatbots:write", "ussd:read", "ussd:test", "ussd:write"]);
+    expect(Object.keys(SCOPE_INFO).sort()).toEqual(["auth:read", "auth:write", "chatbots:read", "chatbots:test", "chatbots:write", "founder:draft", "founder:read", "founder:reply", "ussd:read", "ussd:test", "ussd:write"]);
     expect(SCOPE_INFO["chatbots:write"].detail).toMatch(/Nothing is charged automatically/);
     expect(SCOPE_INFO["ussd:test"].detail).toMatch(/approval/);
   });

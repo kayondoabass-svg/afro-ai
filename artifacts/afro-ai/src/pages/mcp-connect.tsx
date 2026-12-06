@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import {
   MCP_PRODUCTS, PRODUCT_LABEL, apiErrorMessage, apiErrorStatus, callbackHost, describeScope,
-  emptySelection, isExpired, ownerKey, safeCallbackUrl, useMcpOwnerReset, type McpProduct,
+  emptySelection, isExpired, isFounderScope, ownerKey, safeCallbackUrl, useMcpOwnerReset, type McpProduct,
 } from "@/lib/mcp";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,7 +63,7 @@ export default function McpConnectPage() {
   const isProductChat = data.clientName === "Afro AI Chat";
   const ownerLabel = user?.email || [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Signed-in Afro AI account";
   const host = callbackHost(data.redirectUri);
-  const anyResource = MCP_PRODUCTS.some(p => sel[p].length) || sel.create.length > 0;
+  const anyResource = MCP_PRODUCTS.some(p => sel[p].length) || sel.create.length > 0 || scopes.some(isFounderScope);
 
   return shell(
     <>

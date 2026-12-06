@@ -6,6 +6,7 @@ import { addAuthDomain, createAuthProject, createProduct, knowledgeMetadata, noC
   presentProduct, productEntitlements, saveChatbotKnowledge, selectedProducts, testProductAi,
   updateAuthProject, updateProduct, verifyAuthDomain, planProduct } from "./product-services";
 import { offers, quotePackage, approvedCheckout } from "./billing";
+import { FOUNDER_TOOLS } from "./founder-tools";
 
 export type ToolContext = { grant: McpGrant; origin: string; operationId: string };
 export type ToolSpec = {
@@ -41,6 +42,7 @@ const free = () => "No charge. No AI request or external customer communication.
 const write = () => "Changes only this selected product configuration. No charge and no provider inference.";
 const createImpact = () => "Creates this one project under your existing package allowance and shares it with the requesting connection. Other future projects are not shared. No charge or AI request.";
 const TOOLS: ToolSpec[] = [
+  ...FOUNDER_TOOLS,
   definition("auth","read",{name:"auth_list_projects",description:"List only Auth projects explicitly shared with this connection.",schema:z.object({}).strict(),approval:false,impact:free,
     run:async(_,c)=>({projects:await selectedProducts(c.grant,"auth"),entitlement:await productEntitlements(c.grant.owner_id,"auth")})}),
   definition("auth","read",{name:"auth_get_project",description:"Read an owned Auth project's origins, verified domain status, revision and setup requirements; never private keys or end-user records.",schema:z.object({projectId}).strict(),idField:"projectId",approval:false,impact:free,

@@ -182,6 +182,13 @@ export interface McpResources {
   errors?: string[];
 }
 
+export interface FounderMcpActionInput {
+  tool: string;
+  /** @maxLength 16000 */
+  argsJson: string;
+  idempotencyKey: string;
+}
+
 export type McpSelectionCreateItem = typeof McpSelectionCreateItem[keyof typeof McpSelectionCreateItem];
 
 
@@ -214,6 +221,7 @@ export interface McpConnection {
 export interface ProductChatConnectInput {
   /** @minimum 1 */
   conversationId?: number;
+  founder?: boolean;
 }
 
 export interface ProductChatConsentLink {
@@ -267,7 +275,7 @@ export interface McpConsent {
 
 export interface McpConsentDecision {
   approve: boolean;
-  /** @maxItems 9 */
+  /** @maxItems 12 */
   scopes: string[];
   resources: McpSelection;
 }

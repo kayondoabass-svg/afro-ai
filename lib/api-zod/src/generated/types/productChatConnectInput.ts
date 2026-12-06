@@ -9,4 +9,5 @@
 export interface ProductChatConnectInput {
   /** @minimum 1 */
   conversationId?: number;
+  founder?: boolean;
 }
