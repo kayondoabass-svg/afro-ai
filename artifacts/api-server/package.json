@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx --tsconfig ../../tsconfig.legacy.json workspace-dev.mjs",
+    "dev": "node workspace-launch.mjs",
     "build": "node workspace-build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

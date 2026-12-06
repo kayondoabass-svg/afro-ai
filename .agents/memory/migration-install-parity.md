@@ -100,3 +100,6 @@ otherwise listening API; the production logger did not use that transport.
 **How to apply:** Exercise the managed development entry point as well as the
 production bundle before adding worker-backed logging or tooling. Check inherited
 loader configuration and avoid importing an unused transport just for diagnostics.
+Resolve loader configuration absolutely before starting the loader whenever a
+legacy runner changes directories; correct package-relative config paths can
+still become invalid in inherited worker environments.
