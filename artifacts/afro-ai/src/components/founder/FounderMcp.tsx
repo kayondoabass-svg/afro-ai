@@ -189,10 +189,10 @@ export default function FounderMcp({ mode = false, onModeChange }: { mode?: bool
   const liveLabel = { connected: "Live", reconnecting: "Reconnecting", polling: "Polling every 15s" }[live];
 
   return (
-    <section className="max-w-2xl mx-auto space-y-4 py-2" data-testid="founder-mcp">
+    <section className="min-w-0 max-w-2xl mx-auto space-y-4 py-2 break-words" data-testid="founder-mcp">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.22em] text-primary font-semibold">Founder assistant access</p>
+          <p className="text-[10px] leading-normal uppercase tracking-[0.22em] text-primary font-semibold">Founder assistant access</p>
           <h3 className="font-serif text-lg font-semibold">Programme replies through MCP</h3>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="status-founder-live">
@@ -211,20 +211,20 @@ export default function FounderMcp({ mode = false, onModeChange }: { mode?: bool
           </div>
           {needsReconnect && <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="text-reconnect-needed">This connection was granted without founder permissions. Reconnect and tick them explicitly; access is never upgraded automatically.</p>}
           <ul className="grid gap-1 text-xs text-muted-foreground">
-            <li><strong className="text-foreground">founder:read</strong> applicant name, email and status, plus email history for the selected application only. Contains personal data. Never your whole Gmail.</li>
-            <li><strong className="text-foreground">founder:draft</strong> draft changes, each approved by you.</li>
-            <li><strong className="text-foreground">founder:reply</strong> exact reviewed sends. Cannot approve or reject applications.</li>
+            <li><strong className="text-foreground">Read applications:</strong> applicant name, email and status, plus email history for the selected application only. Contains personal data. Never your whole Gmail.</li>
+            <li><strong className="text-foreground">Draft replies:</strong> draft changes, each approved by you.</li>
+            <li><strong className="text-foreground">Send approved replies:</strong> exact reviewed sends. Cannot approve or reject applications.</li>
           </ul>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={startConnect} disabled={connect.isPending} data-testid="button-founder-connect">
+            <Button size="sm" className="h-auto min-h-10 w-full whitespace-normal justify-center sm:w-auto" onClick={startConnect} disabled={connect.isPending} data-testid="button-founder-connect">
               <Link2 className="h-3.5 w-3.5 mr-1" />{connected ? "Reconnect and choose permissions" : "Connect founder access"}</Button>
             {connected && <Button size="sm" variant="outline" onClick={revoke} disabled={disconnect.isPending} data-testid="button-founder-revoke">
               <Link2Off className="h-3.5 w-3.5 mr-1" />Revoke</Button>}
           </div>
         </>}
         {onModeChange && <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={mode && eligible} disabled={!eligible} onChange={e => onModeChange(e.target.checked)} data-testid="toggle-founder-mcp-mode" />
-          <span>Ask the command chat to use founder services<span className="block text-xs text-muted-foreground">{eligible ? "Chat messages can propose reviewed actions. Attachments and surgery are off while this is on." : "Needs an active connection with founder permissions."}</span></span>
+          <input type="checkbox" className="mt-1 shrink-0" checked={mode && eligible} disabled={!eligible} onChange={e => onModeChange(e.target.checked)} data-testid="toggle-founder-mcp-mode" />
+          <span className="min-w-0">Ask the command chat to use founder services<span className="block text-xs text-muted-foreground">{eligible ? "Chat messages can propose reviewed actions. Attachments and surgery are off while this is on." : "Needs an active connection with founder permissions."}</span></span>
         </label>}
         <p className="flex items-start gap-2 rounded-md border border-dashed p-2 text-xs text-muted-foreground" data-testid="text-gmail-not-connected">
           <MailX className="h-3.5 w-3.5 mt-0.5 shrink-0" />Personal Gmail import is not connected. It needs a separate authorization that is not available yet.</p>

@@ -37,6 +37,15 @@ describe("FounderMcp helpers", () => {
     expect(hasFounderReplyScope(["founder:read"])).toBe(false);
     expect(hasFounderReplyScope(["founder:reply"])).toBe(true);
   });
+  it("explains permissions plainly and keeps the mobile connect action wrappable", () => {
+    view();
+    expect(screen.getByText("Read applications:")).toBeInTheDocument();
+    expect(screen.getByText("Draft replies:")).toBeInTheDocument();
+    expect(screen.getByText("Send approved replies:")).toBeInTheDocument();
+    expect(screen.getByTestId("button-founder-connect")).toHaveClass("w-full", "whitespace-normal");
+    expect(screen.getByTestId("text-gmail-not-connected")).toHaveTextContent("not connected");
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
   it("allows exact /admin-command return only", () => {
     const o = "https://a.test";
     expect(safeChatReturnPath("/admin-command", o)).toBe("/admin-command");

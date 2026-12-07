@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import {
   Send,
@@ -655,9 +654,10 @@ export default function AdminCommandPage() {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden min-h-0">
-      <div className={`flex flex-col min-h-0 ${showPreview && previewCode ? "md:w-1/2 md:min-w-[320px]" : "flex-1"} ${mobileView === "preview" && showPreview && previewCode ? "hidden md:flex" : "flex"}`}>
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b bg-card/50">
+    <div className="flex-1 flex overflow-hidden min-h-0 min-w-0">
+      <div className={`flex flex-col min-h-0 min-w-0 ${showPreview && previewCode ? "md:w-1/2 md:min-w-[320px]" : "flex-1"} ${mobileView === "preview" && showPreview && previewCode ? "hidden md:flex" : "flex"}`}>
+        <div className="flex shrink-0 flex-col gap-3 px-4 py-3 border-b bg-card/50 md:flex-row md:flex-wrap md:items-center" data-testid="founder-command-header">
+          <div className="flex min-w-0 flex-1 items-start gap-3 md:min-w-[220px]">
           <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
             <Terminal className="w-4 h-4 text-primary-foreground" />
           </div>
@@ -665,11 +665,13 @@ export default function AdminCommandPage() {
             <h2 className="font-semibold text-sm" data-testid="text-command-title">Founder Command Center</h2>
             <p className="text-xs text-muted-foreground">Type what you want to build or change. AI will generate it instantly.</p>
           </div>
-          <Button size="sm" variant={showMcp ? "default" : "outline"} onClick={() => setShowMcp(v => !v)} data-testid="button-toggle-founder-mcp">
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant={showMcp ? "default" : "outline"} aria-expanded={showMcp || mcpMode} aria-controls="founder-command-content" onClick={() => setShowMcp(v => !v)} data-testid="button-toggle-founder-mcp">
             {mcpMode ? "Services on" : "Services"}
           </Button>
           <Button size="sm" variant="outline" asChild>
-            <a href="/admin-command/keyo-studio" data-testid="link-command-keyo-studio">KEYO Studio runner studio</a>
+            <a href="/admin-command/keyo-studio" data-testid="link-command-keyo-studio">KEYO Studio</a>
           </Button>
           {showPreview && previewCode && (
             <Button size="sm" variant="outline" className="md:hidden gap-1.5 flex-shrink-0" onClick={() => setMobileView("preview")} data-testid="button-switch-to-preview">
@@ -677,10 +679,11 @@ export default function AdminCommandPage() {
               Preview
             </Button>
           )}
+          </div>
         </div>
 
-        <ScrollArea className="flex-1 p-4">
-          <div className="max-w-2xl mx-auto space-y-6">
+        <div id="founder-command-content" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="founder-command-scroll">
+          <div className="max-w-2xl mx-auto space-y-6 px-4 pt-5 pb-8">
             {(showMcp || mcpMode) && <FounderMcp mode={mcpMode} onModeChange={setMcpMode} />}
             {messages.length === 0 && !streamingContent && (
               <div className="text-center py-16 space-y-6">
@@ -752,9 +755,9 @@ export default function AdminCommandPage() {
 
             <div ref={messagesEndRef} />
           </div>
-        </ScrollArea>
+        </div>
 
-        <div className="p-4 border-t bg-card/50">
+        <div className="shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 border-t bg-card/50">
           <div className="max-w-2xl mx-auto space-y-2">
             {pendingAttachments.length > 0 && (
               <div className="flex flex-wrap gap-2 px-1">
@@ -784,7 +787,7 @@ export default function AdminCommandPage() {
                 ))}
               </div>
             )}
-            <div className="flex gap-2">
+            <div className="flex items-end gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -797,6 +800,7 @@ export default function AdminCommandPage() {
               <Button
                 size="icon"
                 variant="ghost"
+                className="h-12 w-10 shrink-0"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isStreaming || isUploading || mcpMode}
                 data-testid="button-admin-attach-file"
@@ -812,8 +816,10 @@ export default function AdminCommandPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Tell me what to build or change..."
-                className="min-h-[48px] max-h-[120px] resize-none flex-1"
+                placeholder="What should I change?"
+                rows={1}
+                aria-label="Tell me what to build or change"
+                className="h-12 min-h-[48px] max-h-[120px] min-w-0 resize-none flex-1 py-3 text-base leading-6"
                 disabled={isStreaming}
                 data-testid="textarea-admin-command"
               />
