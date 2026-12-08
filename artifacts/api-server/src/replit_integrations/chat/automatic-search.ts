@@ -123,13 +123,13 @@ export async function completeWithAutomaticSearch(opts: {
       messages: [...messages], maxTokens: opts.maxTokens, tier: opts.tier, signal,
       onModelFallback: opts.onModelFallback,
       tools: [
+        SEARCH_WEB_TOOL,
+        ...(opts.workspace ? [FILE_SEARCH_TOOL] : []),
+        ...(allowProjectImages ? [PROJECT_IMAGE_TOOL] : []),
         LOAD_SKILL_TOOL,
         LOAD_SKILL_REFERENCE_TOOL,
         LIST_TEMPLATES_TOOL,
         CALCULATE_TOOL,
-        SEARCH_WEB_TOOL,
-        ...(opts.workspace ? [FILE_SEARCH_TOOL] : []),
-        ...(allowProjectImages ? [PROJECT_IMAGE_TOOL] : []),
       ], toolChoice: round === 2 ? "none" : "auto",
     });
     signal.throwIfAborted();
