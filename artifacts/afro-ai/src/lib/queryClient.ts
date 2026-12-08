@@ -13,8 +13,9 @@ const isAuth = (key: readonly unknown[]) => key[0] === "/api/auth/user";
 
 /** No private cache or late response may cross an identity transition. */
 export function replaceAccountCache(user: { id: string } | null, broadcast = true) {
+  const prev = accountId;
   const next = user?.id ?? null;
-  if (next === accountId) return;
+  if (next === prev) return;
   accountId = next;
   generation++;
   void queryClient.cancelQueries({ predicate: query => !isAuth(query.queryKey) });
@@ -22,8 +23,15 @@ export function replaceAccountCache(user: { id: string } | null, broadcast = tru
   queryClient.getMutationCache().clear();
   queryClient.setQueryData(["/api/auth/user"], user);
   listeners.forEach(listener => listener());
-  if (broadcast && !suppressBroadcast && typeof localStorage !== "undefined") {
-    try { localStorage.setItem("afro-account-changed", `${Date.now()}-${Math.random()}`); } catch { /* unavailable storage */ }
+  // Initial hydration in a newly opened tab or popup (prev === undefined) is not
+  // an account switch; broadcasting it would falsely log out the originating tab.
+  if (broadcast && !suppressBroadcast && prev !== undefined && typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(
+        "afro-account-changed",
+        JSON.stringify({ id: next, ts: Date.now(), nonce: Math.random() }),
+      );
+    } catch { /* unavailable storage */ }
   }
   if (broadcast) suppressBroadcast = false;
 }
@@ -31,6 +39,15 @@ export function replaceAccountCache(user: { id: string } | null, broadcast = tru
 if (typeof window !== "undefined") {
   window.addEventListener("storage", event => {
     if (event.key !== "afro-account-changed") return;
+    // Ignore broadcasts that confirm the same account already active in this tab.
+    if (event.newValue) {
+      try {
+        const parsed = JSON.parse(event.newValue) as { id?: string | null };
+        if (parsed && "id" in parsed && parsed.id !== null && parsed.id === accountId) {
+          return;
+        }
+      } catch { /* legacy or non-JSON signal: treat as an account change */ }
+    }
     suppressBroadcast = true;
     replaceAccountCache(null, false);
     void queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });

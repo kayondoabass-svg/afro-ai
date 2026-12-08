@@ -50,6 +50,35 @@ describe("private caches follow the signed-in identity", () => {
     expect(queryClient.getQueryData(["/api/payments"])).toBeUndefined();
     expect(queryClient.getQueryData(["/api/auth/user"])).toBeNull();
   });
+  it("does not log out this tab when another tab or popup confirms the same account", () => {
+    replaceAccountCache({ id: "customer-a" }, false);
+    queryClient.setQueryData(["/api/payments"], [{ id: 1 }]);
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: "afro-account-changed",
+      newValue: JSON.stringify({ id: "customer-a", ts: Date.now() }),
+    }));
+    expect(queryClient.getQueryData(["/api/payments"])).toEqual([{ id: 1 }]);
+    expect(queryClient.getQueryData(["/api/auth/user"])).toEqual({ id: "customer-a" });
+  });
+  it("still clears local private state when another tab logs out or switches accounts", () => {
+    replaceAccountCache({ id: "customer-a" }, false);
+    queryClient.setQueryData(["/api/payments"], [{ id: 1 }]);
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: "afro-account-changed",
+      newValue: JSON.stringify({ id: null, ts: Date.now() }),
+    }));
+    expect(queryClient.getQueryData(["/api/payments"])).toBeUndefined();
+    expect(queryClient.getQueryData(["/api/auth/user"])).toBeNull();
+
+    replaceAccountCache({ id: "customer-a" }, false);
+    queryClient.setQueryData(["/api/payments"], [{ id: 2 }]);
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: "afro-account-changed",
+      newValue: JSON.stringify({ id: "customer-b", ts: Date.now() }),
+    }));
+    expect(queryClient.getQueryData(["/api/payments"])).toBeUndefined();
+    expect(queryClient.getQueryData(["/api/auth/user"])).toBeNull();
+  });
   it("prevents late mutation callbacks from writing one account's result into another account", async () => {
     replaceAccountCache({ id: "customer-a" }, false);
     let finish!: (value: object) => void;

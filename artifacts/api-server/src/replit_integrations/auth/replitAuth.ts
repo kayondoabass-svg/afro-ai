@@ -225,12 +225,18 @@ export async function setupAuth(app: Express) {
 
 export const FOUNDER_EMAIL = "kayondoabass@gmail.com";
 
-export const isSignedIn: RequestHandler = async (req, res, next) => {
+export const isSignedIn: RequestHandler = async (req: any, res, next) => {
+  if (req.authUnavailable) {
+    return res.status(503).json({ message: "Session verification is temporarily unavailable. Please try again." });
+  }
   if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
   return next();
 };
 
 export const isAuthenticated: RequestHandler = async (req: any, res, next) => {
+  if (req.authUnavailable) {
+    return res.status(503).json({ message: "Session verification is temporarily unavailable. Please try again." });
+  }
   if (!req.isAuthenticated?.()) return res.status(401).json({ message: "Unauthorized" });
   try {
     const user = await authStorage.getUser(req.user?.claims?.sub);

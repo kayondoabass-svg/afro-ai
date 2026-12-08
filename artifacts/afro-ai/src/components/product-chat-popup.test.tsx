@@ -107,4 +107,23 @@ describe("first-party service consent popup", () => {
     expect(screen.queryByTestId("text-services-connection-result")).toBeNull();
     expect(m.popup.close).not.toHaveBeenCalled();
   });
+
+  it("navigates in the same window in standalone PWA mode to preserve the session cookie", () => {
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, origin: originalLocation.origin, assign },
+    });
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId("button-connect-services"));
+      expect(window.open).not.toHaveBeenCalled();
+      expect(assign).toHaveBeenCalledWith(`${originalLocation.origin}/authorize?request=consent`);
+    } finally {
+      Object.defineProperty(navigator, "standalone", { configurable: true, value: undefined });
+      Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+    }
+  });
 });

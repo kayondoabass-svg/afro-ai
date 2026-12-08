@@ -109,7 +109,12 @@ export default function FounderMcp({ mode = false, onModeChange }: { mode?: bool
 
   const startConnect = async () => {
     setErr(""); setMsg("");
-    const popup = openCenteredPopup();
+    const standalone =
+      typeof window !== "undefined" && (
+        window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
+        (navigator as { standalone?: boolean }).standalone === true
+      );
+    const popup = standalone ? null : openCenteredPopup();
     popupRef.current = popup;
     try {
       const { redirectUrl } = await connect.mutateAsync({ data: { founder: true } });

@@ -35,7 +35,15 @@ export function cfAuthBridge(): RequestHandler {
       // Already authenticated by Passport? Leave it alone.
       if (typeof req.isAuthenticated === "function" && req.isAuthenticated()) {
         const user = req.user as any;
-        if (await validDeviceSession(user.sid, user.claims?.sub)) return next();
+        try {
+          if (await validDeviceSession(user.sid, user.claims?.sub)) return next();
+        } catch (sessionErr: any) {
+          (req as any).user = undefined;
+          (req as any).authUnavailable = true;
+          req.isAuthenticated = (() => false) as typeof req.isAuthenticated;
+          console.warn("[cfBridge] device session lookup unavailable:", sessionErr?.message || sessionErr);
+          return next();
+        }
         (req as any).user = undefined;
         req.isAuthenticated = (() => false) as typeof req.isAuthenticated;
       }
@@ -56,7 +64,18 @@ export function cfAuthBridge(): RequestHandler {
       const payload = await verifyPlatformSession(token, enc.encode(secret));
       const claims = payload as unknown as CfClaims;
       if (!claims.sub) return next();
-      if (!await validDeviceSession(payload.sid, claims.sub)) return next();
+      try {
+        if (!await validDeviceSession(payload.sid, claims.sub)) return next();
+      } catch (sessionErr: any) {
+        // JWT signature and expiry are valid, but D1 session verification is
+        // temporarily unreachable. Fail closed (stay unauthenticated) and mark
+        // authUnavailable so auth guards return 503 instead of a false 401 logout.
+        (req as any).user = undefined;
+        (req as any).authUnavailable = true;
+        req.isAuthenticated = (() => false) as typeof req.isAuthenticated;
+        console.warn("[cfBridge] device session lookup unavailable:", sessionErr?.message || sessionErr);
+        return next();
+      }
 
       // Lazy mirror into Postgres. authStorage.upsertUser dedupes by email
       // (so an existing Postgres row for the same email gets reused, even

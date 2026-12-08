@@ -93,10 +93,13 @@ async function logout(): Promise<void> {
 
 export function useAuth() {
   const queryClient = useQueryClient();
-  const { data: user, isLoading } = useQuery<User | null>({
+  const { data: user, isLoading, isError, refetch } = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     queryFn: fetchUser,
-    retry: false,
+    // 401 returns null cleanly without throwing; retry once only on transient
+    // 5xx/network errors so a brief outage doesn't look like a logout.
+    retry: 1,
+    retryDelay: 800,
     staleTime: 1000 * 60 * 5, // 5 minutes
     refetchInterval: 30_000,
     refetchOnWindowFocus: "always",
@@ -113,6 +116,8 @@ export function useAuth() {
   return {
     user,
     isLoading,
+    isError,
+    refetch,
     isAuthenticated: !!user,
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,

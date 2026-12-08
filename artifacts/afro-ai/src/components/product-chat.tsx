@@ -232,9 +232,41 @@ export function ProductServicesPanel({ owner, conversationId, active, disabled, 
   const accounts = parseSnapshot(conn.data?.snapshotJson);
   const connected = !!conn.data?.connected;
 
+  const isStandalonePwa = () =>
+    typeof window !== "undefined" && (
+      window.matchMedia?.("(display-mode: standalone)")?.matches === true ||
+      (navigator as { standalone?: boolean }).standalone === true
+    );
+
   const start = () => {
     setErr("");
     setConnectionMessage("");
+    // In installed iOS/mobile PWAs, window.open launches an isolated in-app
+    // browser with a separate cookie jar (losing the PWA session). Stay in the
+    // same window so the consent flow keeps the active session cookie.
+    if (isStandalonePwa()) {
+      setPopupWaiting(true);
+      const asOwner = owner;
+      connect.mutate({ data: conversationId && conversationId > 0 ? { conversationId } : {} }, {
+        onSuccess: res => {
+          if (ownerRef.current !== asOwner) return;
+          const url = sameOriginUrl(res.redirectUrl);
+          if (!url) {
+            setPopupWaiting(false);
+            setErr("The approval link did not point to Afro AI, so it was not opened.");
+            return;
+          }
+          window.location.assign(url);
+        },
+        onError: e => {
+          if (ownerRef.current === asOwner) {
+            setPopupWaiting(false);
+            setErr(apiErrorMessage(e, "Could not start the connection."));
+          }
+        },
+      });
+      return;
+    }
     const popup = window.open(
       "about:blank",
       "AfroAiServiceConsent",

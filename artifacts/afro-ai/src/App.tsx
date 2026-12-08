@@ -1,5 +1,5 @@
 import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from "wouter";
-import { useEffect, lazy, Suspense } from "react";
+import { useEffect, useLayoutEffect, lazy, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -357,24 +357,26 @@ function isAuthRequiredPath(p: string): boolean {
 }
 
 /**
- * Renders <Redirect to="/login" /> after persisting the original destination
- * in sessionStorage. Doing the write inside an effect (instead of inline
- * during render) keeps things clean under React StrictMode / concurrent
- * rendering, where the render fn can run more than once for a single commit.
+ * Persists the original destination in sessionStorage synchronously in
+ * useLayoutEffect BEFORE navigating to /login. Using <Redirect /> alongside
+ * useEffect previously raced because wouter's <Redirect /> navigates inside
+ * useLayoutEffect and could unmount this guard before sessionStorage was written.
  */
 function LoginRedirectGuard({ from }: { from: string }) {
-  useEffect(() => {
+  const [, navigate] = useLocation();
+  useLayoutEffect(() => {
     try {
       sessionStorage.setItem("after_login_redirect", from);
     } catch {
       /* sessionStorage unavailable (private mode etc.) — proceed anyway */
     }
-  }, [from]);
-  return <Redirect to="/login" />;
+    navigate("/login", { replace: true });
+  }, [from, navigate]);
+  return null;
 }
 
 function AppRouter() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isError, refetch } = useAuth();
   const [location, navigate] = useLocation();
   const { toast } = useToast();
 
@@ -549,8 +551,35 @@ function AppRouter() {
     // Send them to /login and remember where they were trying to go so they
     // bounce back into the right page after signing in.
     if (isAuthRequiredPath(location)) {
-      // Capture the full browser URL before <Redirect> changes pathname/search.
-      // Its layout effect can run before this guard's useEffect.
+      if (isError) {
+        return (
+          <div className="min-h-screen bg-background flex items-center justify-center px-4">
+            <div className="max-w-sm w-full rounded-xl border border-border bg-card p-6 text-center space-y-4">
+              <h1 className="text-lg font-semibold">Couldn&apos;t verify your session</h1>
+              <p className="text-sm text-muted-foreground">
+                We had trouble reaching the session service. Your session may still be active—try again before signing in again.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/login")}
+                  className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium hover:bg-accent"
+                >
+                  Sign in
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+      // Capture the full browser URL before navigating to /login.
       const returnTo = typeof window !== "undefined"
         ? `${window.location.pathname}${window.location.search}`
         : location;
