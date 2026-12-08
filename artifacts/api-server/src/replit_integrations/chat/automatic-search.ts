@@ -8,6 +8,33 @@ import { buildTurnPolicy, invalidBuildAnswer } from "./build-response-policy";
 import { modelInputBound, measuredUsage } from "../../project-workbench/model-metering";
 import { searchProjectImage } from "../../website-assets/service";
 import { websiteVisualBrief } from "../../website-assets/policy";
+import {
+  buildSkillMenuPrompt,
+  loadSkillInstructions,
+  loadSkillReference,
+  LOAD_SKILL_TOOL,
+  LOAD_SKILL_REFERENCE_TOOL,
+} from "../../services/skillLoader";
+import { templateCatalog } from "../../site-harness/service";
+import { calculate } from "../../calculator";
+
+const LIST_TEMPLATES_TOOL = {
+  type: "function",
+  function: {
+    name: "list_templates",
+    description: "List Afro AI's built-in validated starter templates and curated design presets.",
+    parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+};
+
+const CALCULATE_TOOL = {
+  type: "function",
+  function: {
+    name: "calculate",
+    description: "Compute exact arithmetic using numbers, parentheses, and arithmetic operators.",
+    parameters: { type: "object", properties: { expression: { type: "string", minLength: 1, maxLength: 256 } }, required: ["expression"], additionalProperties: false },
+  },
+};
 
 export const PROJECT_IMAGE_TOOL = {
   type:"function",
@@ -61,11 +88,13 @@ export async function completeWithAutomaticSearch(opts: {
   const latestUser=opts.messages.filter(m=>m.role==="user").at(-1)?.content;
   const visual=websiteVisualBrief(typeof latestUser==="string"?latestUser:"");
   const allowProjectImages=Boolean(opts.workspace&&!opts.buildTurn?.plan&&visual.needsPhotos);
+  const skillMenu = await buildSkillMenuPrompt();
   // Gemini's compatibility endpoint can discard earlier system messages.
   // Keep the builder brief, safety rules and tool policy in one leading message.
   const systemContent = [
     ...opts.messages.filter(message => message.role === "system").map(message => message.content),
     POLICY,
+    ...(skillMenu ? [skillMenu] : []),
     ...(opts.buildTurn ? [buildTurnPolicy(opts.buildTurn.plan, opts.buildTurn.requireHtml)] : []),
   ].join("\n\n");
   const messages: any[] = [
@@ -73,6 +102,8 @@ export async function completeWithAutomaticSearch(opts: {
     ...opts.messages.filter(message => message.role !== "system"),
   ];
   const seen = new Set<string>();
+  const loadedSkills = new Set<string>();
+  const loadedReferences = new Set<string>();
   let completionTokens = 0;
   let executions = 0;
   const complete = async (call: ChatCompleteOptions) => {
@@ -90,7 +121,15 @@ export async function completeWithAutomaticSearch(opts: {
     const result = await complete({
       messages: [...messages], maxTokens: opts.maxTokens, tier: opts.tier, signal,
       onModelFallback: opts.onModelFallback,
-      tools: [SEARCH_WEB_TOOL, ...(opts.workspace ? [FILE_SEARCH_TOOL] : []),...(allowProjectImages?[PROJECT_IMAGE_TOOL]:[])], toolChoice: round === 2 ? "none" : "auto",
+      tools: [
+        LOAD_SKILL_TOOL,
+        LOAD_SKILL_REFERENCE_TOOL,
+        LIST_TEMPLATES_TOOL,
+        CALCULATE_TOOL,
+        SEARCH_WEB_TOOL,
+        ...(opts.workspace ? [FILE_SEARCH_TOOL] : []),
+        ...(allowProjectImages ? [PROJECT_IMAGE_TOOL] : []),
+      ], toolChoice: round === 2 ? "none" : "auto",
     });
     signal.throwIfAborted();
     completionTokens += result.completionTokens ?? 0;
@@ -128,7 +167,52 @@ export async function completeWithAutomaticSearch(opts: {
       seen.add(call.id);
       let output: unknown;
       let query = "";
-      if(call.function?.name==="search_project_images") {
+      if (call.function?.name === "load_skill") {
+        try {
+          const args = JSON.parse(String(call.function.arguments || "{}"));
+          const skillName = typeof args?.skill_name === "string" ? args.skill_name.trim() : "";
+          if (loadedSkills.has(skillName)) {
+            output = { alreadyLoaded: true, name: skillName, note: `Skill '${skillName}' is already loaded in context for this turn.` };
+          } else {
+            output = await loadSkillInstructions(skillName);
+            loadedSkills.add(skillName);
+          }
+        } catch (err: any) {
+          output = { error: err?.message || "Failed to load skill." };
+        }
+      } else if (call.function?.name === "load_skill_reference") {
+        try {
+          const args = JSON.parse(String(call.function.arguments || "{}"));
+          const skillName = typeof args?.skill_name === "string" ? args.skill_name.trim() : "";
+          const refName = typeof args?.reference_name === "string" ? args.reference_name.trim() : "";
+          const refKey = `${skillName}/${refName}`;
+          if (loadedReferences.has(refKey)) {
+            output = { alreadyLoaded: true, skill: skillName, reference: refName, note: `Reference '${refKey}' is already loaded in context for this turn.` };
+          } else {
+            output = await loadSkillReference(skillName, refName);
+            loadedReferences.add(refKey);
+          }
+        } catch (err: any) {
+          output = { error: err?.message || "Failed to load skill reference." };
+        }
+      } else if (call.function?.name === "list_templates") {
+        const catalog = templateCatalog();
+        output = {
+          templates: catalog.templates.map((t: any) => ({ id: t.id, name: t.name, summary: t.summary })),
+          designPresets: catalog.designPresets.map((p: any) => ({ id: p.id, label: p.label })),
+          starterCount: catalog.starters.length,
+        };
+      } else if (call.function?.name === "calculate") {
+        try {
+          const args = JSON.parse(String(call.function.arguments || "{}"));
+          if (typeof args?.expression !== "string" || !args.expression.trim() || args.expression.length > 256) {
+            throw new Error("Invalid expression.");
+          }
+          output = { value: calculate(args.expression.trim()) };
+        } catch {
+          output = { error: "Invalid arithmetic expression." };
+        }
+      } else if(call.function?.name==="search_project_images") {
         try {
           if(!allowProjectImages||!opts.workspace||executions>=4)throw new Error("Image lookup is not available for this turn.");
           if(typeof call.function.arguments!=="string"||call.function.arguments.length>1024)throw new Error("Invalid image lookup arguments.");

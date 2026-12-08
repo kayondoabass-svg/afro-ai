@@ -1,6 +1,6 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
-import { rm, readFile } from "fs/promises";
+import { rm, readFile, cp } from "fs/promises";
 import { buildKeyoRelease } from "../scripts/keyo-release";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -72,6 +72,9 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
+
+  // Bundle modular Agent Skills (.md playbooks + references) alongside dist/index.cjs
+  await cp("artifacts/api-server/src/skills", "dist/skills", { recursive: true });
 }
 
 buildAll().catch((err) => {
