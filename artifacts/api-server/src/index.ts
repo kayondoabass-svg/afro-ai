@@ -5,6 +5,7 @@ initSentry();
 
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
+import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
@@ -38,11 +39,10 @@ import { founderOverview } from "./founder-oversight";
 const app = express();
 app.use(privateResponseCache);
 
-// Required so `req.hostname` reflects the original Host header / X-Forwarded-Host
-// when Express is behind Cloudflare (or any other reverse proxy). Without this,
-// Express only sees the upstream proxy's Host and the www-detection below would
-// silently no-op in production.
-app.set("trust proxy", true);
+// Trust only the configured reverse-proxy hops (Cloudflare + Caddy = 2) rather than
+// blindly trusting every X-Forwarded-For hop, so callers cannot spoof IPs for rate limits.
+const trustProxyHops = Math.max(1, Number(process.env.TRUST_PROXY_HOPS || 2) || 2);
+app.set("trust proxy", trustProxyHops);
 
 // ── www → apex 301 redirect ──────────────────────────────────────────────────
 // Mobile browsers, DNS auto-completion, and various CDN canonicalisation rules
@@ -149,16 +149,49 @@ app.use((req, res, next) => {
   res.status(503).set("Retry-After", "5").send(HOLDING_PAGE);
 });
 
+// Baseline rate limiter across /api/* to absorb floods without affecting normal browsing.
+const globalApiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.path === "/health",
+  message: { message: "Too many requests. Please slow down and try again shortly." },
+});
+app.use("/api", globalApiLimiter);
+
+const jsonVerify = (req: any, _res: any, buf: Buffer) => {
+  req.rawBody = buf;
+};
+// Keep 50 MB body parsing strictly on routes that legitimately accept large HTML,
+// media, or file uploads; default all other routes to 2 MB to limit memory-exhaustion DoS.
+const LARGE_BODY_PATHS = [
+  "/api/publish",
+  "/api/import",
+  "/api/files",
+  "/api/projects",
+  "/api/conversations",
+  "/api/chat",
+  "/api/generate-image",
+  "/api/generate-video",
+  "/api/admin/team",
+  "/api/knowledge",
+  "/api/published-apps",
+  "/api/versions",
+  "/api/media",
+  "/api/attachments",
+];
+app.use(LARGE_BODY_PATHS, express.json({ limit: "50mb", verify: jsonVerify }));
+app.use(LARGE_BODY_PATHS, express.urlencoded({ extended: false, limit: "50mb" }));
+
 app.use(
   express.json({
-    limit: "50mb",
-    verify: (req, _res, buf) => {
-      req.rawBody = buf;
-    },
+    limit: "2mb",
+    verify: jsonVerify,
   }),
 );
 
-app.use(express.urlencoded({ extended: false, limit: "50mb" }));
+app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -453,7 +486,8 @@ httpServer.listen(
 
   app.use((err: any, req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // Never leak internal error messages (SQL, stack details, upstream URLs) on 5xx responses.
+    const message = status >= 500 ? "Internal Server Error" : (err.message || "Request failed");
 
     console.error(`[ERROR] [TraceID: ${req.traceId}]`, err);
 

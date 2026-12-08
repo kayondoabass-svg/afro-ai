@@ -127,11 +127,23 @@ function generateEmbedCode(formId: number, origin: string) {
         fetch(endpoint, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(data) })
           .then(r => r.json())
           .then(function(res) {
-            document.getElementById("af-msg-" + formId).innerHTML = '<p style="color:green;">' + (res.message || "Thank you!") + '</p>';
+            var msgEl = document.getElementById("af-msg-" + formId);
+            if (msgEl) {
+              var p = document.createElement("p");
+              p.style.color = "green";
+              p.textContent = (res && res.message) ? String(res.message) : "Thank you!";
+              msgEl.replaceChildren(p);
+            }
             e.target.reset();
           })
           .catch(function() {
-            document.getElementById("af-msg-" + formId).innerHTML = '<p style="color:red;">Something went wrong. Please try again.</p>';
+            var msgEl = document.getElementById("af-msg-" + formId);
+            if (msgEl) {
+              var p = document.createElement("p");
+              p.style.color = "red";
+              p.textContent = "Something went wrong. Please try again.";
+              msgEl.replaceChildren(p);
+            }
           });
       });
     });

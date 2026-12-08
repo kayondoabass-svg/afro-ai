@@ -98,6 +98,16 @@ import { sendEmail as sendProjectEmail } from "./email-provider";
 import { extractWebsiteHtml } from "@shared/html-extraction";
 import { registerWebsiteAssetRoutes } from "./website-assets/routes";
 import { registerTemplateSiteRoutes } from "./site-harness/routes";
+import { assertPublicUrl, safeFetchPublic, readBoundedText, SsrfBlockedError } from "./ssrf-guard";
+import {
+  pickEmailCampaignUpdate,
+  pickApiIntegrationFields,
+  mergePreservedIntegrationSecrets,
+  maskApiIntegration,
+  pickWebhookFields,
+  mergePreservedWebhookSecret,
+  maskWebhook,
+} from "./payload-sanitizers";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -105,6 +115,30 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many requests, please try again later." },
+});
+
+const importLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many import requests. Please wait a minute." },
+});
+
+const outboundTestLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many test requests. Please wait a minute." },
+});
+
+const ipnLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many IPN requests." },
 });
 
 let uploadDir = process.env.NODE_ENV === "production"
@@ -830,28 +864,33 @@ export async function registerRoutes(
   });
 
   // ============ WEBSITE IMPORT ============
-  app.post("/api/import/url", isAuthenticated, async (req: any, res) => {
+  app.post("/api/import/url", isAuthenticated, importLimiter, async (req: any, res) => {
     try {
       const { url } = req.body;
-      if (!url || !url.startsWith("http")) return res.status(400).json({ message: "Valid URL required (must start with http/https)" });
-      const resp = await fetch(url, {
+      if (!url || typeof url !== "string" || !url.startsWith("http")) {
+        return res.status(400).json({ message: "Valid URL required (must start with http/https)" });
+      }
+      const { response: resp, finalUrl } = await safeFetchPublic(url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; AfroAI/1.0; +https://afroaigroup.com)" },
-        signal: AbortSignal.timeout(12000),
+        allowedPorts: [80, 443],
+        maxRedirects: 5,
+        timeoutMs: 12000,
       });
       if (!resp.ok) throw new Error(`Could not fetch page — server returned ${resp.status}`);
-      let html = await resp.text();
+      let html = await readBoundedText(resp, 2_000_000);
       // Make relative URLs absolute so assets still load in preview
-      const origin = new URL(url).origin;
+      const origin = new URL(finalUrl).origin;
       html = html.replace(/((?:src|href|action)=["'])(\/(?!\/))/gi, `$1${origin}/`);
       // Strip script tags that would break the sandbox
       html = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
-      res.json({ html, sourceUrl: url, title: (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]?.trim() || url });
+      res.json({ html, sourceUrl: finalUrl, title: (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1]?.trim() || finalUrl });
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
       res.status(500).json({ message: e.message });
     }
   });
 
-  app.post("/api/import/zip", isAuthenticated, zipUpload.single("file"), async (req: any, res) => {
+  app.post("/api/import/zip", isAuthenticated, importLimiter, zipUpload.single("file"), async (req: any, res) => {
     try {
       if (!req.file) return res.status(400).json({ message: "No ZIP file uploaded" });
       const AdmZip = (await import("adm-zip")).default;
@@ -2353,7 +2392,7 @@ export async function registerRoutes(
     },
   });
 
-  app.get("/api/pesapal/ipn", async (req, res) => {
+  app.get("/api/pesapal/ipn", ipnLimiter, async (req, res) => {
     try {
       const { OrderTrackingId, OrderMerchantReference, OrderNotificationType } = req.query;
 
@@ -2538,7 +2577,8 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       const campaign = await storage.getEmailCampaign(id);
       if (!campaign || campaign.userId !== req.user.claims.sub) return res.status(404).json({ message: "Campaign not found" });
-      const updated = await storage.updateEmailCampaign(id, req.body);
+      const patch = pickEmailCampaignUpdate(req.body);
+      const updated = await storage.updateEmailCampaign(id, patch);
       res.json(updated);
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
@@ -3179,7 +3219,13 @@ export async function registerRoutes(
             const sig = crypto.createHmac("sha256", hook.secret).update(body).digest("hex");
             headers["X-Afroai-Signature"] = `sha256=${sig}`;
           }
-          const result = await fetch(hook.url, { method: "POST", headers, body, signal: AbortSignal.timeout(10000) });
+          const { response: result } = await safeFetchPublic(hook.url, {
+            method: "POST",
+            headers,
+            body,
+            maxRedirects: 3,
+            timeoutMs: 10000,
+          });
           await storage.updateWebhook(hook.id, { lastTriggeredAt: new Date(), lastStatus: result.status });
         } catch {}
       }
@@ -3188,14 +3234,33 @@ export async function registerRoutes(
 
   // ============ API INTEGRATIONS ============
   app.get("/api/integrations", isAuthenticated, async (req: any, res) => {
-    try { res.json(await storage.getApiIntegrations(req.user.claims.sub)); } catch (e: any) { res.status(500).json({ message: e.message }); }
+    try {
+      const rows = await storage.getApiIntegrations(req.user.claims.sub);
+      res.json(rows.map(maskApiIntegration));
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/integrations", isAuthenticated, async (req: any, res) => {
     try {
-      const created = await storage.createApiIntegration({ ...req.body, userId: req.user.claims.sub });
-      res.json(created);
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+      const fields = pickApiIntegrationFields(req.body);
+      if (!fields.name || !fields.baseUrl) {
+        return res.status(400).json({ message: "Name and baseUrl are required" });
+      }
+      await assertPublicUrl(fields.baseUrl);
+      if (fields.authConfig) {
+        try {
+          const cfg = JSON.parse(fields.authConfig);
+          if (cfg?.tokenUrl) await assertPublicUrl(String(cfg.tokenUrl));
+        } catch (err: any) {
+          if (err instanceof SsrfBlockedError) throw err;
+        }
+      }
+      const created = await storage.createApiIntegration({ ...fields, userId: req.user.claims.sub } as any);
+      res.json(maskApiIntegration(created));
+    } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.patch("/api/integrations/:id", isAuthenticated, async (req: any, res) => {
@@ -3203,8 +3268,22 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       const existing = await storage.getApiIntegration(id);
       if (!existing || existing.userId !== req.user.claims.sub) return res.status(404).json({ message: "Not found" });
-      res.json(await storage.updateApiIntegration(id, req.body));
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+      const fields = mergePreservedIntegrationSecrets(pickApiIntegrationFields(req.body), existing);
+      if (fields.baseUrl) await assertPublicUrl(fields.baseUrl);
+      if (fields.authConfig) {
+        try {
+          const cfg = JSON.parse(fields.authConfig);
+          if (cfg?.tokenUrl) await assertPublicUrl(String(cfg.tokenUrl));
+        } catch (err: any) {
+          if (err instanceof SsrfBlockedError) throw err;
+        }
+      }
+      const updated = await storage.updateApiIntegration(id, fields);
+      res.json(updated ? maskApiIntegration(updated) : updated);
+    } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.delete("/api/integrations/:id", isAuthenticated, async (req: any, res) => {
@@ -3217,11 +3296,12 @@ export async function registerRoutes(
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.post("/api/integrations/:id/test", isAuthenticated, async (req: any, res) => {
+  app.post("/api/integrations/:id/test", isAuthenticated, outboundTestLimiter, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const integration = await storage.getApiIntegration(id);
       if (!integration || integration.userId !== req.user.claims.sub) return res.status(404).json({ message: "Not found" });
+      await assertPublicUrl(integration.baseUrl);
       const headers: Record<string, string> = {};
       if (integration.headers) { try { Object.assign(headers, JSON.parse(integration.headers)); } catch {} }
       const authCfg = integration.authConfig ? (() => { try { return JSON.parse(integration.authConfig!); } catch { return {}; } })() : {};
@@ -3235,15 +3315,17 @@ export async function registerRoutes(
       } else if (integration.authType === "customtoken" && integration.authKey && integration.authValue) {
         headers[integration.authKey] = integration.authValue;
       } else if (integration.authType === "oauth2" && authCfg.tokenUrl && authCfg.clientId && authCfg.clientSecret) {
-        const tokenRes = await fetch(authCfg.tokenUrl, {
+        const { response: tokenRes } = await safeFetchPublic(authCfg.tokenUrl, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ grant_type: "client_credentials", client_id: authCfg.clientId, client_secret: authCfg.clientSecret, ...(authCfg.scope ? { scope: authCfg.scope } : {}) }),
-          signal: AbortSignal.timeout(8000),
+          maxRedirects: 3,
+          timeoutMs: 8000,
         });
-        const tokenData = await tokenRes.json();
+        const tokenText = await readBoundedText(tokenRes, 256_000);
+        const tokenData = JSON.parse(tokenText);
         if (tokenData.access_token) headers["Authorization"] = `Bearer ${tokenData.access_token}`;
-        else throw new Error(`OAuth2 token error: ${JSON.stringify(tokenData)}`);
+        else throw new Error(`OAuth2 token error: ${tokenRes.status}`);
       } else if (integration.authType === "hmac" && integration.authKey && authCfg.secret) {
         const { createHmac } = await import("crypto");
         const ts = Date.now().toString();
@@ -3264,7 +3346,11 @@ export async function registerRoutes(
       } else if (integration.authType === "digest" && integration.authValue) {
         const [digestUser, ...restParts] = integration.authValue.split(":");
         const digestPass = restParts.join(":");
-        const challengeRes = await fetch(integration.baseUrl, { method: integration.method, signal: AbortSignal.timeout(5000) });
+        const { response: challengeRes } = await safeFetchPublic(integration.baseUrl, {
+          method: integration.method,
+          maxRedirects: 3,
+          timeoutMs: 5000,
+        });
         const wwwAuth = challengeRes.headers.get("www-authenticate") || "";
         const realmMatch = wwwAuth.match(/realm="([^"]+)"/);
         const nonceMatch = wwwAuth.match(/nonce="([^"]+)"/);
@@ -3282,18 +3368,23 @@ export async function registerRoutes(
       const start = Date.now();
       const isBodyMethod = ["POST","PUT","PATCH"].includes(integration.method);
       if (isBodyMethod) headers["Content-Type"] = "application/json";
-      const testRes = await fetch(integration.baseUrl, {
+      const { response: testRes } = await safeFetchPublic(integration.baseUrl, {
         method: integration.method,
         headers,
         ...(isBodyMethod ? { body: JSON.stringify(req.body.body || {}) } : {}),
-        signal: AbortSignal.timeout(10000),
+        maxRedirects: 3,
+        timeoutMs: 10000,
       });
       const elapsed = Date.now() - start;
       const ct = testRes.headers.get("content-type") || "";
-      const responseBody = ct.includes("application/json") ? await testRes.json() : await testRes.text();
+      const rawText = await readBoundedText(testRes, 1_000_000);
+      const responseBody = ct.includes("application/json")
+        ? (() => { try { return JSON.parse(rawText); } catch { return rawText; } })()
+        : rawText;
       await storage.updateApiIntegration(id, { lastTestedAt: new Date(), lastTestStatus: testRes.status });
       res.json({ status: testRes.status, elapsed, body: responseBody, headers: Object.fromEntries(testRes.headers.entries()) });
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
       try { await storage.updateApiIntegration(parseInt(req.params.id), { lastTestStatus: 0 }); } catch {}
       res.status(500).json({ message: e.message });
     }
@@ -3331,14 +3422,25 @@ export async function registerRoutes(
 
   // ============ WEBHOOKS ============
   app.get("/api/webhooks", isAuthenticated, async (req: any, res) => {
-    try { res.json(await storage.getWebhooks(req.user.claims.sub)); } catch (e: any) { res.status(500).json({ message: e.message }); }
+    try {
+      const hooks = await storage.getWebhooks(req.user.claims.sub);
+      res.json(hooks.map(maskWebhook));
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
   app.post("/api/webhooks", isAuthenticated, async (req: any, res) => {
     try {
-      const created = await storage.createWebhook({ ...req.body, userId: req.user.claims.sub });
-      res.json(created);
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+      const fields = pickWebhookFields(req.body);
+      if (!fields.name || !fields.url) {
+        return res.status(400).json({ message: "Name and URL are required" });
+      }
+      await assertPublicUrl(fields.url);
+      const created = await storage.createWebhook({ ...fields, userId: req.user.claims.sub } as any);
+      res.json(maskWebhook(created));
+    } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.patch("/api/webhooks/:id", isAuthenticated, async (req: any, res) => {
@@ -3346,8 +3448,14 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       const existing = await storage.getWebhook(id);
       if (!existing || existing.userId !== req.user.claims.sub) return res.status(404).json({ message: "Not found" });
-      res.json(await storage.updateWebhook(id, req.body));
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+      const fields = mergePreservedWebhookSecret(pickWebhookFields(req.body), existing);
+      if (fields.url) await assertPublicUrl(fields.url);
+      const updated = await storage.updateWebhook(id, fields);
+      res.json(updated ? maskWebhook(updated) : updated);
+    } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
+      res.status(500).json({ message: e.message });
+    }
   });
 
   app.delete("/api/webhooks/:id", isAuthenticated, async (req: any, res) => {
@@ -3360,7 +3468,7 @@ export async function registerRoutes(
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
-  app.post("/api/webhooks/:id/test", isAuthenticated, async (req: any, res) => {
+  app.post("/api/webhooks/:id/test", isAuthenticated, outboundTestLimiter, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const hook = await storage.getWebhook(id);
@@ -3371,10 +3479,19 @@ export async function registerRoutes(
         const sig = crypto.createHmac("sha256", hook.secret).update(body).digest("hex");
         headers["X-Afroai-Signature"] = `sha256=${sig}`;
       }
-      const testRes = await fetch(hook.url, { method: "POST", headers, body, signal: AbortSignal.timeout(10000) });
+      const { response: testRes } = await safeFetchPublic(hook.url, {
+        method: "POST",
+        headers,
+        body,
+        maxRedirects: 3,
+        timeoutMs: 10000,
+      });
       await storage.updateWebhook(id, { lastTriggeredAt: new Date(), lastStatus: testRes.status });
       res.json({ status: testRes.status, ok: testRes.ok });
-    } catch (e: any) { res.status(500).json({ message: e.message }); }
+    } catch (e: any) {
+      if (e instanceof SsrfBlockedError) return res.status(400).json({ message: e.message });
+      res.status(500).json({ message: e.message });
+    }
   });
 
   // ============ APP SEO ============

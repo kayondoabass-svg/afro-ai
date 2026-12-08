@@ -6,10 +6,13 @@ import path from "path";
 import fs from "fs/promises";
 import { constants as fsConstants } from "fs";
 import { spawn } from "child_process";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { db } from "./db";
 import { isAuthenticated, isFounder } from "./replit_integrations/auth";
+import { isFounderEmail } from "./founder-access";
+import { storage } from "./storage";
 import { vibeSteps, vibeFileRefs } from "@shared/models/vibe";
-import { messages, appVersions } from "@shared/models/chat";
+import { conversations, messages, appVersions } from "@shared/models/chat";
 import { eq, asc, desc } from "drizzle-orm";
 
 const PROJECT_ROOT = process.cwd();
@@ -144,29 +147,57 @@ export function registerVibeRoutes(app: Express): void {
     }
   });
 
+  async function loadOwnedMessage(req: any, messageIdRaw: string) {
+    const id = parseInt(messageIdRaw, 10);
+    if (!Number.isFinite(id) || id <= 0) return { error: 400 as const, msg: null };
+    const [row] = await db
+      .select({ msg: messages, convUserId: conversations.userId })
+      .from(messages)
+      .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+      .where(eq(messages.id, id));
+    if (!row) return { error: 404 as const, msg: null };
+    const callerId = req.user?.claims?.sub || req.user?.claims?.id;
+    const callerEmail = req.user?.claims?.email;
+    if (row.convUserId !== callerId && !isFounderEmail(callerEmail)) {
+      return { error: 404 as const, msg: null };
+    }
+    return { error: null, msg: row.msg };
+  }
+
+  const vibeTypecheckLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req: any) => req.user?.claims?.sub || ipKeyGenerator(req.ip || "0.0.0.0"),
+    message: { error: "Too many typecheck requests. Please wait a minute." },
+  });
+
   // ---- 2. BUILD LEDGER: parse + persist steps for an assistant message ----
   app.get("/api/vibe/steps/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
-      const id = parseInt(req.params.messageId);
-      const rows = await db.select().from(vibeSteps).where(eq(vibeSteps.messageId, id)).orderBy(asc(vibeSteps.ord));
+      const { error, msg } = await loadOwnedMessage(req, req.params.messageId);
+      if (error || !msg) return res.status(error || 404).json({ error: error === 400 ? "Invalid messageId" : "Message not found" });
+      const rows = await db.select().from(vibeSteps).where(eq(vibeSteps.messageId, msg.id)).orderBy(asc(vibeSteps.ord));
       res.json(rows);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+    } catch (e: any) { res.status(500).json({ error: "Failed to load steps" }); }
   });
 
   app.get("/api/vibe/refs/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
-      const id = parseInt(req.params.messageId);
-      const rows = await db.select().from(vibeFileRefs).where(eq(vibeFileRefs.messageId, id));
+      const { error, msg } = await loadOwnedMessage(req, req.params.messageId);
+      if (error || !msg) return res.status(error || 404).json({ error: error === 400 ? "Invalid messageId" : "Message not found" });
+      const rows = await db.select().from(vibeFileRefs).where(eq(vibeFileRefs.messageId, msg.id));
       res.json(rows);
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+    } catch (e: any) { res.status(500).json({ error: "Failed to load file refs" }); }
   });
 
   // Index a freshly-finished message: extract file/step markers and store them.
   app.post("/api/vibe/index/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
-      const id = parseInt(req.params.messageId);
-      const [msg] = await db.select().from(messages).where(eq(messages.id, id));
-      if (!msg) return res.status(404).json({ error: "Message not found" });
+      const { error, msg } = await loadOwnedMessage(req, req.params.messageId);
+      if (error || !msg) return res.status(error || 404).json({ error: error === 400 ? "Invalid messageId" : "Message not found" });
+      const id = msg.id;
       const text = msg.content || "";
       const steps = extractSteps(text);
       const refs = extractFileRefs(text);
@@ -181,26 +212,31 @@ export function registerVibeRoutes(app: Express): void {
       }
       res.json({ steps: steps.length, refs: refs.length });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      res.status(500).json({ error: "Failed to index message" });
     }
   });
 
-  // ---- 3. SECRETS DETECTOR: scan code, return needed-vs-set vars ----
-  app.post("/api/vibe/scan-secrets", isAuthenticated, async (req: Request, res: Response) => {
+  // ---- 3. SECRETS DETECTOR: scan code against the caller's own saved secrets (never host process.env) ----
+  app.post("/api/vibe/scan-secrets", isAuthenticated, async (req: any, res: Response) => {
     try {
       const code = String(req.body?.code || "");
+      if (code.length > 200_000) return res.status(413).json({ error: "Code snippet too large" });
       if (!code) return res.json({ needed: [], missing: [] });
       const needed = scanForSecrets(code);
-      const missing = needed.filter(v => !process.env[v]);
+      const userId = req.user?.claims?.sub || req.user?.claims?.id;
+      const userSecrets = userId ? await storage.getAppSecrets(userId) : [];
+      const configured = new Set(userSecrets.map((s: any) => String(s.key || "")));
+      const missing = needed.filter(v => !configured.has(v));
       res.json({ needed, missing });
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+    } catch (e: any) { res.status(500).json({ error: "Failed to scan secrets" }); }
   });
 
-  // ---- 4. TYPECHECK: run tsc --noEmit on a snippet ----
-  app.post("/api/vibe/typecheck", isAuthenticated, async (req: Request, res: Response) => {
+  // ---- 4. TYPECHECK: run tsc --noEmit on a bounded snippet ----
+  app.post("/api/vibe/typecheck", isAuthenticated, vibeTypecheckLimiter, async (req: Request, res: Response) => {
     try {
       const code = String(req.body?.code || "");
       const lang = String(req.body?.lang || "ts");
+      if (code.length > 100_000) return res.status(413).json({ error: "Code snippet exceeds 100 KB limit" });
       if (!code) return res.json({ ok: true, errors: [] });
       const ext = lang === "tsx" ? "tsx" : lang === "js" ? "js" : "ts";
       const tmpDir = path.join(PROJECT_ROOT, ".local", "vibe-tc");
@@ -220,16 +256,15 @@ export function registerVibeRoutes(app: Express): void {
       await fs.unlink(tmpFile).catch(() => {});
       const lines = errors.split("\n").filter(l => l.includes("error TS")).slice(0, 20);
       res.json({ ok: lines.length === 0, errors: lines });
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+    } catch (e: any) { res.status(500).json({ error: "Typecheck failed" }); }
   });
 
   // ---- 5. PER-MESSAGE ROLLBACK: restore the app version saved at this message ----
   // Returns the most recent app_version created at-or-before the assistant message timestamp.
   app.post("/api/vibe/rollback/:messageId", isAuthenticated, async (req: Request<{ messageId: string }>, res: Response) => {
     try {
-      const id = parseInt(req.params.messageId);
-      const [msg] = await db.select().from(messages).where(eq(messages.id, id));
-      if (!msg) return res.status(404).json({ error: "Message not found" });
+      const { error, msg } = await loadOwnedMessage(req, req.params.messageId);
+      if (error || !msg) return res.status(error || 404).json({ error: error === 400 ? "Invalid messageId" : "Message not found" });
       // Find the version snapshot whose createdAt <= message.createdAt for this conversation
       const versions = await db.select().from(appVersions)
         .where(eq(appVersions.conversationId, msg.conversationId))
@@ -237,7 +272,7 @@ export function registerVibeRoutes(app: Express): void {
       const target = versions.find(v => new Date(v.createdAt).getTime() <= new Date(msg.createdAt).getTime() + 5000);
       if (!target) return res.status(404).json({ error: "No version snapshot at this point" });
       res.json({ versionId: target.id, label: target.label, html: target.htmlContent, createdAt: target.createdAt });
-    } catch (e: any) { res.status(500).json({ error: e.message }); }
+    } catch (e: any) { res.status(500).json({ error: "Rollback failed" }); }
   });
 }
 
