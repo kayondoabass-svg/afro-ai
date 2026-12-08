@@ -15,7 +15,8 @@ import {
   LOAD_SKILL_TOOL,
   LOAD_SKILL_REFERENCE_TOOL,
 } from "../../services/skillLoader";
-import { templateCatalog } from "../../site-harness/service";
+import { templates as siteTemplates, palettes as sitePalettes } from "@shared/site-harness/catalog";
+import { starterDesigns, designStyleIds } from "@shared/site-harness/designs";
 import { calculate } from "../../calculator";
 
 const LIST_TEMPLATES_TOOL = {
@@ -196,11 +197,13 @@ export async function completeWithAutomaticSearch(opts: {
           output = { error: err?.message || "Failed to load skill reference." };
         }
       } else if (call.function?.name === "list_templates") {
-        const catalog = templateCatalog();
+        const starterIds = Object.keys(starterDesigns);
         output = {
-          templates: catalog.templates.map((t: any) => ({ id: t.id, name: t.name, summary: t.summary })),
-          designPresets: catalog.designPresets.map((p: any) => ({ id: p.id, label: p.label })),
-          starterCount: catalog.starters.length,
+          templates: siteTemplates.map(t => ({ id: t.id, label: t.label, headline: t.headline })),
+          palettes: Object.keys(sitePalettes),
+          designStyles: [...designStyleIds],
+          starters: starterIds.slice(0, 25),
+          starterCount: starterIds.length,
         };
       } else if (call.function?.name === "calculate") {
         try {

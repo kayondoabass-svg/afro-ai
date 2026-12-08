@@ -18,7 +18,8 @@ import {
 } from "./services/skillLoader";
 import { scanProjectSecurity } from "./services/project-security-scanner";
 import { typecheckCodeSnippet } from "./services/project-typecheck";
-import { templateCatalog } from "./site-harness/service";
+import { templates as siteTemplates, palettes as sitePalettes } from "@shared/site-harness/catalog";
+import { starterDesigns, designStyleIds } from "@shared/site-harness/designs";
 import { calculate } from "./calculator";
 
 export const PROJECT_TOOLS_NOTICE = "Project tools only read files, run bounded verification scans/typechecks, and propose text edits. No terminal commands, Git operations or deployment ran. Managed database provisioning and full-stack hosting are deferred. For Workers/Hono+D1 projects, direct the owner to Export to GitHub for a reviewed push, then their own hosting provider. GitHub storage is not backend deployment. Ordinary static websites can still publish on existing afroaigroup.com subdomains. Never claim a full-stack app was published or use static HTML publishing as its deployment. These chat tools cannot push code, provision or delete databases.";
@@ -61,11 +62,13 @@ export function projectToolSession(input: ProjectFile[]) {
       const keys = Object.keys(a);
       if (name === "list_templates") {
         if (keys.length !== 0) throw new Error("list_templates takes no arguments.");
-        const catalog = templateCatalog();
+        const starterIds = Object.keys(starterDesigns);
         return {
-          templates: catalog.templates.map((t: any) => ({ id: t.id, name: t.name, summary: t.summary })),
-          designPresets: catalog.designPresets.map((p: any) => ({ id: p.id, label: p.label })),
-          starterCount: catalog.starters.length,
+          templates: siteTemplates.map(t => ({ id: t.id, label: t.label, headline: t.headline })),
+          palettes: Object.keys(sitePalettes),
+          designStyles: [...designStyleIds],
+          starters: starterIds.slice(0, 25),
+          starterCount: starterIds.length,
         };
       }
       if (name === "scan_project_security") {
