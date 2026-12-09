@@ -300,23 +300,42 @@ httpServer.listen(
   registerFounderInboxSocket(io, pool);
 
   const { randomUUID } = await import("crypto");
-  const { execSync } = await import("child_process");
+  const { execSync, spawn } = await import("child_process");
+  const fsMod = await import("fs");
+  const pathMod = await import("path");
 
-  // ── Build Docker image on startup ──────────────────────────────────────────
+  // ── Verify Docker shell image on startup (never block port binding) ────────
   const DOCKER_IMAGE = "afro-terminal-box";
   let dockerAvailable = false;
 
   try {
     execSync("docker info", { timeout: 5000, stdio: "ignore" });
-    log(`[Shell] Docker daemon detected — building ${DOCKER_IMAGE} image...`, "shell");
-    execSync(
-      `docker build -t ${DOCKER_IMAGE} -f Dockerfile.shell .`,
-      { cwd: process.cwd(), timeout: 120_000, stdio: "pipe" }
-    );
-    dockerAvailable = true;
-    log(`[Shell] ✓ Docker image '${DOCKER_IMAGE}' ready`, "shell");
+    try {
+      execSync(`docker image inspect ${DOCKER_IMAGE}`, { timeout: 5000, stdio: "ignore" });
+      dockerAvailable = true;
+      log(`[Shell] ✓ Docker image '${DOCKER_IMAGE}' ready`, "shell");
+    } catch {
+      log(`[Shell] Docker daemon detected — building ${DOCKER_IMAGE} in background...`, "shell");
+      const dockerfilePath = pathMod.resolve(process.cwd(), "Dockerfile.shell");
+      const buildProc = spawn("docker", ["build", "-t", DOCKER_IMAGE, "-"], {
+        cwd: process.cwd(),
+        stdio: ["pipe", "ignore", "ignore"],
+      });
+      fsMod.createReadStream(dockerfilePath).pipe(buildProc.stdin);
+      buildProc.on("close", (code) => {
+        if (code === 0) {
+          dockerAvailable = true;
+          log(`[Shell] ✓ Docker image '${DOCKER_IMAGE}' ready`, "shell");
+        } else {
+          log(`[Shell] DISABLED — background build of '${DOCKER_IMAGE}' exited with code ${code}`, "shell");
+        }
+      });
+      buildProc.on("error", () => {
+        log("[Shell] DISABLED — Docker image build failed to start", "shell");
+      });
+    }
   } catch {
-    log("[Shell] DISABLED — Docker daemon or shell image unavailable", "shell");
+    log("[Shell] DISABLED — Docker daemon unavailable", "shell");
   }
 
   // Register multi-tenant per-project isolated shell namespace (/project-shell on /shell-ws)
