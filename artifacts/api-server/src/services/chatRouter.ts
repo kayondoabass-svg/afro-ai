@@ -179,9 +179,10 @@ export async function classifyIntent(opts: {
   prompt: string;
   activeContext?: ChatActiveContext;
   forcedIntent?: unknown;
+  defaultFallback?: ChatIntent;
   callClassifierLLM?: (classifierPrompt: string) => Promise<string>;
 }): Promise<ClassifyIntentResult> {
-  const { prompt, activeContext = {}, forcedIntent, callClassifierLLM } = opts;
+  const { prompt, activeContext = {}, forcedIntent, defaultFallback, callClassifierLLM } = opts;
 
   if (isValidChatIntent(forcedIntent)) {
     return {
@@ -238,7 +239,7 @@ export async function classifyIntent(opts: {
       ? "APP_OR_WEBSITE"
       : activeContext.lastIntent === "DOCUMENT_GEN"
         ? "DOCUMENT_GEN"
-        : "GENERAL_CHAT";
+        : defaultFallback ?? "GENERAL_CHAT";
 
   return {
     intent: fallback,

@@ -26,6 +26,7 @@ import { FileTreeSidebar, type ProjectFile } from "@/components/file-tree-sideba
 import { AgentStructuredText } from "@/components/agent-structured-text";
 import { AgentCodeBlock, AgentHtmlPreview } from "@/components/agent-code-block";
 import { AgentSearchButton, AgentSearchContext } from "@/components/agent-search-button";
+import { DocumentExportBar } from "@/components/document-export-bar";
 import { FullstackInfrastructure } from "@/components/fullstack-infrastructure";
 import { ProjectWorkbench } from "@/components/project-workbench";
 import { ProjectEvidencePanel } from "@/components/project-evidence-panel";
@@ -1949,6 +1950,9 @@ function MessageBlock({ msg, onPublish, onSwitchMode, previewBlocked = false }: 
       )}
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
       <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
+      {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
+        <DocumentExportBar content={msg.content} label={msg.intentLabel} />
+      )}
     </div>
   );
 }

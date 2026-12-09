@@ -2175,20 +2175,12 @@ export function registerChatRoutes(app: Express): void {
         routedIntent = await classifyIntent({
           prompt: userContent,
           forcedIntent: req.body?.forcedIntent,
+          defaultFallback: "APP_OR_WEBSITE",
           activeContext: {
             currentRoute: typeof rawActive.currentRoute === "string" ? rawActive.currentRoute : null,
             activeProjectId: conversation.projectId ?? (typeof rawActive.activeProjectId === "number" ? rawActive.activeProjectId : null),
             hasGeneratedCode: Boolean(lastGeneratedCode || rawActive.hasGeneratedCode),
             lastIntent: typeof rawActive.lastIntent === "string" ? (rawActive.lastIntent as ChatIntent) : null,
-          },
-          callClassifierLLM: async (classifierPrompt) => {
-            const { aiChatComplete } = await import("../../ai-chat-provider");
-            const r = await aiChatComplete({
-              tier: "starter",
-              maxTokens: 20,
-              messages: [{ role: "user", content: classifierPrompt }],
-            });
-            return r.text || "GENERAL_CHAT";
           },
         });
         if (!res.destroyed && !res.writableEnded) {
@@ -2196,12 +2188,16 @@ export function registerChatRoutes(app: Express): void {
         }
       }
       const isBuilderIntent = isFounderRequest || routedIntent.intent === "APP_OR_WEBSITE";
+      const blockWebsiteSave =
+        !isFounderRequest &&
+        (routedIntent.intent === "DOCUMENT_GEN" ||
+          routedIntent.intent === "IMAGE_GEN" ||
+          routedIntent.intent === "VIDEO_GEN");
 
-      let contextPrompt = isFounderRequest
-        ? FOUNDER_COMMAND_SYSTEM_PROMPT
-        : isBuilderIntent
-          ? BUILDER_SYSTEM_PROMPT
-          : buildCapabilitySystemPrompt(routedIntent.intent as Exclude<ChatIntent, "APP_OR_WEBSITE">);
+      let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
+      if (!isFounderRequest && !isBuilderIntent) {
+        contextPrompt = buildCapabilitySystemPrompt(routedIntent.intent as Exclude<ChatIntent, "APP_OR_WEBSITE">);
+      }
       let customerProjectName: string | undefined;
       let persistedCustomerBrief = "";
       if (!isFounderRequest && isBuilderIntent) {
@@ -2370,7 +2366,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         // Reject before streaming/saving a bad generated website or version.
         fullResponse = customerNameQuestion(String(rawLanguage || "en"));
       }
-      let validatedWebsiteHtml = isBuilderIntent ? extractWebsiteHtml(fullResponse) : null;
+      let validatedWebsiteHtml = blockWebsiteSave ? null : extractWebsiteHtml(fullResponse);
       if(validatedWebsiteHtml) {
         let owned={assets:[] as any[],data:new Map<string,string>()};
         try {owned=await projectImageData(userId,String(conversationId));} catch {}
@@ -2399,7 +2395,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         const extracted = validatedWebsiteHtml;
         const detectedVia = "shared-html-extraction";
 
-        if (isBuilderIntent && extracted && extracted.length > 50 && (isFounderRequest || !buildTurn.plan)) {
+        if (!blockWebsiteSave && extracted && extracted.length > 50 && (isFounderRequest || !buildTurn.plan)) {
           await websiteActivity("generate_website", "succeeded", "Generated website code");
           const { storage } = await import("../../storage");
           const existingVersions = await storage.getAppVersions(conversationId);
