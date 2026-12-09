@@ -13,7 +13,7 @@ it("routes both existing shell clients' transport to the API artifact", () => {
   const configured = server.match(/new SocketIOServer[\s\S]*?path:\s*["']([^"']+)/);
   expect(configured?.[1]).toBe("/shell-ws");
   expect(apiPaths).toContain(configured![1]);
-  for (const client of ["client/src/pages/shell.tsx", "client/src/pages/console.tsx"]) {
+  for (const client of ["client/src/components/project-shell-panel.tsx", "client/src/pages/console.tsx"]) {
     const path = read(client).match(/path:\s*["']([^"']+)/);
     expect(path?.[1]).toBe(configured![1]);
     expect(apiPaths).toContain(path![1]);
