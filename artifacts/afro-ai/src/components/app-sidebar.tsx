@@ -91,6 +91,7 @@ export const ALL_MENU_ITEMS = [
   { titleKey: "sidebar.myUssd", title: "My USSD Apps", url: "/ussd/apps", icon: Smartphone },
   { titleKey: "sidebar.files", title: "Files & Storage", url: "/files", icon: HardDrive },
   { titleKey: "sidebar.secrets", title: "Secrets", url: "/secrets", icon: KeyRound },
+  { titleKey: "sidebar.projectShell", title: "Project Shell", url: "/shell", icon: Terminal },
   { titleKey: "sidebar.logs", title: "Activity Logs", url: "/logs", icon: Activity },
   { titleKey: "sidebar.console", title: "Console", url: "/console", icon: SquareTerminal },
   { titleKey: "sidebar.referrals", title: "Referrals", url: "/referrals", icon: Gift },
@@ -115,7 +116,7 @@ export const MENU_GROUPS = [
   { id: "ussd", titleKey: "sidebar.groupUssd", title: "USSD", icon: PhoneCall, urls: ["/ussd", "/ussd/apps"] },
   { id: "domains", titleKey: "sidebar.groupDomains", title: "Domains", icon: Globe, urls: ["/domains?tab=search", "/domains?tab=mydomains"] },
   { id: "marketing", titleKey: "sidebar.groupMarketing", title: "Marketing & Content", icon: BarChart3, urls: ["/blog", "/email", "/analytics", "/seo"] },
-  { id: "developer", titleKey: "sidebar.groupDeveloper", title: "Developer Tools", icon: Terminal, urls: ["/keyo-studio", "/playground", "/integrations", "/webhooks", "/email-api", "/dashboard/auth", "/mcp", "/chatbots", "/knowledge", "/files", "/secrets", "/console", "/logs"] },
+  { id: "developer", titleKey: "sidebar.groupDeveloper", title: "Developer Tools", icon: Terminal, urls: ["/keyo-studio", "/playground", "/integrations", "/webhooks", "/email-api", "/dashboard/auth", "/mcp", "/chatbots", "/knowledge", "/files", "/secrets", "/shell", "/console", "/logs"] },
   { id: "billing", titleKey: "sidebar.billing", title: "Billing & Usage", icon: Receipt, urls: ["/billing", "/pricing"] },
   { id: "partners", titleKey: "sidebar.groupPartners", title: "Partners & Referrals", icon: Handshake, urls: ["/become-partner", "/referrals", "/partner-portal"] },
 ];

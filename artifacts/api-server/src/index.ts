@@ -27,6 +27,8 @@ import { reconcileAuthEntitlements } from "./auth-branding";
 import { privateResponseCache } from "./private-response-cache";
 import { registerMcpProtocol } from "./mcp/server";
 import { registerFounderInboxSocket } from "./mcp/founder-socket";
+import { ensureSecretBoxSchema } from "./services/vaultService";
+import { registerProjectShellNamespace } from "./services/project-shell";
 import { prepareMcpSchema } from "./mcp/schema";
 import { cleanupMcpEphemera } from "./mcp/operations";
 import { prepareFounderAlerts, startFounderAlertMonitor } from "./founder-alerts";
@@ -242,6 +244,7 @@ httpServer.listen(
   await preparePaymentSchema(pool);
   await prepareAuthBrandingSchema(pool);
   await prepareMcpSchema(pool);
+  await ensureSecretBoxSchema();
   await registerRoutes(httpServer, app);
   const mcpCleanup = setInterval(() => {
     void cleanupMcpEphemera(pool).catch(() => console.warn("[mcp] Temporary connection cleanup will retry."));
@@ -315,6 +318,13 @@ httpServer.listen(
   } catch {
     log("[Shell] DISABLED — Docker daemon or shell image unavailable", "shell");
   }
+
+  // Register multi-tenant per-project isolated shell namespace (/project-shell on /shell-ws)
+  registerProjectShellNamespace(io, {
+    dockerAvailable: () => dockerAvailable,
+    dockerImage: DOCKER_IMAGE,
+    log,
+  });
 
   let activeSessions = 0;
   const MAX_SESSIONS = 5;

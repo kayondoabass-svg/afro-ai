@@ -20,6 +20,12 @@ import { registerIntegrationProjectRoutes, integrationHandler } from "./integrat
 import { ownedEmailProject, legacyEmailProject, linkEmailProjectDomain, storeProjectEmailDomain, createProjectEmailKey, revokeProjectEmailKey, emailKeyAccess, emailProjectAllowsDomain } from "./email-projects";
 import { resolvePrivateChatbotApiKey, chatbotLegacyApiAllowed } from "./chatbot-api-credentials";
 import { pool } from "./db";
+import {
+  normalizeSecretKeyName,
+  getOrInitOwnedProjectVault,
+  encryptProjectSecret,
+  encryptUserScopedSecret,
+} from "./services/vaultService";
 import { settlePayment, verifyPaymentIdentity, reviewPaymentReversal } from "./payment-settlement";
 import { reconcilePendingPayment } from "./payment-reconciliation";
 import { recoverableCheckout } from "./payment-recovery";
@@ -575,58 +581,253 @@ export async function registerRoutes(
     }
   });
 
-  // ============ APP SECRETS ============
+  // ============ APP & PROJECT SECRETS (AES-256-GCM ENVELOPE ENCRYPTED) ============
+  const maskSecretRow = (row: any) => ({
+    id: row.id,
+    key: row.key,
+    key_name: row.key,
+    maskedValue: "••••••••••••",
+    masked_value: "••••••••••••",
+    encrypted: Boolean(row.encrypted_value || row.encryptedValue),
+    projectId: row.project_id ?? row.projectId ?? null,
+    appId: row.app_id ?? row.appId ?? null,
+    createdAt: row.created_at ?? row.createdAt,
+    updatedAt: row.updated_at ?? row.updatedAt ?? row.created_at ?? row.createdAt,
+  });
+
+  app.get("/api/projects/:projectId/secrets", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user?.claims?.id;
+      const projectId = parseInt(req.params.projectId, 10);
+      if (!Number.isInteger(projectId) || projectId <= 0) {
+        return res.status(400).json({ message: "Invalid projectId" });
+      }
+      const project = await getOrInitOwnedProjectVault(projectId, userId);
+      if (!project) return res.status(403).json({ message: "Access denied to this project vault." });
+
+      const result = await pool.query(
+        `SELECT id, key, project_id, app_id, encrypted_value, created_at, updated_at
+         FROM app_secrets
+         WHERE project_id = $1 AND user_id = $2
+         ORDER BY key ASC`,
+        [projectId, userId],
+      );
+      res.json({
+        projectId,
+        projectName: project.name,
+        vaultInitialized: true,
+        secrets: result.rows.map(maskSecretRow),
+      });
+    } catch {
+      res.status(500).json({ message: "Failed to load project secrets." });
+    }
+  });
+
+  app.post("/api/projects/:projectId/secrets", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user?.claims?.id;
+      const projectId = parseInt(req.params.projectId, 10);
+      if (!Number.isInteger(projectId) || projectId <= 0) {
+        return res.status(400).json({ message: "Invalid projectId" });
+      }
+      const project = await getOrInitOwnedProjectVault(projectId, userId);
+      if (!project) return res.status(403).json({ message: "Access denied to this project vault." });
+
+      let cleanKey: string;
+      try {
+        cleanKey = normalizeSecretKeyName(req.body?.key ?? req.body?.key_name);
+      } catch (err: any) {
+        return res.status(400).json({ message: err.message });
+      }
+      const rawValue = typeof req.body?.value === "string" ? req.body.value : "";
+      if (!rawValue || rawValue.length > 16_384) {
+        return res.status(400).json({ message: "Secret value is required (max 16 KB)." });
+      }
+
+      const encrypted = encryptProjectSecret(rawValue, project);
+      const saved = await pool.query(
+        `INSERT INTO app_secrets (user_id, project_id, app_id, key, value, encrypted_value, iv, auth_tag, updated_at)
+         VALUES ($1, $2, NULL, $3, '[encrypted]', $4, $5, $6, NOW())
+         ON CONFLICT (project_id, key) WHERE project_id IS NOT NULL
+         DO UPDATE SET
+           value = '[encrypted]',
+           encrypted_value = EXCLUDED.encrypted_value,
+           iv = EXCLUDED.iv,
+           auth_tag = EXCLUDED.auth_tag,
+           updated_at = NOW()
+         RETURNING id, key, project_id, app_id, encrypted_value, created_at, updated_at`,
+        [userId, projectId, cleanKey, encrypted.encrypted_value, encrypted.iv, encrypted.auth_tag],
+      );
+      await storage.createActivityLog({
+        userId,
+        eventType: "secret.created",
+        title: `Project secret saved: ${cleanKey}`,
+        description: `Encrypted in project #${projectId} vault`,
+        appId: null,
+      });
+      res.status(201).json({ success: true, secret: maskSecretRow(saved.rows[0]) });
+    } catch {
+      res.status(500).json({ message: "Failed to save project secret." });
+    }
+  });
+
+  app.delete("/api/projects/:projectId/secrets/:secretId", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.user?.claims?.id;
+      const projectId = parseInt(req.params.projectId, 10);
+      const secretId = parseInt(req.params.secretId, 10);
+      if (!Number.isInteger(projectId) || !Number.isInteger(secretId)) {
+        return res.status(400).json({ message: "Invalid projectId or secretId" });
+      }
+      const project = await getOrInitOwnedProjectVault(projectId, userId);
+      if (!project) return res.status(403).json({ message: "Access denied to this project vault." });
+
+      const deleted = await pool.query(
+        `DELETE FROM app_secrets WHERE id = $1 AND project_id = $2 AND user_id = $3 RETURNING id`,
+        [secretId, projectId, userId],
+      );
+      if (deleted.rows.length === 0) return res.status(404).json({ message: "Secret not found" });
+      res.json({ success: true });
+    } catch {
+      res.status(500).json({ message: "Failed to delete project secret." });
+    }
+  });
+
   app.get("/api/secrets", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || req.user?.claims?.id;
-      const appId = req.query.appId ? (req.query.appId === "global" ? null : parseInt(req.query.appId as string)) : undefined;
+      if (req.query.projectId) {
+        const projectId = parseInt(req.query.projectId as string, 10);
+        if (!Number.isInteger(projectId) || projectId <= 0) {
+          return res.status(400).json({ message: "Invalid projectId" });
+        }
+        const project = await getOrInitOwnedProjectVault(projectId, userId);
+        if (!project) return res.status(403).json({ message: "You do not own that project" });
+        const result = await pool.query(
+          `SELECT id, key, project_id, app_id, encrypted_value, created_at, updated_at
+           FROM app_secrets
+           WHERE project_id = $1 AND user_id = $2
+           ORDER BY key ASC`,
+          [projectId, userId],
+        );
+        return res.json(result.rows.map(maskSecretRow));
+      }
+      const appId = req.query.appId ? (req.query.appId === "global" ? null : parseInt(req.query.appId as string, 10)) : undefined;
+      if (typeof appId === "number") {
+        const appRow = await storage.getPublishedAppById(appId);
+        if (!appRow || appRow.userId !== userId) {
+          return res.status(403).json({ message: "You do not own that app" });
+        }
+      }
       const secrets = await storage.getAppSecrets(userId, appId);
-      res.json(secrets);
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      // Never return plaintext secret values to the browser
+      res.json(secrets.map(maskSecretRow));
+    } catch {
+      res.status(500).json({ message: "Failed to load secrets." });
     }
   });
 
   app.post("/api/secrets", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || req.user?.claims?.id;
-      const { key, value, appId } = req.body;
-      if (!key || !value) return res.status(400).json({ message: "Key and value are required" });
-      // Ownership check: if appId is provided, ensure it belongs to this user.
-      if (appId) {
-        const app = await storage.getPublishedAppById(parseInt(appId));
+      const { value, appId, projectId } = req.body;
+      let cleanKey: string;
+      try {
+        cleanKey = normalizeSecretKeyName(req.body?.key ?? req.body?.key_name);
+      } catch (err: any) {
+        return res.status(400).json({ message: err.message });
+      }
+      if (!value || typeof value !== "string" || value.length > 16_384) {
+        return res.status(400).json({ message: "Secret value is required (max 16 KB)" });
+      }
+
+      if (projectId) {
+        const pid = parseInt(String(projectId), 10);
+        const project = Number.isInteger(pid) ? await getOrInitOwnedProjectVault(pid, userId) : null;
+        if (!project) return res.status(403).json({ message: "You do not own that project" });
+        const encrypted = encryptProjectSecret(value, project);
+        const saved = await pool.query(
+          `INSERT INTO app_secrets (user_id, project_id, app_id, key, value, encrypted_value, iv, auth_tag, updated_at)
+           VALUES ($1, $2, NULL, $3, '[encrypted]', $4, $5, $6, NOW())
+           ON CONFLICT (project_id, key) WHERE project_id IS NOT NULL
+           DO UPDATE SET
+             value = '[encrypted]',
+             encrypted_value = EXCLUDED.encrypted_value,
+             iv = EXCLUDED.iv,
+             auth_tag = EXCLUDED.auth_tag,
+             updated_at = NOW()
+           RETURNING id, key, project_id, app_id, encrypted_value, created_at, updated_at`,
+          [userId, pid, cleanKey, encrypted.encrypted_value, encrypted.iv, encrypted.auth_tag],
+        );
+        await storage.createActivityLog({ userId, eventType: "secret.created", title: `Secret saved: ${cleanKey}`, description: `Encrypted in project #${pid}`, appId: null });
+        return res.json(maskSecretRow(saved.rows[0]));
+      }
+
+      const parsedAppId = appId ? parseInt(String(appId), 10) : null;
+      if (parsedAppId) {
+        const app = await storage.getPublishedAppById(parsedAppId);
         if (!app || app.userId !== userId) {
           return res.status(403).json({ message: "You do not own that app" });
         }
       }
-      const secret = await storage.createAppSecret({ userId, key, value, appId: appId || null });
-      await storage.createActivityLog({ userId, eventType: "secret.created", title: `Secret added: ${key}`, description: appId ? `Added to app #${appId}` : "Global secret", appId: appId || null });
-      res.json(secret);
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      const encrypted = encryptUserScopedSecret(value, userId);
+      const saved = await pool.query(
+        `INSERT INTO app_secrets (user_id, project_id, app_id, key, value, encrypted_value, iv, auth_tag, updated_at)
+         VALUES ($1, NULL, $2, $3, '[encrypted]', $4, $5, $6, NOW())
+         RETURNING id, key, project_id, app_id, encrypted_value, created_at, updated_at`,
+        [userId, parsedAppId, cleanKey, encrypted.encrypted_value, encrypted.iv, encrypted.auth_tag],
+      );
+      await storage.createActivityLog({ userId, eventType: "secret.created", title: `Secret added: ${cleanKey}`, description: parsedAppId ? `Added to app #${parsedAppId}` : "Global secret", appId: parsedAppId });
+      res.json(maskSecretRow(saved.rows[0]));
+    } catch {
+      res.status(500).json({ message: "Failed to save secret." });
     }
   });
 
   app.patch("/api/secrets/:id", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || req.user?.claims?.id;
+      const secretId = parseInt(req.params.id, 10);
       const { value } = req.body;
-      const secret = await storage.updateAppSecret(parseInt(req.params.id), value, userId);
-      if (!secret) return res.status(404).json({ message: "Secret not found" });
-      res.json(secret);
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      if (!Number.isInteger(secretId) || typeof value !== "string" || !value || value.length > 16_384) {
+        return res.status(400).json({ message: "Valid secret id and value are required" });
+      }
+      const existing = await pool.query(
+        `SELECT id, project_id FROM app_secrets WHERE id = $1 AND user_id = $2`,
+        [secretId, userId],
+      );
+      const row = existing.rows[0];
+      if (!row) return res.status(404).json({ message: "Secret not found" });
+
+      let encrypted: { encrypted_value: string; iv: string; auth_tag: string };
+      if (row.project_id) {
+        const project = await getOrInitOwnedProjectVault(row.project_id, userId);
+        if (!project) return res.status(403).json({ message: "Access denied to this project vault." });
+        encrypted = encryptProjectSecret(value, project);
+      } else {
+        encrypted = encryptUserScopedSecret(value, userId);
+      }
+      const updated = await pool.query(
+        `UPDATE app_secrets
+         SET value = '[encrypted]', encrypted_value = $1, iv = $2, auth_tag = $3, updated_at = NOW()
+         WHERE id = $4 AND user_id = $5
+         RETURNING id, key, project_id, app_id, encrypted_value, created_at, updated_at`,
+        [encrypted.encrypted_value, encrypted.iv, encrypted.auth_tag, secretId, userId],
+      );
+      res.json(maskSecretRow(updated.rows[0]));
+    } catch {
+      res.status(500).json({ message: "Failed to update secret." });
     }
   });
 
   app.delete("/api/secrets/:id", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user?.claims?.sub || req.user?.claims?.id;
-      const ok = await storage.deleteAppSecret(parseInt(req.params.id), userId);
+      const ok = await storage.deleteAppSecret(parseInt(req.params.id, 10), userId);
       if (!ok) return res.status(404).json({ message: "Secret not found" });
       res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ message: error.message });
+    } catch {
+      res.status(500).json({ message: "Failed to delete secret." });
     }
   });
 

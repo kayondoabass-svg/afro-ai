@@ -10,7 +10,8 @@ export class ProjectLifecycleError extends Error {
 export type ProjectLink = { project: Project; conversationId: number; sourceSyncWarning?: string };
 function project(row: any): Project {
   return { id: row.id, userId: row.user_id, name: row.name, description: row.description,
-    type: row.type, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at };
+    type: row.type, status: row.status, encryptedDek: null, dekIv: null, dekAuthTag: null,
+    createdAt: row.created_at, updatedAt: row.updated_at };
 }
 function positiveId(value: unknown): number {
   const id = Number(value);

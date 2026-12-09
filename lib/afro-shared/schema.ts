@@ -50,6 +50,9 @@ export const projects = pgTable("projects", {
   description: text("description"),
   type: text("type").notNull().default("website"),
   status: text("status").notNull().default("draft"),
+  encryptedDek: text("encrypted_dek"),
+  dekIv: varchar("dek_iv", { length: 64 }),
+  dekAuthTag: varchar("dek_auth_tag", { length: 64 }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -655,9 +658,14 @@ export const appSecrets = pgTable("app_secrets", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id),
   appId: integer("app_id").references(() => publishedApps.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   key: text("key").notNull(),
   value: text("value").notNull(),
+  encryptedValue: text("encrypted_value"),
+  iv: varchar("iv", { length: 64 }),
+  authTag: varchar("auth_tag", { length: 64 }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 export const insertAppSecretSchema = createInsertSchema(appSecrets).omit({ id: true, createdAt: true });
 export type AppSecret = typeof appSecrets.$inferSelect;

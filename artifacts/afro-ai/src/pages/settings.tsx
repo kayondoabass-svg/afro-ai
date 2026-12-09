@@ -9,7 +9,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { User, Globe, CreditCard, BarChart3, Folder, Clock, ArrowRight, Shield } from "lucide-react";
+import { User, Globe, CreditCard, BarChart3, Folder, Clock, ArrowRight, Shield, KeyRound, Terminal, ExternalLink } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProjectSecretBox } from "@/components/project-secret-box";
+import { ProjectShellPanel } from "@/components/project-shell-panel";
 import { africanCountries } from "@shared/currencies";
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
@@ -242,6 +245,8 @@ export default function SettingsPage() {
 
         <SpendCapCard />
 
+        <ProjectWorkspaceToolsCard projects={projects || []} onNavigate={navigate} />
+
         <Card>
           <CardContent className="p-6 space-y-4">
             <div className="flex items-center gap-2">
@@ -275,5 +280,102 @@ export default function SettingsPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function ProjectWorkspaceToolsCard({ projects, onNavigate }: { projects: Project[]; onNavigate: (path: string) => void }) {
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+
+  useEffect(() => {
+    if (!selectedProjectId && projects.length > 0) {
+      setSelectedProjectId(String(projects[0].id));
+    }
+  }, [projects, selectedProjectId]);
+
+  const activeProject = projects.find((p) => String(p.id) === selectedProjectId) || projects[0];
+
+  return (
+    <Card data-testid="card-settings-project-tools">
+      <CardContent className="p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-primary" />
+            <h3 className="font-semibold">Project Secret Box & Isolated Shell</h3>
+          </div>
+          {activeProject && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                onClick={() => onNavigate(`/secrets?projectId=${activeProject.id}`)}
+                data-testid="link-settings-open-secrets"
+              >
+                Full Secrets <ExternalLink className="w-3 h-3" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs gap-1"
+                onClick={() => onNavigate(`/shell?projectId=${activeProject.id}`)}
+                data-testid="link-settings-open-shell"
+              >
+                Full Shell <ExternalLink className="w-3 h-3" />
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <p className="text-sm text-muted-foreground">
+          Each project has its own encrypted AES-256-GCM Secret Box and isolated container shell. Select a project below to manage its vault or run commands inside its workspace.
+        </p>
+
+        {projects.length === 0 ? (
+          <div className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground flex items-center justify-between gap-3 flex-wrap">
+            <span>Create a project first to unlock its isolated Secret Box and Shell.</span>
+            <Button variant="outline" size="sm" onClick={() => onNavigate("/dashboard")}>
+              Go to Projects <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xs font-medium text-muted-foreground">Project:</span>
+              <Select value={String(activeProject?.id || "")} onValueChange={setSelectedProjectId}>
+                <SelectTrigger className="w-full sm:w-[280px]" data-testid="select-settings-project">
+                  <SelectValue placeholder="Choose a project" />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects.map((p) => (
+                    <SelectItem key={p.id} value={String(p.id)}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {activeProject && (
+              <Tabs defaultValue="secrets" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="secrets" className="gap-1.5" data-testid="tab-settings-secret-box">
+                    <KeyRound className="w-3.5 h-3.5" /> Secret Box
+                  </TabsTrigger>
+                  <TabsTrigger value="shell" className="gap-1.5" data-testid="tab-settings-project-shell">
+                    <Terminal className="w-3.5 h-3.5" /> Project Shell
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="secrets" className="pt-4">
+                  <ProjectSecretBox projectId={activeProject.id} projectName={activeProject.name} />
+                </TabsContent>
+                <TabsContent value="shell" className="pt-4">
+                  <ProjectShellPanel projectId={activeProject.id} projectName={activeProject.name} />
+                </TabsContent>
+              </Tabs>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
