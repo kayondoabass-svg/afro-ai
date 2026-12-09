@@ -611,13 +611,14 @@ function FeedbackPanel({ appId, publishedUrl, feedbackCopied, setFeedbackCopied,
   );
 }
 
-export function PublishDialog({ code, open, onOpenChange, onAutoFixSecurity, conversationId, projectId }: {
+export function PublishDialog({ code, open, onOpenChange, onAutoFixSecurity, conversationId, projectId, existingPublishedApp }: {
   code: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAutoFixSecurity?: (hint: string) => void;
   conversationId?: number | null;
   projectId?: number | null;
+  existingPublishedApp?: { id: number; subdomain: string; title: string } | null;
 }) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -648,6 +649,19 @@ export function PublishDialog({ code, open, onOpenChange, onAutoFixSecurity, con
   useEffect(() => {
     if (open && !loadedRef.current) {
       loadedRef.current = true;
+      if (existingPublishedApp?.subdomain && existingPublishedApp?.title) {
+        setTitle(existingPublishedApp.title);
+        setSubdomain(existingPublishedApp.subdomain);
+        setAvailable(true);
+        setExistingApp({
+          id: existingPublishedApp.id,
+          projectId: projectId ?? undefined,
+          subdomain: existingPublishedApp.subdomain,
+          title: existingPublishedApp.title,
+        });
+        setLoadingExisting(false);
+        return;
+      }
       setLoadingExisting(true);
       fetch("/api/published-apps")
         .then(res => res.ok ? res.json() : [])

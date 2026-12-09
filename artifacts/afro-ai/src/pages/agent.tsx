@@ -14,7 +14,7 @@ import {
   ArrowLeft, History, MessageSquarePlus, MoreVertical,
   Brain, Terminal, FileEdit, Search, BookOpen, MoreHorizontal,
   Trash2, ArrowUp, Pencil, X, Plus, ChevronDown, Square,
-  Monitor, Sparkles, Globe, ListChecks, PanelRightOpen,
+  Monitor, Sparkles, Globe, ListChecks, PanelRightOpen, PanelRightClose,
   Copy, Download, LogOut, Settings, Paperclip, Image as ImageIcon,
    Rocket, Undo2, Redo2, RotateCcw, Eye, Clock, CheckCircle2, Layers, Github, Briefcase,
 } from "lucide-react";
@@ -188,6 +188,34 @@ export default function AgentPage() {
     staleTime: 0,
   });
   const activeProject = projectMetadata.data?.find(project => project.id === activeProjectId);
+  const appLibraryQuery = useQuery<{
+    apps?: Array<{
+      project?: { id: number; status?: string | null } | null;
+      conversationId?: number | null;
+      publishedApps?: Array<{
+        id: number;
+        subdomain: string;
+        title: string;
+        appStatus?: string | null;
+        suspendReason?: string | null;
+      }>;
+    }>;
+  }>({
+    queryKey: ["/api/app-library"],
+    enabled: !!user && (activeProjectId !== null || conversationParam !== null),
+  });
+  const activePublishedApp = (() => {
+    const entries = appLibraryQuery.data?.apps || [];
+    const entry = entries.find((item) =>
+      (activeProjectId !== null && item.project?.id === activeProjectId) ||
+      (conversationParam !== null && item.conversationId === Number(conversationParam))
+    );
+    const live = entry?.publishedApps?.find(
+      (app) => app.appStatus === "active" && !["customer-unpublished", "deletion-pending", "unpublish-pending"].includes(app.suspendReason || "")
+    );
+    return live ? { id: live.id, subdomain: live.subdomain, title: live.title } : null;
+  })();
+  const isProjectPublished = activeProject?.status === "published" || Boolean(activePublishedApp);
   const metadataUnverified = activeProjectId !== null && (!projectMetadata.isSuccess || !activeProject);
   const isFullstack = activeProject?.type === "fullstack" || (!activeProject && activeProjectId === Number(projectIdParam) && projectMode === "fullstack");
   const setupBlocked = !!activeProject && isSetupBlocked(activeProject);
@@ -253,10 +281,12 @@ export default function AgentPage() {
   const [openedProjectFile, setOpenedProjectFile] = useState<ProjectFile | null>(null);
   const [workspaceMobileView, setWorkspaceMobileView] = useState<"chat" | "preview">("chat");
   const [workspaceChatWidth, setWorkspaceChatWidth] = useState(52);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(() => Boolean(projectIdParam || conversationParam));
   const [workspacePreviewTarget, setWorkspacePreviewTarget] = useState<WorkspacePreviewTarget>(null);
   useEffect(() => {
     setWorkspacePreviewTarget(activeProjectId || conversationId ? { kind: "website" } : null);
     setWorkspaceMobileView("chat");
+    if (activeProjectId !== null) setPreviewOpen(true);
   }, [conversationId, activeProjectId]);
   useEffect(() => {
     if (!working && activeProjectId) void qc.invalidateQueries({ queryKey: ["/api/projects", activeProjectId, "preview"] });
@@ -651,7 +681,10 @@ export default function AgentPage() {
       if (evt && evt.type === "version-saved") {
         // Server tells us whether a snapshot was saved. Refetch immediately so
         // Undo lights up without waiting for the 3s panel poll.
-        if (evt.saved) refetchVersions();
+        if (evt.saved) {
+          refetchVersions();
+          setPreviewOpen(true);
+        }
         return;
       }
       if (evt?.type === "files-saved") {
@@ -667,7 +700,9 @@ export default function AgentPage() {
       if (evt?.type === "project-saved") {
         if (evt.saved && Number.isSafeInteger(evt.projectId)) {
           setActiveProjectId(evt.projectId);
+          setPreviewOpen(true);
           qc.invalidateQueries({ queryKey: ["/api/projects"] });
+          qc.invalidateQueries({ queryKey: ["/api/app-library"] });
         } else if (!evt.saved) {
           toast({ title: "Project link could not be saved", description: "Your website version is retained. Publish or return to the dashboard to recover the project.", variant: "destructive" });
         }
@@ -1015,6 +1050,7 @@ export default function AgentPage() {
         setToolActivity([]);
         setOpenedProjectFile(null);
         setActiveProjectId(null);
+        setPreviewOpen(false);
         setProjectPanelOpen(false);
         setProjectAgent(false);
         setConversationId(null);
@@ -1081,11 +1117,11 @@ export default function AgentPage() {
 
   const goToProjectPreview = () => {
     if (staticControlsBlocked) return;
+    setPreviewOpen(true);
     if (activeProjectId || latestAssistantHtml()) {
       setWorkspacePreviewTarget({ kind: "website" });
       setWorkspaceMobileView("preview");
     }
-    else setLocation("/dashboard");
   };
   const goToShell = () => setLocation("/shell");
   const goToTasks = () => setLocation("/dashboard");
@@ -1192,7 +1228,7 @@ export default function AgentPage() {
   const emptyEntry = messages.length === 0 && !working && !activeProjectId && !projectName && !projectPanelOpen;
 
   return (
-    <div ref={shellRef} style={{ "--studio-chat-width": `${workspaceChatWidth}%` } as CSSProperties} className={`agent-shell workspace-split flex flex-col bg-zinc-950 text-zinc-100 md:grid md:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] ${emptyEntry ? "agent-new-entry" : ""}`} data-testid="agent-shell">
+    <div ref={shellRef} style={{ "--studio-chat-width": `${workspaceChatWidth}%` } as CSSProperties} className={`agent-shell ${previewOpen ? "workspace-split" : ""} flex flex-col bg-zinc-950 text-zinc-100 md:grid md:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] ${emptyEntry ? "agent-new-entry" : ""}`} data-testid="agent-shell">
       <input ref={fileInputRef} type="file" accept="image/*,.pdf,.txt,.md,.csv,.json" multiple className="hidden" onChange={handleFileChange} data-testid="input-file" />
 
       {/* Top bar */}
@@ -1336,6 +1372,7 @@ export default function AgentPage() {
                     onFileOpen={file => {
                       setOpenedProjectFile(file);
                       setWorkspacePreviewTarget({ kind: "file", path: file.path, content: file.content, encoding: file.encoding });
+                      setPreviewOpen(true);
                       setWorkspaceMobileView("preview");
                       setProjectPanelOpen(false);
                     }} onClose={() => setProjectPanelOpen(false)} />
@@ -1374,8 +1411,21 @@ export default function AgentPage() {
           {working && <span role="status" className="hidden sm:inline shrink-0 text-[11px] text-zinc-400" data-testid="status-working-header">Working…</span>}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {chrome && <div className="agent-header-prefs hidden sm:flex items-center">{chrome.trailing}</div>}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={previewOpen ? "Hide project preview" : "Show project preview"}
+            aria-pressed={previewOpen}
+            data-hint={previewOpen ? "Hide project preview" : "Show project preview"}
+            className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-700/70"
+            onClick={() => setPreviewOpen(prev => !prev)}
+            data-testid="button-toggle-preview"
+          >
+            {previewOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+          </Button>
           <AgentSearchButton
             code={extractHtml([...messages].reverse().find(m => m.role === "assistant" && extractHtml(m.content))?.content || "") || ""}
             activities={[...messages.flatMap(m => m.searchActivity ? [m.searchActivity] : []), ...(working && searchActivity ? [searchActivity] : [])]}
@@ -1390,18 +1440,18 @@ export default function AgentPage() {
           ><Github className="w-4 h-4" />Export to GitHub</Button> :
           <Button
             size="sm"
-            aria-label={t("chat.publish")}
+            aria-label={isProjectPublished ? "Republish" : t("chat.publish")}
             className="h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
             onClick={openPublishFromLatest}
             disabled={staticControlsBlocked}
             data-testid="button-publish"
           >
             <Rocket className="w-4 h-4" />
-            <span className="hidden sm:inline">{t("chat.publish")}</span>
+            <span className="hidden sm:inline">{isProjectPublished ? "Republish" : t("chat.publish")}</span>
           </Button>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t("chat.moreOptions")} title={t("chat.moreOptions")} data-hint="More options" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-menu">
+              <Button variant="ghost" size="icon" aria-label={t("chat.moreOptions")} data-hint="More options" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-menu">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -1429,8 +1479,8 @@ export default function AgentPage() {
                 <FileEdit className="w-4 h-4 mr-2" aria-hidden="true" />
                 <span className="flex flex-col"><span>Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""}</span><span className="text-[11px] text-zinc-500">Text only, review before saving</span></span>
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={!activeProjectId || staticControlsBlocked} onSelect={() => { goToProjectPreview(); }} data-testid="menu-preview">
-                <Monitor className="w-4 h-4 mr-2" aria-hidden="true" /> Show preview
+              <DropdownMenuItem disabled={staticControlsBlocked} onSelect={() => { setPreviewOpen(prev => !prev); if (!previewOpen && (activeProjectId || latestAssistantHtml())) setWorkspacePreviewTarget({ kind: "website" }); }} data-testid="menu-preview">
+                <Monitor className="w-4 h-4 mr-2" aria-hidden="true" /> {previewOpen ? "Hide preview" : "Show preview"}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={false} onSelect={() => { goToCode(); }} data-testid="menu-classic">
                 <Square className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.classic")}
@@ -1542,7 +1592,7 @@ export default function AgentPage() {
           onRepair={request => { setProjectAgent(true); setInput(request); }}
           visualAuditConsent={visualAuditConsent}
           onVisualAuditConsentChange={setVisualAuditConsent}
-          onOpenPreview={target => { setWorkspacePreviewTarget(target); setWorkspaceMobileView("preview"); }}
+          onOpenPreview={target => { setWorkspacePreviewTarget(target); setPreviewOpen(true); setWorkspaceMobileView("preview"); }}
           liveToolActivity={toolActivity}
           messageItems={[
             ...messages.map(msg => ({
@@ -1583,10 +1633,10 @@ export default function AgentPage() {
           </div>
         )}
       </div>
-      <div id="workspace-preview-container" role="region" aria-label="Preview" className={`${workspaceMobileView === "preview" ? "flex" : "hidden"} min-h-0 flex-1 md:flex md:col-start-2 md:row-start-3 md:row-span-4`}>
+      <div id="workspace-preview-container" role="region" aria-label="Preview" className={`${workspaceMobileView === "preview" ? "flex" : "hidden"} min-h-0 flex-1 ${previewOpen ? "md:flex md:col-start-2 md:row-start-3 md:row-span-4" : "md:hidden"}`}>
         <ProjectWorkspacePreview conversationId={conversationId} projectId={activeProjectId} projectType={isFullstack ? "fullstack" : activeProject?.type} blocked={projectBlocked} conversationHtml={latestAssistantHtml()} target={workspacePreviewTarget} onTargetChange={setWorkspacePreviewTarget} />
       </div>
-      <div role="separator" aria-label="Resize chat and preview panes" aria-orientation="vertical"
+      {previewOpen && <div role="separator" aria-label="Resize chat and preview panes" aria-orientation="vertical"
         aria-valuemin={30} aria-valuemax={70} aria-valuenow={workspaceChatWidth} tabIndex={0}
         className="workspace-divider hidden md:block" onPointerDown={event => {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -1597,7 +1647,7 @@ export default function AgentPage() {
         }} onKeyDown={event => {
           if (event.key === "ArrowLeft") { event.preventDefault(); setWorkspaceChatWidth(width => Math.max(30, width - 5)); }
           if (event.key === "ArrowRight") { event.preventDefault(); setWorkspaceChatWidth(width => Math.min(70, width + 5)); }
-        }} />
+        }} />}
 
       {/* Queue panel */}
       {queue.length > 0 && (
@@ -1725,9 +1775,16 @@ export default function AgentPage() {
       <PublishDialog
         projectId={activeProjectId ?? undefined}
         conversationId={conversationId ?? undefined}
+        existingPublishedApp={activePublishedApp}
         code={publishCode}
         open={publishOpen && !staticControlsBlocked}
-        onOpenChange={setPublishOpen}
+        onOpenChange={(nextOpen) => {
+          setPublishOpen(nextOpen);
+          if (!nextOpen) {
+            qc.invalidateQueries({ queryKey: ["/api/app-library"] });
+            qc.invalidateQueries({ queryKey: ["/api/projects"] });
+          }
+        }}
       />
       <AgentHtmlPreview html={staticControlsBlocked ? null : versionPreviewHtml} onClose={() => setVersionPreviewHtml(null)} />
       {isFullstack && !exportBlocked && <GithubProjectDialog

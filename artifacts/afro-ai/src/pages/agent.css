@@ -1,5 +1,11 @@
 .agent-shell { height: min(100%, var(--agent-visual-height, 100%)); min-height: 0; min-width: 0; max-width: 100%; overflow: hidden; }
 @media (min-width: 768px) {
+  .agent-shell:not(.workspace-split) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .agent-shell:not(.workspace-split) > * {
+    grid-column: 1 / -1 !important;
+  }
   .agent-shell.workspace-split {
     position: relative;
     grid-template-columns: minmax(0, var(--studio-chat-width, 52%)) minmax(0, 1fr);
@@ -25,9 +31,10 @@
   outline-offset: 2px;
 }
 .agent-tooltip { position: relative; }
-.agent-tooltip::after {
+.agent-tooltip::before {
   content: attr(data-hint);
   position: absolute;
+  inset: auto;
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
@@ -45,8 +52,18 @@
   opacity: 0;
   z-index: 60;
 }
-.agent-tooltip:hover::after, .agent-tooltip:focus-visible::after { opacity: 1; }
-.agent-shell header .agent-tooltip::after { bottom: auto; top: calc(100% + 8px); }
+.agent-tooltip:hover::before, .agent-tooltip:focus-visible::before { opacity: 1; }
+.agent-shell header .agent-tooltip::before {
+  bottom: auto;
+  top: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.agent-shell header > div:first-child .agent-tooltip::before {
+  left: 0;
+  right: auto;
+}
 @media (max-width: 767px) {
   .agent-scroll { padding-inline: 12px; }
   .agent-composer textarea { font-size: 16px; }

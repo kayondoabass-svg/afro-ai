@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { KeyRound, Plus, Trash2, ShieldCheck, Lock } from "lucide-react";
+import { KeyRound, Plus, Trash2, ShieldCheck, Lock, Eye, EyeOff } from "lucide-react";
 
 interface ProjectSecretItem {
   id: number;
@@ -28,6 +28,7 @@ export function ProjectSecretBox({ projectId, projectName }: { projectId: number
   const { toast } = useToast();
   const [keyName, setKeyName] = useState("");
   const [secretValue, setSecretValue] = useState("");
+  const [showSecretValue, setShowSecretValue] = useState(false);
 
   const { data, isLoading, error } = useQuery<ProjectSecretsResponse>({
     queryKey: ["/api/projects", projectId, "secrets"],
@@ -52,6 +53,7 @@ export function ProjectSecretBox({ projectId, projectName }: { projectId: number
       queryClient.invalidateQueries({ queryKey: ["/api/secrets"] });
       setKeyName("");
       setSecretValue("");
+      setShowSecretValue(false);
       toast({
         title: "Secret encrypted & saved",
         description: `${vars.key} is encrypted with this project's isolated AES-256-GCM key.`,
@@ -113,14 +115,26 @@ export function ProjectSecretBox({ projectId, projectName }: { projectId: number
         </div>
         <div>
           <Label className="text-xs mb-1 block">Secret value</Label>
-          <Input
-            type="password"
-            placeholder="Paste secret value"
-            value={secretValue}
-            onChange={(e) => setSecretValue(e.target.value)}
-            className="font-mono text-xs"
-            data-testid="input-project-secret-value"
-          />
+          <div className="relative">
+            <Input
+              type={showSecretValue ? "text" : "password"}
+              placeholder="Paste secret value"
+              value={secretValue}
+              onChange={(e) => setSecretValue(e.target.value)}
+              className="font-mono text-xs pr-9"
+              data-testid="input-project-secret-value"
+            />
+            <button
+              type="button"
+              onClick={() => setShowSecretValue((prev) => !prev)}
+              aria-label={showSecretValue ? "Hide secret value" : "Show secret value"}
+              aria-pressed={showSecretValue}
+              data-testid="button-toggle-secret-visibility"
+              className="absolute inset-y-0 right-0 flex items-center justify-center w-9 text-muted-foreground hover:text-foreground transition-colors rounded-r-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              {showSecretValue ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
         <Button type="submit" size="sm" disabled={saveMutation.isPending} data-testid="button-save-project-secret">
           <Plus className="w-3.5 h-3.5 mr-1" />
