@@ -26,6 +26,7 @@ import {
   encryptProjectSecret,
   encryptUserScopedSecret,
 } from "./services/vaultService";
+import { notifyProjectSecretsChanged } from "./services/project-shell";
 import { settlePayment, verifyPaymentIdentity, reviewPaymentReversal } from "./payment-settlement";
 import { reconcilePendingPayment } from "./payment-reconciliation";
 import { recoverableCheckout } from "./payment-recovery";
@@ -665,6 +666,7 @@ export async function registerRoutes(
         description: `Encrypted in project #${projectId} vault`,
         appId: null,
       });
+      notifyProjectSecretsChanged(projectId);
       res.status(201).json({ success: true, secret: maskSecretRow(saved.rows[0]) });
     } catch {
       res.status(500).json({ message: "Failed to save project secret." });
@@ -687,6 +689,7 @@ export async function registerRoutes(
         [secretId, projectId, userId],
       );
       if (deleted.rows.length === 0) return res.status(404).json({ message: "Secret not found" });
+      notifyProjectSecretsChanged(projectId);
       res.json({ success: true });
     } catch {
       res.status(500).json({ message: "Failed to delete project secret." });

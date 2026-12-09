@@ -1,9 +1,13 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
-RUN apk add --no-network --no-cache bash
+RUN apk add --no-cache bash
 
-RUN adduser -D -s /bin/bash afro-user
+RUN addgroup -g 1000 afro-user 2>/dev/null || true \
+ && adduser -D -u 1000 -G afro-user -s /bin/bash afro-user 2>/dev/null || adduser -D -s /bin/bash afro-user \
+ && mkdir -p /home/afro-user/workspace \
+ && chown -R afro-user:afro-user /home/afro-user
+
 USER afro-user
-WORKDIR /home/afro-user
+WORKDIR /home/afro-user/workspace
 
 CMD ["/bin/bash"]

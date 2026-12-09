@@ -9,6 +9,11 @@ import {
   resolveInsideWorkspace,
   sanitizeIdSegment,
   formatDockerEnvFile,
+  buildHardenedDockerArgs,
+  appendConsoleLog,
+  getConsoleHistory,
+  clearConsoleHistory,
+  RUN_PRESETS,
 } from "./project-shell";
 
 describe("vaultService (AES-256-GCM envelope encryption)", () => {
@@ -67,5 +72,42 @@ describe("project-shell workspace isolation", () => {
     expect(envFile).not.toContain("bad-key");
     expect(envFile).not.toContain("VAULT_MASTER_KEY");
     expect(envFile).not.toContain("SESSION_SECRET");
+  });
+
+  it("enforces all hardened Docker sandbox flags and never mounts docker.sock or host root", () => {
+    const args = buildHardenedDockerArgs({
+      containerName: "afroai-proj-42-abc",
+      workspaceDir: "/tmp/afro-workspaces/u_t1/p_42",
+      envFilePath: "/tmp/afro-env-abc.env",
+      dockerImage: "afro-terminal-box",
+    });
+    expect(args).toContain("--cap-drop=ALL");
+    expect(args).toContain("--security-opt=no-new-privileges:true");
+    expect(args).toContain("--pids-limit=64");
+    expect(args).toContain("--memory=256m");
+    expect(args).toContain("--memory-swap=256m");
+    expect(args).toContain("--cpus=.5");
+    expect(args).toContain("--network=none");
+    expect(args).toContain("--read-only");
+    expect(args).toContain("--add-host=metadata.google.internal:127.0.0.1");
+    expect(args.join(" ")).not.toContain("docker.sock");
+    expect(args.join(" ")).not.toContain("-v /:");
+    expect(RUN_PRESETS.run_js).toEqual(["node", "index.js"]);
+    expect(RUN_PRESETS.npm_start).toEqual(["npm", "start"]);
+  });
+
+  it("caps per-project console history at 500 entries and isolates logs between tenants", () => {
+    clearConsoleHistory("u1", 99);
+    clearConsoleHistory("u2", 99);
+    for (let i = 0; i < 510; i++) {
+      appendConsoleLog("u1", 99, { channel: "run", type: "stdout", data: `line-${i}\n` });
+    }
+    const hist1 = getConsoleHistory("u1", 99);
+    expect(hist1).toHaveLength(500);
+    expect(hist1[0].data).toBe("line-10\n");
+    expect(hist1[499].data).toBe("line-509\n");
+    expect(getConsoleHistory("u2", 99)).toHaveLength(0);
+    clearConsoleHistory("u1", 99);
+    expect(getConsoleHistory("u1", 99)).toHaveLength(0);
   });
 });
