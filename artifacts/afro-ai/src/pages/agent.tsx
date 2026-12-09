@@ -66,6 +66,9 @@ interface AgentMessage {
   actions?: ActionChip[];
   attachments?: Attachment[];
   searchActivity?: ChatSearchActivity;
+  intent?: string;
+  intentLabel?: string;
+  sourcePrompt?: string;
 }
 
 interface QueuedPrompt { id: string; text: string; mode: "chat" | "project"; services?: boolean; }
@@ -282,6 +285,7 @@ export default function AgentPage() {
   const [workspaceMobileView, setWorkspaceMobileView] = useState<"chat" | "preview">("chat");
   const [workspaceChatWidth, setWorkspaceChatWidth] = useState(52);
   const [previewOpen, setPreviewOpen] = useState<boolean>(() => Boolean(projectIdParam || conversationParam));
+  const [lastIntent, setLastIntent] = useState<string | null>(null);
   const [workspacePreviewTarget, setWorkspacePreviewTarget] = useState<WorkspacePreviewTarget>(null);
   useEffect(() => {
     setWorkspacePreviewTarget(activeProjectId || conversationId ? { kind: "website" } : null);
@@ -570,7 +574,7 @@ export default function AgentPage() {
     return true;
   };
 
-  const sendMessage = async (text: string, attachments: Attachment[] = [], mode: "chat" | "project" = projectAgent ? "project" : "chat", servicesIntent: boolean = servicesModeRef.current) => {
+  const sendMessage = async (text: string, attachments: Attachment[] = [], mode: "chat" | "project" = projectAgent ? "project" : "chat", servicesIntent: boolean = servicesModeRef.current, forcedIntent?: string) => {
     // Explicit Services intent is captured before any await so later state resets cannot change this request.
     const sendOwner = ownerRef.current;
     const sendProject = activeProjectRef.current;
@@ -626,6 +630,7 @@ export default function AgentPage() {
     let assistantText = "";
     let serverError: string | null = null;
     let currentSearchActivity: ChatSearchActivity | null = null;
+    const turnIntentRef: { current: { intent: string; label: string } | null } = { current: null };
 
     const handlePayload = (payload: string) => {
       if (requestId !== activeRequestRef.current || ctrl.signal.aborted) return;
@@ -633,6 +638,11 @@ export default function AgentPage() {
       let evt: any;
       try { evt = JSON.parse(payload); }
       catch { serverError = "Invalid response from the server"; return; }
+      if (evt?.type === "intent" && typeof evt.intent === "string") {
+        turnIntentRef.current = { intent: evt.intent, label: typeof evt.label === "string" ? evt.label : evt.intent };
+        setLastIntent(evt.intent);
+        return;
+      }
       if (evt?.type === "project-workbench") {
         qc.invalidateQueries({ queryKey: ["project-workbench", convoId] });
         qc.invalidateQueries({ queryKey: ["project-workbench-evidence", convoId] });
@@ -723,6 +733,16 @@ export default function AgentPage() {
 
     try {
       const body: any = { content: text };
+      const hasGeneratedCode = Boolean(latestAssistantHtml());
+      if (mode === "chat" && (activeProjectId !== null || hasGeneratedCode || lastIntent !== null)) {
+        body.activeContext = {
+          currentRoute: location,
+          activeProjectId,
+          hasGeneratedCode,
+          lastIntent,
+        };
+      }
+      if (forcedIntent) body.forcedIntent = forcedIntent;
       if (mode === "project") {
         body.projectAgent = true;
         body.maxJobTokens = maxJobTokens;
@@ -789,7 +809,17 @@ export default function AgentPage() {
         if (historyRes.ok) {
           const history = await historyRes.json();
           if (Array.isArray(history.messages) && requestId === activeRequestRef.current && !ctrl.signal.aborted) {
-            setMessages(mapAgentMessages(history.messages));
+            const mapped = mapAgentMessages(history.messages);
+            const resolvedIntent = turnIntentRef.current;
+            if (resolvedIntent) {
+              for (let i = mapped.length - 1; i >= 0; i--) {
+                if (mapped[i].role === "assistant") {
+                  mapped[i] = { ...mapped[i], intent: resolvedIntent.intent, intentLabel: resolvedIntent.label, sourcePrompt: text };
+                  break;
+                }
+              }
+            }
+            setMessages(mapped);
             replyReceived ||= history.messages.filter((item: { role: string; content?: string }) => item.role === "assistant" && item.content?.trim()).length > messages.filter(item => item.role === "assistant").length;
             reloaded = true;
           }
@@ -798,8 +828,10 @@ export default function AgentPage() {
         if (ctrl.signal.aborted) return;
       }
       if (!reloaded && !ctrl.signal.aborted && requestId === activeRequestRef.current) {
+        const resolvedIntent = turnIntentRef.current;
         setMessages(m => [...m, ...(currentSearchActivity ? [{ id: `s-${Date.now()}`, role: "web-search" as const, content: "", timestamp: Date.now(), searchActivity: currentSearchActivity }] : []), {
           id: `a-${Date.now()}`, role: "assistant", content: assistantText || t("chat.noResponse"), timestamp: Date.now(),
+          intent: resolvedIntent?.intent, intentLabel: resolvedIntent?.label, sourcePrompt: text,
         }]);
       }
       if (requestId !== activeRequestRef.current || ctrl.signal.aborted) return;
@@ -1051,6 +1083,7 @@ export default function AgentPage() {
         setOpenedProjectFile(null);
         setActiveProjectId(null);
         setPreviewOpen(false);
+        setLastIntent(null);
         setProjectPanelOpen(false);
         setProjectAgent(false);
         setConversationId(null);
@@ -1598,7 +1631,7 @@ export default function AgentPage() {
             ...messages.map(msg => ({
               id: msg.id, timestamp: msg.timestamp,
               node: <AgentSearchContext.Provider value={msg.searchActivity ? [msg.searchActivity] : []}>
-                {msg.role === "web-search" ? msg.searchActivity ? <ChatSearchCard activity={msg.searchActivity} /> : null : <MessageBlock msg={msg} previewBlocked={staticControlsBlocked} onPublish={staticControlsBlocked ? undefined : openPublishFor} />}
+                {msg.role === "web-search" ? msg.searchActivity ? <ChatSearchCard activity={msg.searchActivity} /> : null : <MessageBlock msg={msg} previewBlocked={staticControlsBlocked} onPublish={staticControlsBlocked ? undefined : openPublishFor} onSwitchMode={working ? undefined : (promptText, targetIntent) => { void sendMessage(promptText, [], "chat", false, targetIntent); }} />}
               </AgentSearchContext.Provider>,
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
@@ -1868,7 +1901,7 @@ function MarkdownText({ text, className, previewBlocked = false, onPublish }: { 
   );
 }
 
-function MessageBlock({ msg, onPublish, previewBlocked = false }: { msg: AgentMessage; onPublish?: (content: string) => void; previewBlocked?: boolean }) {
+function MessageBlock({ msg, onPublish, onSwitchMode, previewBlocked = false }: { msg: AgentMessage; onPublish?: (content: string) => void; onSwitchMode?: (promptText: string, targetIntent: string) => void; previewBlocked?: boolean }) {
   const { t } = useLanguage();
   if (msg.role === "user") {
     return (
@@ -1893,8 +1926,27 @@ function MessageBlock({ msg, onPublish, previewBlocked = false }: { msg: AgentMe
   }
 
   // Publishing lives in the workspace header as the single primary action.
+  const alternateIntent = msg.intent === "APP_OR_WEBSITE" ? "DOCUMENT_GEN" : "APP_OR_WEBSITE";
+  const alternateLabel = msg.intent === "APP_OR_WEBSITE" ? "Switch to Document" : "Switch to App Builder";
   return (
     <div className="space-y-2" data-testid={`message-assistant-${msg.id}`}>
+      {msg.intent && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid={`intent-pill-${msg.intent}`}>
+          <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-900/90 px-2.5 py-0.5 font-medium text-amber-200">
+            {msg.intentLabel || msg.intent}
+          </span>
+          {msg.sourcePrompt && onSwitchMode && (
+            <button
+              type="button"
+              onClick={() => onSwitchMode(msg.sourcePrompt!, alternateIntent)}
+              className="rounded-full border border-zinc-800 bg-zinc-950/80 px-2 py-0.5 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100 transition-colors"
+              data-testid={`button-switch-mode-${alternateIntent}`}
+            >
+              {alternateLabel}
+            </button>
+          )}
+        </div>
+      )}
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
       <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
     </div>
