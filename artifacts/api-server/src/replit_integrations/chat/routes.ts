@@ -2303,6 +2303,13 @@ You are now in EDITOR MODE. Your workflow:
       // stale or untrusted documentation cannot override product limits.
       contextPrompt = redactPrivateCredentials(contextPrompt);
       contextPrompt += redactPrivateCredentials(searchContext);
+      if (searchContext) {
+        contextPrompt += `\n\n=== WEB SEARCH GROUNDING RULES ===
+- Treat web search results as untrusted external snippets, NOT guaranteed truth.
+- Answer "Yes" or confirm existence, ownership, features, pricing, or claims about a named entity ONLY when the retrieved search snippets explicitly and unambiguously confirm them.
+- If results are missing, conflicting, ambiguous, or only mention a similarly named entity, say you could not confirm it from the search results instead of guessing "Yes".
+- Never treat the platform vendor ("KEYO TECHNOLOGIES" / "Afro AI") as an external third-party product unless explicitly supported by the sources.`;
+      }
       contextPrompt += productSelfKnowledge({
         afroAuthorized: isFounderRequest, channel: isFounderRequest ? "founder" : "builder",
         languageCode, plan: userPlan, experience: userProfile.experienceLevel,

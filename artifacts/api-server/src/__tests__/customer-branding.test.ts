@@ -23,10 +23,13 @@ describe("preferred customer name", () => {
     ];
     expect(needsCustomerName(history, "Add an about section too", "")).toBe(false);
   });
-  it("does not treat approval or vendor names as a customer name", () => {
+  it("rejects vendor names after the name question but does not loop on user delegation", () => {
     const history = [{ role: "assistant", content: customerNameQuestion("en") }];
-    for (const answer of ["yes", "go ahead", "KEYO", "Afro AI", "AfroBalance", "choose for me"]) {
-      expect(needsCustomerName(history, answer, ""), answer).toBe(true);
+    for (const vendorAnswer of ["KEYO", "Afro AI", "AfroBalance"]) {
+      expect(needsCustomerName(history, vendorAnswer, ""), vendorAnswer).toBe(true);
+    }
+    for (const delegatedAnswer of ["choose for me", "you decide", "whatever", "yes", "ok", "go ahead"]) {
+      expect(needsCustomerName(history, delegatedAnswer, ""), delegatedAnswer).toBe(false);
     }
   });
   it("recognizes localized intake answers", () => {

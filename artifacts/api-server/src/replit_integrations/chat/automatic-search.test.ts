@@ -109,3 +109,11 @@ it("fails truthfully after one unsuccessful repair instead of claiming a build",
   expect(result.fullText).toContain("No new website was created or published");
   expect(model).toHaveBeenCalledTimes(2);
 });
+it("includes strict web-search grounding rules in the leading system message", async () => {
+  model.mockResolvedValueOnce({ text: "Could not confirm from sources.", model: "test" });
+  await completeWithAutomaticSearch(opts());
+  const system = model.mock.calls[0][0].messages[0].content;
+  expect(system).toContain("STRICT SEARCH GROUNDING");
+  expect(system).toContain('Answer "Yes" or confirm existence');
+  expect(system).toContain("KEYO TECHNOLOGIES");
+});

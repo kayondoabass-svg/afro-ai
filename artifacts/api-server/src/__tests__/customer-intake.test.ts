@@ -13,18 +13,23 @@ describe("customer-led build intake", () => {
   it.each(["beginner", "intermediate", "expert"])("respects saved %s onboarding, then asks name", experience => {
     expect(customerIntake([user(start)], start, "", { experience })).toBe(customerNameQuestion("en"));
   });
-  it("runs experience → name → colors/style → build, without repeated questions", () => {
+  it("caps onboarding at 2 questions so users reach a build quickly", () => {
     const history = [user(start), assistant(EXPERIENCE_QUESTION), user("I'm a beginner")];
     expect(customerIntake(history, "I'm a beginner", "", {})).toBe(customerNameQuestion("en"));
     history.push(assistant(customerNameQuestion("en")), user("Shakuibs Traders"));
-    expect(customerIntake(history, "Shakuibs Traders", "", {})).toBe(DESIGN_QUESTION);
-    history.push(assistant(DESIGN_QUESTION), user("Blue and white, clean and minimal"));
-    expect(customerIntake(history, "Blue and white, clean and minimal", "", {})).toBeNull();
+    // Already asked 2 onboarding questions (experience + name): proceed to build without a 3rd question.
+    expect(customerIntake(history, "Shakuibs Traders", "", {})).toBeNull();
   });
-  it("accepts explicit design delegation, without inventing the name", () => {
-    const history = [user(start), assistant(customerNameQuestion("en")), user("Shakuibs Traders"), assistant(DESIGN_QUESTION), user("choose for me")];
-    expect(customerIntake(history, "choose for me", "", { experience: "expert" })).toBeNull();
-    expect(customerIntake([user(start), assistant(customerNameQuestion("en")), user("choose for me")], "choose for me", "", { experience: "expert" })).toBe(customerNameQuestion("en"));
+  it("runs name → design → build when experience is saved, and accepts any meaningful design reply or delegation", () => {
+    const history = [user(start), assistant(customerNameQuestion("en")), user("Shakuibs Traders")];
+    expect(customerIntake(history, "Shakuibs Traders", "", { experience: "expert" })).toBe(DESIGN_QUESTION);
+    history.push(assistant(DESIGN_QUESTION), user("whatever looks clean"));
+    expect(customerIntake(history, "whatever looks clean", "", { experience: "expert" })).toBeNull();
+    // Delegation on the name question does not trap the user in a name loop.
+    expect(customerIntake([user(start), assistant(customerNameQuestion("en")), user("choose for me")], "choose for me", "", { experience: "expert" })).toBe(DESIGN_QUESTION);
+    // Everyday color/style words are recognized without follow-up loops.
+    const everyday = "Build a shop website named Shakuibs Traders with a dark sleek theme";
+    expect(customerIntake([user(everyday)], everyday, "", { experience: "expert" })).toBeNull();
   });
   it("only asks for the missing visual preference", () => {
     const history = [user("Build a shop website named Shakuibs Traders with blue and white colors")];

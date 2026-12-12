@@ -28,6 +28,7 @@ const QUESTIONS: Record<string, string> = {
   zh: "您希望为您的应用或企业使用什么名称？",
   gu: "તમે તમારી એપ અથવા વ્યવસાય માટે કયું નામ રાખવા માંગો છો?",
 };
+export const CUSTOMER_NAME_QUESTIONS: readonly string[] = Object.values(QUESTIONS);
 export function customerNameQuestion(language: string) { return QUESTIONS[language] || QUESTIONS.en; }
 const forbidden = /\b(?:afro[\s_-]*ai|keyo(?:\s+technologies)?|afrobalance)\b/i;
 const explicitName = /\b(?:(?:app|business|company|project|website|site|store|brand)\s+(?:called|named|titled)|(?:brand|app|business|company|project|website)\s+name\s*(?:is|:))\s*["'“]?([^\n.!?]{2,100})/i;
@@ -43,14 +44,23 @@ export function needsCustomerName(history: Message[], current: string, existingH
   if (all.some(text => { const match = text.match(explicitName); return !!match && !forbidden.test(match[1]); })) return false;
   let questionIndex = -1;
   for (let index = history.length - 1; index >= 0; index--) {
-    if (history[index].role === "assistant" && Object.values(QUESTIONS).includes(String(history[index].content))) { questionIndex = index; break; }
+    if (history[index].role === "assistant" && typeof history[index].content === "string") {
+      const assistantText = (history[index].content as string).trim();
+      if (CUSTOMER_NAME_QUESTIONS.some(q => assistantText === q || assistantText.includes(q))) {
+        questionIndex = index;
+        break;
+      }
+    }
   }
   if (questionIndex >= 0) {
-    const answer = [...history.slice(questionIndex + 1).filter(m => m.role === "user").map(m => String(m.content)), current].find(text =>
-      text.trim().length >= 2 && text.length <= 100 && !forbidden.test(text) &&
-      !/\b(?:choose|suggest|pick|you decide|don't know|do not know|whatever)\b/i.test(text) &&
-      !/^(?:yes|no|okay|ok|sure|proceed|go ahead)$/i.test(text.trim()));
-    return !answer;
+    const repliesAfterQuestion = [
+      ...history.slice(questionIndex + 1).filter(m => m.role === "user" && typeof m.content === "string").map(m => m.content as string),
+      current,
+    ].filter(text => typeof text === "string" && text.trim().length > 0);
+    // Reject forbidden platform/vendor names, but do not loop if the user answered
+    // (including delegation like "choose for me", "you decide", "whatever", or "ok").
+    if (repliesAfterQuestion.some(text => !forbidden.test(text))) return false;
+    return true;
   }
   if (/^\s*(?:what|why|how|explain|tell me)\b/i.test(current)) return false;
   return newBuild || customerBuildIntent.test(current);

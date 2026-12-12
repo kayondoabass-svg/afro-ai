@@ -2579,7 +2579,8 @@ export default function AIChatPage() {
              if (data.error && data.type !== "project-files-saved") {
                toast({ title: "AI request failed", description: data.error, variant: "destructive" });
              }
-            if (data.content) { fullResponse += data.content; setStreamingContent(fullResponse); }
+            const chunk = typeof data.content === "string" ? data.content : (typeof data.text === "string" ? data.text : "");
+            if (chunk) { fullResponse += chunk; setStreamingContent(fullResponse); }
             if (data.done) {
               setStreamingContent("");
               setIsStreaming(false);
@@ -2694,8 +2695,9 @@ export default function AIChatPage() {
             const data = JSON.parse(line.slice(6));
             const activity = parseSearchActivity(data);
             if (activity) setSearchActivity(activity);
-            if (data.content) {
-              fullResponse += data.content;
+            const chunk = typeof data.content === "string" ? data.content : (typeof data.text === "string" ? data.text : "");
+            if (chunk) {
+              fullResponse += chunk;
               setStreamingContent(fullResponse);
             }
             handleProjectFilesEvent(data);

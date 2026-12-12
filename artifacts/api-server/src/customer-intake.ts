@@ -1,4 +1,4 @@
-import { customerNameQuestion, needsCustomerName, customerBuildIntent } from "./customer-branding";
+import { CUSTOMER_NAME_QUESTIONS, customerNameQuestion, needsCustomerName, customerBuildIntent } from "./customer-branding";
 
 type Message = { role: string; content: unknown };
 export const EXPERIENCE_QUESTION = "Are you new to building apps, have you tried before, or do you know how to code?";
@@ -9,7 +9,7 @@ export const STYLE_QUESTION = "What design style would you like: clean and minim
 export const CUSTOMER_DESIGN_POLICY = `
 CUSTOMER INTAKE AND DESIGN CONTRACT — overrides legacy visual examples:
 Experience comes FIRST: use the saved beginner/intermediate/expert preference. If absent, ask about coding experience before the new-build questions. Then explain recommendations at that experience level. Establish the app's purpose, audience and essential features from the customer's brief; if the request is only "build an app", ask what it should do before naming/design questions.
-For new builds establish the customer's chosen name, colors and visual direction BEFORE generating code. Ask only for missing information, one short question at a time; combine colors/style into one question when both are missing. Explicit "choose for me" is valid permission for color/style selection, not permission to invent a name. Existing edits do not restart onboarding.
+For new builds establish the customer's chosen name, colors and visual direction BEFORE generating code. Ask only for missing information, one short question at a time; combine colors/style into one question when both are missing. Explicit delegation ("choose for me", "whatever", "your call", "up to you", "default") is valid permission to pick a fitting palette and visual style and build immediately. Once intake questions have already been asked or answered, DO NOT re-ask experience, name, color, or style questions on your own — proceed straight to building using a tasteful product-appropriate palette/style, and use a neutral placeholder (such as "[Your Brand]") rather than inventing a brand name or using Afro AI/KEYO if no customer name was supplied. Existing edits do not restart onboarding.
 For beginners, explain the proposed features and design in everyday language. For experienced builders, summarize briefly and respect their technical requirements. After preferences are answered, briefly state the chosen identity, palette, typography, layout and requested functionality, then build. If scope is still unclear, ask the relevant question instead.
 No mandatory platform theme, palette, fonts, card geometry, dark mode, gradients, glass or 3D tilt. These are optional when the customer's chosen direction calls for them. A complete brief or reference image is already design input: do not re-ask supplied preferences.
 Choose layout from the actual product: shopping needs product-focused browsing; a professional service needs trustworthy hierarchy; an operational dashboard needs readable dense data; a requested USSD simulator needs a clear functional menu, not a fake bank. Vary composition, typography, spacing, imagery and controls thoughtfully, not randomly. Do not treat cosmetic color changes on one template as a distinct design.
@@ -17,15 +17,42 @@ Match a supplied visual reference when requested, including its typography/palet
 `;
 
 const buildIntent = customerBuildIntent;
-const colors = /\b(?:colou?rs?|palette|blue|green|red|gold|black|white|purple|orange|pink|teal|navy|cream|monochrome)\b|#[0-9a-f]{3,8}\b/i;
-const style = /\b(?:minimal|bold|colorful|colourful|editorial|elegant|playful|brutalist|classic|modern|luxury|professional|retro|style|reference|screenshot|match.*logo)\b/i;
-const delegate = /\b(?:choose|pick|decide|recommend|surprise me|no preference)\b/i;
+const colors = /\b(?:colou?rs?|palette|theme|dark|light|warm|cool|pastel|neon|earth|monochrome|blue|green|red|gold|black|white|purple|orange|pink|teal|navy|cream|amber|cyan|indigo|beige)\b|#[0-9a-f]{3,8}\b/i;
+const style = /\b(?:minimal|minimalist|simple|clean|bold|colorful|colourful|editorial|elegant|playful|brutalist|classic|modern|sleek|luxury|professional|retro|vibe|look|feel|aesthetic|style|reference|screenshot|match.*logo)\b/i;
+const delegate = /\b(?:choose|pick|decide|recommend|surprise me|no preference|whatever|anything|up to you|your call|default|any)\b/i;
+const MAX_INTAKE_QUESTIONS = 2;
+
+const KNOWN_INTAKE_QUESTIONS = [
+  EXPERIENCE_QUESTION,
+  PURPOSE_QUESTION,
+  DESIGN_QUESTION,
+  COLORS_QUESTION,
+  STYLE_QUESTION,
+  ...CUSTOMER_NAME_QUESTIONS,
+];
+
 function replyTo(history: Message[], question: string) {
   for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].role === "assistant" && history[i].content === question) {
-      return history.slice(i + 1).find(m => m.role === "user" && typeof m.content === "string")?.content as string | undefined;
+    if (history[i].role === "assistant" && typeof history[i].content === "string") {
+      const assistantText = (history[i].content as string).trim();
+      if (assistantText === question || assistantText.includes(question)) {
+        for (let j = i + 1; j < history.length; j++) {
+          if (history[j].role === "user" && typeof history[j].content === "string") {
+            return history[j].content as string;
+          }
+        }
+        return undefined;
+      }
     }
   }
+}
+
+function countPriorIntakeQuestions(history: Message[]) {
+  return history.filter(m =>
+    m.role === "assistant" &&
+    typeof m.content === "string" &&
+    KNOWN_INTAKE_QUESTIONS.some(q => (m.content as string).includes(q))
+  ).length;
 }
 
 export function customerIntake(history: Message[], current: string, existingHtml: string, options: {
@@ -34,28 +61,44 @@ export function customerIntake(history: Message[], current: string, existingHtml
   const users = history.filter(m => m.role === "user" && typeof m.content === "string").map(m => m.content as string);
   const brief = [...users, current].join("\n");
   if (existingHtml || !buildIntent.test(brief) || /^(?:what|why|how|explain|tell me)\b/i.test(current.trim())) return null;
+
+  // Hard cap across all onboarding questions (experience, purpose, name, design) so users reach a build quickly.
+  if (countPriorIntakeQuestions(history) >= MAX_INTAKE_QUESTIONS) return null;
+
   const experienceReply = replyTo(history, EXPERIENCE_QUESTION);
   if (!["beginner", "intermediate", "expert"].includes(options.experience || "") &&
-      !experienceReply?.match(/\b(?:beginner|new|first|never|tried|intermediate|expert|developer|code|coding|experienced)\b/i) &&
+      !experienceReply?.trim() &&
       !brief.match(/\b(?:I am|I'm|I’m)\s+(?:a\s+)?(?:beginner|developer|expert|new to coding)\b/i)) return EXPERIENCE_QUESTION;
+
   const firstBuild = users.find(text => buildIntent.test(text)) || current;
   const purposeReply = replyTo(history, PURPOSE_QUESTION);
   const genericBuild = firstBuild.replace(/\s+(?:called|named)\s+[\s\S]*$/i, "").trim();
   if (!options.projectDescription?.trim() && !purposeReply?.trim() &&
       /^(?:please\s+)?(?:build|create|make|design|develop|generate|I\s+(?:want|need))\s+(?:me\s+)?(?:(?:a|an|my|new)\s+)*(?:app|website|site|page|platform)[.!]?$/i.test(genericBuild)) return PURPOSE_QUESTION;
+
   if (needsCustomerName(history, current, "", options.projectName, true)) return customerNameQuestion(options.language || "en");
+
   const designAnswer = replyTo(history, DESIGN_QUESTION);
   const colorAnswer = replyTo(history, COLORS_QUESTION);
   const styleAnswer = replyTo(history, STYLE_QUESTION);
   const meaningful = (answer?: string) => !!answer?.trim() && !/^(?:yes|ok|okay|sure|proceed)$/i.test(answer.trim());
-  if (meaningful(designAnswer) && delegate.test(designAnswer!)) return null;
-  const hasColors = colors.test(brief) || meaningful(colorAnswer);
-  const hasStyle = style.test(brief) || meaningful(styleAnswer);
-  if (options.hasReference || (hasColors && hasStyle) ||
-      (delegate.test(brief) && /\b(?:design|colou?r|style|everything)\b/i.test(brief))) return null;
-  if (hasColors) return STYLE_QUESTION;
-  if (hasStyle) return COLORS_QUESTION;
-  return DESIGN_QUESTION;
+
+  if (
+    (meaningful(designAnswer) && delegate.test(designAnswer!)) ||
+    (meaningful(colorAnswer) && delegate.test(colorAnswer!)) ||
+    (meaningful(styleAnswer) && delegate.test(styleAnswer!)) ||
+    (delegate.test(current) && /\b(?:design|colou?r|style|everything|build|it)\b/i.test(current))
+  ) {
+    return null;
+  }
+
+  const hasColors = colors.test(brief) || meaningful(colorAnswer) || (meaningful(designAnswer) && colors.test(designAnswer!));
+  const hasStyle = style.test(brief) || meaningful(styleAnswer) || (meaningful(designAnswer) && style.test(designAnswer!));
+  if (options.hasReference || (hasColors && hasStyle) || meaningful(designAnswer)) return null;
+  if (hasColors && !styleAnswer) return STYLE_QUESTION;
+  if (hasStyle && !colorAnswer) return COLORS_QUESTION;
+  if (!designAnswer) return DESIGN_QUESTION;
+  return null;
 }
 
 /** Compact, owner-conversation-only brief survives the model's recent-message window.
