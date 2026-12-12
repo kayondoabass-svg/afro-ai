@@ -19,10 +19,10 @@ keyo remove-model MODEL_ID --confirm
 keyo chat MODEL_DIRECTORY --prompt "Hello" [--max-tokens 32] [--mode chat|completion]
 keyo serve MODEL_DIRECTORY [--port 4317]
 
-Folder: config.json + tokenizer.json + a single checkpoint (4 GiB) or indexed shards (32 GiB).
-Weights above 256 MiB use bounded-memory disk-backed CPU loading.
-Architectures: basic GPT-Neo, Qwen2, Llama. Unsupported variants fail explicitly.
-Not yet: GGUF, quantized weights, GPUs, Tauri desktop installers, training.
+Folder: config.json + tokenizer.json + a single checkpoint (4 GiB) or indexed shards (32 GiB), or a .gguf file.
+Weights above 256 MiB use bounded-memory disk-backed or mmap CPU loading.
+Architectures: GPT-Neo, Qwen2, Llama (safetensors and quantized GGUF). Unsupported variants fail explicitly.
+Not yet: MoE (Phase 4), GPUs (Phase 6), Tauri desktop installers, training.
 `;
 
 async function apiToken() {
@@ -90,7 +90,7 @@ try {
         const abort = new AbortController();
         process.once('SIGINT',() => abort.abort());
         for await (const event of engine.generate(prompt,{
-          maxTokens:Number(options['--max-tokens'] ?? (engine.info().storage === 'disk' ? 4 : 32)),signal:abort.signal}))
+          maxTokens:Number(options['--max-tokens'] ?? (engine.info().storage === 'disk' ? 4 : 32)),chat:mode==='chat',signal:abort.signal}))
           if (event.type === 'token') process.stdout.write(event.text);
         process.stdout.write('\n');
       }

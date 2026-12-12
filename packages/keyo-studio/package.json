@@ -12,6 +12,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build:native": "node native/build.mjs",
+    "gguf-inspect": "node bin/gguf-inspect.mjs",
+    "benchmark": "node bin/benchmark.mjs",
     "desktop": "electron .",
     "pack:linux": "node desktop/pack-linux.mjs",
     "pack:windows": "node desktop/pack-windows.mjs",

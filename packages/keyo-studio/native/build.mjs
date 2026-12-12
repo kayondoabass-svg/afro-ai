@@ -12,7 +12,7 @@ if (!existsSync(path.join(include, 'node_api.h')))
   throw new Error('Node development headers are required. Run: node native/build.mjs /path/to/include/node');
 if (!['linux', 'darwin'].includes(process.platform))
   throw new Error('This native build script supports Linux/macOS only. Use the JavaScript kernel on Windows.');
-const args = ['-std=c++17', '-O3', '-fPIC', '-shared', '-ffp-contract=off', '-fno-fast-math',
+const args = ['-std=c++17', '-O3', '-fPIC', '-shared', '-pthread', '-ffp-contract=off', '-fno-fast-math',
   '-DNAPI_VERSION=8', '-I', include, path.join(directory, 'kernels.cc'),
   '-o', temporary];
 if (process.platform === 'darwin') args.push('-undefined', 'dynamic_lookup');
