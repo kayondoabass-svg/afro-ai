@@ -219,7 +219,7 @@ function validateHtmlCode(code: string): CodeTestResult {
   return { passed: passedCount >= 3, checks };
 }
 
-type AutoPublishStatus = "idle" | "testing" | "test-passed" | "test-failed" | "publishing" | "published" | "publish-failed";
+type AutoPublishStatus = "idle" | "testing" | "test-passed" | "ready-to-publish" | "test-failed" | "publishing" | "published" | "publish-failed";
 
 type StepIcon = typeof FolderOpen;
 interface StepDef {
@@ -790,7 +790,9 @@ export function PublishDialog({ code, open, onOpenChange, onAutoFixSecurity, con
               }
               toast({ title: "We couldn't publish yet", description: data.message, variant: "destructive" });
             }
-          } catch {}
+          } catch (parseErr) {
+            console.warn("[publish-sse] Skipping malformed SSE event:", line.slice(0, 120), parseErr);
+          }
         }
       }
     } catch (err: any) {
@@ -1642,6 +1644,26 @@ export default function AIChatPage() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const managedTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      managedTimeoutsRef.current.delete(id);
+      fn();
+    }, ms);
+    managedTimeoutsRef.current.add(id);
+    return id;
+  }, []);
+  const clearManagedTimeouts = useCallback(() => {
+    managedTimeoutsRef.current.forEach(id => clearTimeout(id));
+    managedTimeoutsRef.current.clear();
+    if (autoSaveTimer.current) {
+      clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    return () => clearManagedTimeouts();
+  }, [clearManagedTimeouts]);
   const generatedFileSave = useRef<Promise<void>>(Promise.resolve());
   const editorRevision = useRef(0);
   const qcMain = useQueryClient();
@@ -2039,10 +2061,21 @@ export default function AIChatPage() {
         }
         setPreviewCode(code);
         setShowPreview(true);
-        setMobileView("preview");
       }
     }
   }, [streamingContent, projectMode, projectFilesReady]);
+
+  useEffect(() => {
+    clearManagedTimeouts();
+    setAutoPublishStatus("idle");
+    setIsSelectMode(false);
+  }, [activeConversation, clearManagedTimeouts]);
+
+  useEffect(() => {
+    if (openedFile || mobileView === "chat") {
+      setIsSelectMode(false);
+    }
+  }, [openedFile, mobileView]);
 
   useEffect(() => {
     if (activeConvo?.messages && projectFilesReady && !projectMode) {
@@ -2091,13 +2124,13 @@ export default function AIChatPage() {
       setAutoSaveStatus("saved");
       setOpenedFile(prev => prev?.id === openedFile.id ? { ...prev, content: saveContent } : prev);
       qcMain.invalidateQueries({ queryKey: ["/api/d1/project-files", activeConversation] });
-      setTimeout(() => setAutoSaveStatus("idle"), 2000);
+      scheduleTimeout(() => setAutoSaveStatus("idle"), 2000);
     } catch (e: any) {
       setAutoSaveStatus("idle");
       toast({ title: "File save failed", description: e.message, variant: "destructive" });
       throw e;
     }
-  }, [openedFile, editorContent, activeConversation, qcMain]);
+  }, [openedFile, editorContent, activeConversation, qcMain, scheduleTimeout]);
 
   const handleEditorChange = useCallback((value: string) => {
     editorRevision.current++;
@@ -2365,9 +2398,8 @@ export default function AIChatPage() {
 
       // Only auto-publish if we found a matching app — never overwrite a different project
       if (!matchedApp) {
-        setAutoPublishStatus("test-passed");
-        toast({ title: "Ready to Publish", description: "Tests passed! Click 'Publish to Web' to go live." });
-        setTimeout(() => setAutoPublishStatus("idle"), 4000);
+        setAutoPublishStatus("ready-to-publish");
+        toast({ title: "Ready to Publish", description: "Quality checks passed! Click 'Publish to Web' whenever you're ready to go live." });
         return;
       }
 
@@ -2417,7 +2449,7 @@ export default function AIChatPage() {
         title: "Auto-Published!",
         description: `Your app has been updated at ${publishUrl}`,
       });
-      setTimeout(() => setAutoPublishStatus("idle"), 6000);
+      scheduleTimeout(() => setAutoPublishStatus("idle"), 6000);
     } catch (err: any) {
       setAutoPublishStatus("publish-failed");
       toast({
@@ -2425,7 +2457,7 @@ export default function AIChatPage() {
         description: err.message || "Could not republish. Try manually.",
         variant: "destructive",
       });
-      setTimeout(() => setAutoPublishStatus("idle"), 5000);
+      scheduleTimeout(() => setAutoPublishStatus("idle"), 5000);
     }
   };
 
@@ -2515,17 +2547,36 @@ export default function AIChatPage() {
     }
     toast({ title: "AI changes saved", description: (data.paths || []).join(", ") });
   };
-  const readyForProjectChat = () => {
-    if (!projectFilesReady || (projectMode && (!openedFile || editorDirty))) {
+  const readyForProjectChat = async (messageText = "") => {
+    if (!projectFilesReady) {
       setShowFileTree(true);
-      toast({ title: "Select and save a file first", description: "AI edits apply to the selected project file. Select other files for subsequent edits.", variant: "destructive" });
+      toast({ title: "Loading project files", description: "Wait a moment for your project files to finish loading." });
       return false;
+    }
+    if (projectMode && editorDirty && openedFile) {
+      try {
+        await handleEditorSave();
+      } catch {
+        return false;
+      }
+    }
+    if (projectMode && !openedFile) {
+      const isGeneralQuestion = /^\s*(?:what|why|how|where|explain|show|list|summarize|review|tell me|can you)\b/i.test(messageText.trim());
+      if (!isGeneralQuestion) {
+        setShowFileTree(true);
+        toast({
+          title: "Pick a file to edit",
+          description: "Select a file from the sidebar on the left for targeted edits, or ask a general question about the project.",
+        });
+        return false;
+      }
     }
     return true;
   };
   const sendDirectMessage = async (text: string) => {
     if (!activeConversation || isStreaming) return;
-    if (!readyForProjectChat()) return;
+    if (!(await readyForProjectChat(text))) return;
+    setAutoPublishStatus("idle");
     setIsStreaming(true);
     setStreamingContent("");
     setSearchActivity(null);
@@ -2589,7 +2640,9 @@ export default function AIChatPage() {
               const generatedCode = extractAllCodeBlocks(fullResponse);
               if (generatedCode && !projectMode) runAutoTestAndPublish(generatedCode);
             }
-          } catch {}
+          } catch (parseErr) {
+            console.warn("[chat-sse] Skipping malformed SSE event:", line.slice(0, 120), parseErr);
+          }
         }
       }
     } catch {
@@ -2615,7 +2668,8 @@ export default function AIChatPage() {
       setGithubImportUrl(repository); setProjectGithubMode("import"); setShowGithubModal(true);
       return;
     }
-    if (!readyForProjectChat()) return;
+    if (!(await readyForProjectChat(input))) return;
+    setAutoPublishStatus("idle");
 
     const baseMessage = input.trim() || "Check these attachments";
     const currentAttachments = [...pendingAttachments];
@@ -2714,12 +2768,14 @@ export default function AIChatPage() {
               if (generatedCode && !projectMode) {
                 runAutoTestAndPublish(generatedCode);
                 // Refetch version history after a short delay to allow server to finish saving
-                setTimeout(() => {
+                scheduleTimeout(() => {
                   queryClient.invalidateQueries({ queryKey: ["/api/conversations", activeConversation, "versions"] });
                 }, 1500);
               }
             }
-          } catch {}
+          } catch (parseErr) {
+            console.warn("[chat-sse] Skipping malformed SSE event:", line.slice(0, 120), parseErr);
+          }
         }
       }
     } catch (error) {
@@ -2830,6 +2886,27 @@ export default function AIChatPage() {
                   {autoPublishStatus === "test-passed" && (
                     <><Check className="w-3 h-3 text-green-500" /><span className="text-green-500">All checks passed!</span></>
                   )}
+                  {autoPublishStatus === "ready-to-publish" && (
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="flex items-center gap-1.5 text-green-500">
+                        <Check className="w-3 h-3" />
+                        <span>Ready to publish</span>
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => {
+                          handleViewCode(content);
+                          setShowPublishFromChat(true);
+                        }}
+                        className="h-6 px-2.5 text-[11px] gap-1 bg-green-600 hover:bg-green-700"
+                        data-testid="button-ready-to-publish"
+                      >
+                        <Rocket className="w-3 h-3" />
+                        Publish Now
+                      </Button>
+                    </div>
+                  )}
                   {autoPublishStatus === "test-failed" && (
                     <><AlertCircle className="w-3 h-3 text-red-500" /><span className="text-red-500">Quality check failed</span></>
                   )}
@@ -2875,7 +2952,7 @@ export default function AIChatPage() {
                 variant="default"
                 onClick={() => {
                   handleViewCode(content);
-                  setTimeout(() => setShowPublishFromChat(true), 300);
+                  setShowPublishFromChat(true);
                 }}
                 className="gap-1 bg-green-600 hover:bg-green-700"
                 data-testid="button-publish-from-msg"
@@ -3796,7 +3873,9 @@ export default function AIChatPage() {
                   </div>
                 ) : (
                   appVersionsList.map((ver, idx) => {
-                    const isCurrentPreview = previewCode === ver.htmlContent;
+                    const normalizedVersionHtml = (extractWebsiteHtml(ver.htmlContent) ?? ver.htmlContent).trim();
+                    const normalizedPreviewHtml = previewCode ? (extractWebsiteHtml(previewCode) ?? previewCode).trim() : "";
+                    const isCurrentPreview = Boolean(normalizedPreviewHtml) && normalizedPreviewHtml === normalizedVersionHtml;
                     const date = new Date(ver.createdAt);
                     const timeStr = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
                     const dateStr = date.toLocaleDateString([], { month: "short", day: "numeric" });
