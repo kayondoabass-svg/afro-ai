@@ -23,10 +23,12 @@ export async function buildKeyoRelease(root = process.cwd()) {
   if (result.filename !== KEYO_FILENAME || result.version !== KEYO_VERSION) throw new Error("KEYO package version does not match the release contract.");
   const files: string[] = result.files.map((file: {path: string}) => file.path);
   const permitted = (file: string) =>
-    ["package.json", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md", "bin/keyo.mjs", "bin/validate.mjs"].includes(file) ||
-    /^src\/[a-z-]+\.mjs$/.test(file) || ["src/version.d.mts","src/portable-shell.d.mts"].includes(file) ||
+    ["package.json", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md", "bin/keyo.mjs", "bin/validate.mjs", "bin/gguf-inspect.mjs", "bin/benchmark.mjs"].includes(file) ||
+    /^src\/[a-z0-9-]+\.mjs$/.test(file) || ["src/version.d.mts","src/portable-shell.d.mts"].includes(file) ||
     ["native/kernels.cc", "native/build.mjs"].includes(file) ||
-    /^test\/[a-z-]+(?:\.test)?\.(?:mjs|py)$/.test(file) || file === "test/requirements.txt" || mobileSourcePermitted(file) ||
+    /^test\/[a-z0-9-]+(?:\.test)?\.(?:mjs|py)$/.test(file) ||
+    /^test\/fixtures\/gguf-ref\/[a-z0-9._-]+$/.test(file) ||
+    file === "test/requirements.txt" || mobileSourcePermitted(file) ||
     /^desktop\/[a-z-]+\.(?:mjs|cjs|md)$/.test(file) ||
     /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg)$/.test(file) ||
     /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file);
