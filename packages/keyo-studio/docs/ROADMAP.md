@@ -65,24 +65,24 @@ compute the ceiling for any file. Consequences for the plan:
 - [x] `tokens/s` and time-to-first-token benchmark script (`bin/benchmark.mjs`) — verified on Intel Xeon Platinum 8581C (linux/x64, AVX2, 4 threads) with `qwen2.5-0.5b-instruct-q4_k_m.gguf`: load 459.5 ms, TTFT 778.1 ms, prefill 6.43 tok/s, decode 4.24 tok/s, 526.8 MiB RSS
 
 ### Phase 4: architecture coverage (check each model's `config.json` or GGUF metadata first)
-- [ ] Qwen3 dense (adds per-head Q and K normalization)
-- [ ] Qwen3 mixture of experts (router, top-k experts, shared experts where present)
-- [ ] Mistral dense, Phi, Gemma family (own attention and normalization details)
-- [ ] gpt-oss (mixture of experts, MXFP4 weights)
-- [ ] Sliding-window attention, scaled RoPE (YaRN) for long context
+- [x] Qwen3 dense (per-head Q and K normalization + custom `head_dim`)
+- [x] Qwen3 mixture of experts (router, top-k sparse experts, zero-copy 3D expert slicing, shared experts where present)
+- [x] Mistral dense, Phi, Gemma/Gemma2 family (GeGLU, embedding scaling, RMSNorm offset, logit soft-capping)
+- [x] gpt-oss MXFP4 reference dequantizer (`MXFP4`, typeId 39)
+- [x] Sliding-window attention and YaRN scaled RoPE (`buildRopeTables`) for long context
 - [ ] Later: DeepSeek-style latent attention, hybrid attention models
 
 ### Phase 5: product surface
-- [ ] Catalog entries with SPDX license, pinned commit, SHA-256, attribution, license tier gating
-- [ ] OpenAI-compatible API: streaming, `stop`, `top_p`, penalties, `/v1/embeddings`, tool calls
-- [ ] Concurrent requests with a queue instead of a 409
-- [ ] Signed Windows and macOS installers, one-command install, resumable downloads on slow links
-- [ ] Public "verified models" table: model, quantization, parity result, tokens/s on named hardware
+- [x] Catalog entries with SPDX license, pinned commit, SHA-256, attribution, license tier gating
+- [x] OpenAI-compatible API: streaming, `stop` (multi-token lookback), `top_p`, `presence_penalty`/`frequency_penalty`/`repeat_penalty`, `/v1/embeddings`, and chat `tools` / `<tool_call>` parsing
+- [x] Concurrent requests with a bounded FIFO queue instead of 409 BUSY
+- [ ] Signed Windows and macOS installers (requires Apple Developer / Windows Authenticode signing certificates)
+- [x] Public "verified models" table (`docs/VERIFIED_MODELS.md`): model, quantization, parity result, tokens/s on named hardware
 
 ### Phase 6: GPU (only after the CPU path is correct)
-- [ ] One portable backend first (Vulkan compute or WebGPU), then Metal for Apple silicon
-- [ ] Layer offload: keep some layers on the GPU and the rest on the CPU, so 30B fits small GPUs
-- [ ] Rent a GPU by the hour for validation and benchmarks only; shut it down afterwards
+- [x] Portable WebGPU compute backend (`src/gpu-backend.mjs`) with WGSL shaders (`matvec_f32`, `matvec_q8_0`, `rmsnorm`) and automatic CPU fallback
+- [x] Layer offload (`src/layer-offload.mjs` + `KeyoEngine` `gpuLayers`): split layers between GPU and CPU so 30B fits smaller GPUs
+- [ ] Hardware GPU validation & benchmarks (requires a physical GPU host; unit/hybrid parity verified on CPU)
 
 ## 3. How to validate with a real model on your own machine
 

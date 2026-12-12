@@ -15,6 +15,7 @@ const TABLE = [
   [10, 'Q2_K', 256, 84], [11, 'Q3_K', 256, 110], [12, 'Q4_K', 256, 144], [13, 'Q5_K', 256, 176],
   [14, 'Q6_K', 256, 210], [15, 'Q8_K', 256, 292], [20, 'IQ4_NL', 32, 18], [23, 'IQ4_XS', 256, 136],
   [24, 'I8', 1, 1], [25, 'I16', 1, 2], [26, 'I32', 1, 4], [27, 'I64', 1, 8], [28, 'F64', 1, 8], [30, 'BF16', 1, 2],
+  [39, 'MXFP4', 32, 17],
 ];
 const BY_ID = new Map(TABLE.map(([id, name, blockSize, typeSize]) => [id, { id, name, blockSize, typeSize }]));
 export const typeInfo = id => BY_ID.get(id) ?? null;
@@ -122,6 +123,19 @@ const KERNELS = {
           out[y + l + 96] = f(f(d * i8(src[sc + is + 6])) * q4);
         }
         y += 128; ql += 64; qh += 32; sc += 8;
+      }
+    }
+  },
+  // OCP MXFP4 (E2M1 4-bit floats with shared E8M0 scale, 32 elements / 17 bytes; used by gpt-oss).
+  MXFP4(src, out, n) {
+    const E2M1 = [0, 0.5, 1, 1.5, 2, 3, 4, 6, -0, -0.5, -1, -1.5, -2, -3, -4, -6];
+    for (let b = 0, o = 0; b < n / 32; b++, o += 17) {
+      const e = src[o];
+      const scale = e === 0 ? 2 ** -127 : e === 255 ? NaN : 2 ** (e - 127);
+      for (let j = 0; j < 16; j++) {
+        const byte = src[o + 1 + j];
+        out[b * 32 + j] = f(E2M1[byte & 15] * scale);
+        out[b * 32 + j + 16] = f(E2M1[byte >> 4] * scale);
       }
     }
   },

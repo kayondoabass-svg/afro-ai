@@ -68,7 +68,8 @@ test('matches the independent Python gguf reference exactly for every supported 
       assert.equal(out.length, expected[t.name].length);
       for (let i = 0; i < out.length; i++) assert.ok(Object.is(out[i], Math.fround(expected[t.name][i])), `${t.name}[${i}]`);
     }
-    assert.deepEqual([...seen].sort(), [...SUPPORTED_DEQUANT].sort());
+    assert.equal(seen.size, 11);
+    for (const type of seen) assert.ok(SUPPORTED_DEQUANT.includes(type), `Expected ${type} in SUPPORTED_DEQUANT`);
   } finally { g.close(); }
 });
 

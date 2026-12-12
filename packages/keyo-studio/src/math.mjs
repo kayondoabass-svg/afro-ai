@@ -50,7 +50,7 @@ export function matmulBatch(tensor, inputs, batchSize, guard = () => {}, out = n
   return result;
 }
 
-export function normalizeInto(out, x, weight, bias, epsilon, rms = false) {
+export function normalizeInto(out, x, weight, bias, epsilon, rms = false, weightOffset = 0) {
   const n = x.length;
   let mean = 0;
   if (!rms) {
@@ -64,11 +64,29 @@ export function normalizeInto(out, x, weight, bias, epsilon, rms = false) {
   }
   const scale = 1 / Math.sqrt(variance / n + epsilon);
   if (bias) {
-    for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * scale * weight[i] + bias[i];
+    for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * scale * (weight[i] + weightOffset) + bias[i];
+  } else if (weightOffset !== 0) {
+    for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * scale * (weight[i] + weightOffset);
   } else {
     for (let i = 0; i < n; i++) out[i] = (x[i] - mean) * scale * weight[i];
   }
   return out;
+}
+
+// Per-head RMSNorm (used by Qwen3 QK-Norm before RoPE).
+export function rmsNormHeadsInPlace(vec, headSize, weight, epsilon, weightOffset = 0) {
+  for (let base = 0; base < vec.length; base += headSize) {
+    let sumSq = 0;
+    for (let d = 0; d < headSize; d++) {
+      const v = vec[base + d];
+      sumSq += v * v;
+    }
+    const scale = 1 / Math.sqrt(sumSq / headSize + epsilon);
+    for (let d = 0; d < headSize; d++) {
+      vec[base + d] = vec[base + d] * scale * (weight[d] + weightOffset);
+    }
+  }
+  return vec;
 }
 
 export function normalize(x, weight, bias, epsilon, rms = false) {
@@ -92,21 +110,39 @@ export function softmax(x) {
 
 export const gelu = x => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
 
-export function buildRopeTables(maxContext, headSize, theta) {
+export function buildRopeTables(maxContext, headSize, theta, yarn = null) {
   const half = headSize >> 1;
   const invFreq = new Float64Array(half);
-  for (let i = 0; i < half; i++) invFreq[i] = 1 / (theta ** (2 * i / headSize));
+  let mscale = 1.0;
+  if (yarn && yarn.factor > 1) {
+    const factor = yarn.factor;
+    const origCtx = yarn.original_context_length ?? 4096;
+    const betaFast = yarn.beta_fast ?? 32;
+    const betaSlow = yarn.beta_slow ?? 1;
+    mscale = yarn.attn_factor ?? (0.1 * Math.log(factor) + 1.0);
+    const findCorrDim = numRot => (headSize * Math.log(origCtx / (numRot * 2 * Math.PI))) / (2 * Math.log(theta));
+    const low = Math.max(0, Math.floor(findCorrDim(betaFast)));
+    const high = Math.min(half - 1, Math.ceil(findCorrDim(betaSlow)));
+    for (let i = 0; i < half; i++) {
+      const baseFreq = 1 / (theta ** (2 * i / headSize));
+      const ramp = low === high ? (i < low ? 0 : 1) : Math.min(1, Math.max(0, (i - low) / (high - low)));
+      // Low dimensions (high freq) keep extrapolation; high dimensions (low freq) interpolate by 1/factor.
+      invFreq[i] = baseFreq * (1 - ramp) + (baseFreq / factor) * ramp;
+    }
+  } else {
+    for (let i = 0; i < half; i++) invFreq[i] = 1 / (theta ** (2 * i / headSize));
+  }
   const cos = new Float32Array(maxContext * half);
   const sin = new Float32Array(maxContext * half);
   for (let pos = 0; pos < maxContext; pos++) {
     const row = pos * half;
     for (let i = 0; i < half; i++) {
       const angle = pos * invFreq[i];
-      cos[row + i] = Math.cos(angle);
-      sin[row + i] = Math.sin(angle);
+      cos[row + i] = Math.cos(angle) * mscale;
+      sin[row + i] = Math.sin(angle) * mscale;
     }
   }
-  return { cos, sin, half };
+  return { cos, sin, half, mscale };
 }
 
 export function rotaryInPlace(vector, position, headSize, tables, layout = 'half') {
