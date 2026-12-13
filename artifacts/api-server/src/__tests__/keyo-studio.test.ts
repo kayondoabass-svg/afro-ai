@@ -71,9 +71,9 @@ describe("KEYO Studio independent runner", () => {
         expect(createHash("sha256").update(data).digest("hex")).toBe(asset.sha256);
         if (asset.filename !== KEYO_CHECKSUMS && asset.filename !== KEYO_RELEASE_BUNDLE) expect(checksums).toContain(`${asset.sha256}  ${asset.filename}`);
       }
-      expect(keyoReleaseNotes).toContain("Portable CPU / Android development alpha");
-      expect(keyoReleaseNotes).toContain("verified downloads");
-      expect(keyoReleaseNotes).toMatch(/does not establish[\s\S]*7B\/14B support/);
+      expect(keyoReleaseNotes).toContain("GGUF + Native Quantized CPU Engine & Portable Alpha");
+      expect(keyoReleaseNotes).toContain("Not yet verified on physical hardware");
+      expect(keyoReleaseNotes).toMatch(/Real 30B GGUF checkpoint execution[\s\S]*Phone performance certification/);
     } finally { await rm(directory, { recursive: true, force: true }); }
   });
 });
