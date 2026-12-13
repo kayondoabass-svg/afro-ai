@@ -62,10 +62,12 @@ export default function AboutPage() {
               <p className="text-muted-foreground leading-relaxed">
                 Developer release {KEYO_VERSION} includes KEYO's own GGUF loader (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0,
                 Q8_0, F16, BF16, F32), zero-copy mmap streaming, and runtime-dispatched AVX2+FMA native C++ CPU
-                kernels with 4-token tiled prefill, alongside our portable browser worker for offline use after
-                model download. Real-model verification on Qwen2.5-0.5B-Instruct (Q4_K_M and Q8_0) confirms
-                5/5 top-5 vocabulary parity against the JavaScript reference engine, with model weights and chats
-                staying entirely on the user's device without a paid cloud AI API.
+                kernels on Linux/macOS x86_64 with 4-token tiled prefill (ARM/Apple Silicon falls back to the
+                portable scalar path; Windows native builds are not yet supported), alongside our portable
+                browser worker for offline use after model download. Real-model verification on
+                Qwen2.5-0.5B-Instruct (Q4_K_M and Q8_0) confirms 5/5 top-5 vocabulary parity against the
+                JavaScript reference engine, with model weights and chats staying entirely on the user's device
+                without a paid cloud AI API.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 An Android debug APK has been compiled and its signature verified. Physical-phone

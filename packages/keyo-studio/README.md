@@ -2,9 +2,9 @@
 
 **0.3.0-alpha.2** adds KEYO's own GGUF loader (`Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, `F16`, `BF16`, `F32`), zero-copy `mmap` weight streaming, runtime-dispatched **AVX2+FMA** quantized C++ CPU kernels (`native/kernels.cc`), 4-token weight-reusing tiled prefill, 8-bit KV cache quantization, and expanded architecture support (Qwen2/2.5, Qwen3 Dense & MoE, Llama 1/2/3, Mistral, Phi3, Gemma/Gemma2, and OCP MXFP4 dequantizer).
 
-- **Verified real-model speed & parity (`docs/VERIFIED_MODELS.md`):** On Intel Xeon Platinum 8581C (linux/x64, AVX2+FMA, 4 threads), `Qwen2.5-0.5B-Instruct` `Q4_K_M` runs at **37.0–52.96 prefill tok/s** and **8.98–11.67 decode tok/s** (down from 10.05 prefill / 4.62 decode before AVX2+FMA tiling), with **Top-1 match**, **5/5 Top-5 overlap**, and **0.1216 RMSE** across all 151,936 vocab logits against the Phase 0 JavaScript reference. `Q8_0` matches **5/5 Top-5** at **0.1124 RMSE** and **10.65 decode tok/s**.
-- **Build native CPU kernels:** `npm run build:native` (uses `-ffp-contract=off` globally for bit-exact Safetensors scalar parity, and `__attribute__((target("avx2,fma")))` for quantized GGUF kernels; pass `KEYO_SIMD=scalar` to force the portable scalar path).
-- **Benchmark & parity CLI:** `node bin/benchmark.mjs MODEL.gguf --kernel native --parity`
+- **Verified real-model speed & parity (`docs/VERIFIED_MODELS.md`):** On Intel Xeon Platinum 8581C (linux/x64, AVX2+FMA, 4 threads), `Qwen2.5-0.5B-Instruct` `Q4_K_M` runs at **37.0–52.96 prefill tok/s** and **8.98–11.67 decode tok/s** (up from 10.05 prefill / 4.62 decode before AVX2+FMA tiling), with **Top-1 match**, **5/5 Top-5 overlap**, and **0.1216 RMSE** across all 151,936 vocab logits against the Phase 0 JavaScript reference. `Q8_0` matches **5/5 Top-5** at **0.1124 RMSE** and **10.65 decode tok/s**. These numbers apply to x86_64 AVX2+FMA Linux builds; ARM/Apple Silicon falls back to the scalar path and Windows native builds are not yet supported.
+- **Build native CPU kernels:** `npm run build:native` (uses `-ffp-contract=off` globally for bit-exact Safetensors scalar parity, and `__attribute__((target("avx2,fma")))` for quantized GGUF kernels on x86_64; pass `KEYO_SIMD=scalar` to force the portable scalar path).
+- **CLI inspection, benchmark & roadmap tools:** `node bin/gguf-inspect.mjs MODEL.gguf --bandwidth 60` (memory/bandwidth tok/s ceiling estimator), `node bin/benchmark.mjs MODEL.gguf --kernel native --parity`, `docs/VERIFIED_MODELS.md`, and `docs/ROADMAP.md`.
 - **Portable browser & Android alpha (`mobile/`):** Includes KEYO's worker engine, offline app shell, OPFS storage, and Capacitor Android project (`cd mobile && npm install && npm run build`). Debug APK builds are not production-signed or phone-execution certified.
 - **What remains unfinished:** Physical GPU hardware benchmarks (WebGPU shaders are implemented and unit-tested only), real 30B MoE weights on a 32–64 GB RAM host, side-by-side external `llama-bench` runs, and signed Windows/macOS installers. Model files are separate downloads, never bundled.
 - **Existing desktop binaries remain 0.1.0-alpha.5**, unchanged. Do not assume a new source version means new certified Windows/macOS binaries. The Node CLI, HTTP runner, and Electron source remain supported.
@@ -201,12 +201,23 @@ its OS-specific private application-data folder. CLI and desktop stores are sepa
 
 The Qwen2.5 7B entry is experimental and downloads approximately 14.2 GiB.
 Do not interpret a successful download as broad quality, speed or Windows
-certification. There is no general GGUF, GPU, quantization or 14B certification.
+certification. Actual 7B/14B/30B real-host certification and physical GPU benchmarks remain unfinished.
 
-## Model compatibility: deliberately limited
+## Model compatibility & GGUF format coverage
 
-The model directory needs `config.json`, `tokenizer.json`, and either
-`model.safetensors` or an indexed set of shards (not both). A single checkpoint can be **up to 4 GiB**. Above 256 MiB,
+KEYO Studio accepts **either**:
+1. **A single `.gguf` file** (GGUF v2/v3 with embedded tokenizer metadata and chat template), streamed via `mmap` in native mode or file-backed reads in JavaScript mode; or
+2. **A Safetensors model directory** containing `config.json`, `tokenizer.json`, and either `model.safetensors` or an indexed set of shards (`model.safetensors.index.json`, not both).
+
+### GGUF tensor type coverage
+
+| Tensor types | Status |
+| --- | --- |
+| `F32`, `F16`, `BF16`, `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K` | **Supported** (JavaScript reference + native C++ quantized kernels; AVX2+FMA on x86_64, portable scalar fallback elsewhere) |
+| `MXFP4` | **Reference dequantizer only** (unit-tested in JS; not a full native quantized matmul kernel) |
+| `Q2_K`, `Q3_K`, `IQ4_NL`, `IQ4_XS` | **Unsupported** (recognized in the tensor-size table for inspection, fail explicitly at load/dequant time) |
+
+For Safetensors checkpoints, a single file can be **up to 4 GiB**. Above 256 MiB,
 matrix weights remain on disk and are read through a shared 256 KiB scratch
 buffer; normalization/bias vectors are capped at 8 MiB. This avoids allocating
 the complete multi-gigabyte checkpoint or its float32 equivalent in process RAM.
@@ -234,88 +245,44 @@ certified**, and disk streaming alone does not establish usable generation speed
 
 ### Optional KEYO native CPU kernel
 
-Our own C++/Node-API kernel accelerates disk-backed F32/FP16/BF16 matrix blocks.
-It is not a wrapper around another inference runtime, and does not provide GPU,
-SIMD-specific kernels or integer quantization. Other transformer operations
-remain in the inspectable JavaScript engine.
+Our own C++/Node-API kernel (`native/kernels.cc`) provides zero-copy `mmap` weight streaming, a persistent hybrid spin-then-sleep thread pool, 4-token weight-reusing tiled prefill, and quantized dot-product kernels for `F32`, `F16`, `BF16`, `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, and `Q6_K`. It is not a wrapper around another inference runtime; transformer control flow, tokenization, and sampling remain in the inspectable JavaScript engine.
+
+**Hardware & platform support:**
+- **Linux / macOS x86_64 (AVX2 + FMA):** Uses runtime-dispatched `__attribute__((target("avx2,fma")))` quantized kernels (`_mm256_fmadd_ps`), while keeping `-ffp-contract=off` globally for bit-exact Safetensors scalar parity. Set `KEYO_SIMD=scalar` to force the scalar path for A/B testing.
+- **Apple Silicon (arm64) & ARM Linux:** No ARM NEON kernel implementation is included yet; native builds compile and fall back to the portable C++ scalar path. The x86_64 AVX2+FMA benchmark speeds in `docs/VERIFIED_MODELS.md` do not apply to ARM machines.
+- **Windows:** Native C++ builds are not yet supported; Windows uses the JavaScript engine (or the existing `0.1.0-alpha.5` portable desktop archive).
 
 On Linux/macOS, install a C++ compiler and Node development headers, then:
 
 ```bash
-node native/build.mjs /path/to/include/node
-KEYO_CPU_KERNEL=native node bin/keyo.mjs inspect /path/to/model
-KEYO_CPU_KERNEL=native node bin/keyo.mjs chat /path/to/model --prompt "Hello"
-node bin/validate.mjs /path/to/model ./new-local-report.json native --parity
+npm run build:native
+KEYO_CPU_KERNEL=native node bin/keyo.mjs inspect /path/to/model.gguf
+KEYO_CPU_KERNEL=native node bin/keyo.mjs chat /path/to/model.gguf --prompt "Hello"
+node bin/gguf-inspect.mjs /path/to/model.gguf --bandwidth 60
+node bin/benchmark.mjs /path/to/model.gguf --kernel native --parity
 ```
 
-The selected kernel is returned in model metadata. Missing or incompatible native
-builds fail explicitly; there is no automatic fallback when native mode is requested.
-The default remains JavaScript. Windows native builds and signed installers are
-not provided. Compiled native binaries are excluded from source releases.
-The validation tool records two short instruction checks, first-token timing,
-memory and optional full-vocabulary single-step parity. It is not a broad
-quality benchmark. Reports stay local, are created with private permissions,
-and existing reports are never overwritten.
+The selected kernel, SIMD mode, FMA flag, and thread count are returned in model metadata. Missing or incompatible native builds fail explicitly; there is no automatic fallback when native mode is requested. Compiled native binaries are excluded from source releases.
 
-In a Linux/Node 20 development check, the existing approximately 1.5B Qwen2
-checkpoint passed greeting and basic-arithmetic smoke checks. One full
-transformer step took 5.21 seconds in JavaScript and 1.32 seconds in native mode,
-with exact agreement across 151,665 logits. This approximately 4x single-step
-result is not a general speed guarantee. First-token times were about 10 seconds
-for the greeting and 25 seconds for the arithmetic prompt; loading remained slow.
-Independent two-layer causal-sequence references also test GPT-Neo, Qwen2 and
-Llama fixtures with nonzero projections, grouped-query attention and local masks.
+## Roadmap & current architecture status
 
-## Next steps for SLM and LLM support
+See `docs/ROADMAP.md` for the full phased plan and `docs/VERIFIED_MODELS.md` for measured hardware runs.
 
-The following work remains; experimental native CPU and indexed-shard foundations
-are now implemented, but larger checkpoints still need independent validation:
+**Implemented architectures in engine code:**
+- **Real-model verified:** Qwen2 / Qwen2.5 (GGUF `Q4_K_M`, `Q8_0`, and Safetensors) and SmolLM2 / Llama (Safetensors).
+- **Synthetic/unit-tested in engine code:** GPT-Neo (`gelu_new`), Llama 1/2/3 (interleaved RoPE, BPE & SentencePiece), Qwen3 Dense (per-head QK-Norm, custom `head_dim`), Qwen3 / Qwen2 MoE (sparse top-k router, 3D stacked expert slicing, shared experts), Mistral / Phi3 / Gemma / Gemma2 (sliding-window attention, YaRN scaled RoPE, GeGLU, RMSNorm offset, logit soft-capping).
 
-1. **Certify the current SLM first.** Evaluate the existing ~1.5B model with
-   independent numerical checks, factual/structured-answer tests and recorded
-   response timings. A successful greeting alone is insufficient.
-2. **Make our engine faster.** Write KEYO native CPU/SIMD kernels and improve
-   prefill/KV reuse; then add our own tested GPU backends. Do not replace the
-   engine with another inference runtime.
-3. **Validate larger checkpoints safely.** Test experimental indexed-shard
-   loading and hardware budgets with actual 3B, then 7B, then 14B checkpoints.
-4. **Reduce memory use with our own quantized execution.** Implement and
-   validate 8-bit/4-bit loaders and kernels against floating-point references.
-   Do not claim GGUF support until its parser and supported architectures work.
-5. **Expand architecture and context support.** Validate each tokenizer,
-   chat template, attention/RoPE variant, EOS behaviour and bounded KV cache.
-   Increase context only after correctness and memory tests.
-6. **Prepare the right weights.** A 1.5B checkpoint cannot be enlarged into
-   14B by changing configuration. Select a licensed larger base and, if needed,
-   fine-tune it separately. Existing small-model adapters are not transferable
-   by assumption. Private weights stay private unless publication is approved.
-7. **Finish developer delivery.** Add checksum-verified resumable model
-   downloads, test CLI/API streaming and cancellation, and ship tested desktop
-   installers for Windows/macOS/Linux with appropriate signing.
-8. **Add opt-in diagnostics.** Keep collection off by default and inference
-   usable offline; report only privacy-safe aggregates for consenting installs,
-   with no prompts, history, secrets or raw crash dumps.
+**Still unfinished / not yet certified:**
+- Real 7B / 14B / 30B MoE checkpoint runs on 32–64 GB RAM hosts (synthetic MoE GGUF parity is tested; real 30B execution is pending).
+- ARM NEON native kernels and Windows native C++ builds.
+- Physical GPU hardware benchmarks (WebGPU WGSL shaders in `src/gpu-backend.mjs` and hybrid layer offload planning in `src/layer-offload.mjs` are unit-tested on CPU only).
+- Side-by-side external `llama-bench` runs on the same host.
+- Signed Windows/macOS installers and phone-execution certification.
+- Unsupported GGUF quant types (`Q2_K`, `Q3_K`, `IQ4_NL`, `IQ4_XS`), multimodal input, and training fail explicitly.
 
-Implemented architectures: basic GPT-Neo (`gelu_new`), Qwen2, and Llama
-(`silu`, conventional full-head RoPE), including grouped-query attention.
-Only unnormalized or NFC byte-level BPE tokenizers with supported splitting rules
-are accepted. Floating-point F32/F16/BF16 checkpoint data is supported;
-computation uses float32 values with double-precision accumulators.
+Default context cap is 512 tokens (configurable via `maxContext` / `max_context_override`), and maximum output per request is 128 tokens. Architecture implementation is not certification of every model in that family.
 
-Unsupported variants fail explicitly. No GGUF, integer quantization,
-scaled RoPE, sliding-window Qwen/Llama, unusual head dimensions,
-arbitrary Jinja templates, tools, multimodal input, training or GPU kernels.
-The existing Afro AI merged Qwen2 checkpoint can now be loaded through the
-disk-backed engine. A real-checkpoint smoke check is not quality, performance
-or comprehensive numerical-parity certification. Actual 7B/14B models remain uncertified.
-Architecture implementation is not certification of every model in that family.
-Maximum context: 512 tokens; maximum output: 128; default generation: greedy.
-Pure JavaScript CPU execution is an inspectable correctness baseline, not yet
-competitive with optimized native/GPU engines.
-
-The CLI `chat --prompt` command is text continuation. Instruction chat is only
-supported by the API when a Qwen ChatML or Llama-3-style control-token template
-can be identified. Base models return an explicit error for chat requests.
+The CLI `chat --prompt` command is text continuation. Instruction chat is supported when a GGUF chat template or a Qwen ChatML / Llama-3 control-token template is present. Base models return an explicit error for chat requests.
 
 Obtain models from their owners, check their licences and verify file digests.
 No pickle, remote repository code, automatic model download or cloud fallback
@@ -338,23 +305,15 @@ curl http://127.0.0.1:4317/v1/completions \
 ```
 
 Endpoints:
-- `GET /health`: authenticated model/worker readiness.
+- `GET /health`: authenticated model/worker readiness, active/queued request counts.
 - `GET /v1/models`: the one loaded local model.
 - `POST /v1/completions`: bounded string prompt.
-- `POST /v1/chat/completions`: supported instruction templates only.
+- `POST /v1/chat/completions`: supported instruction templates, with optional `tools` and `<tool_call>` response parsing (`finish_reason: "tool_calls"`).
+- `POST /v1/embeddings`: mean-pooled last-hidden-state embeddings for the loaded model.
 
-Fields: `model`, `prompt` OR `messages`, `max_tokens`, `temperature`, `top_k`,
-`seed`, `stream`. Unknown options are rejected rather than silently ignored.
-Use `stream:true` for SSE, ending with `[DONE]`. Stream errors are explicit
-error events, not successful generated answers. This is a documented subset,
-**not complete OpenAI API compatibility**.
+Fields: `model`, `prompt` OR `messages`, `max_tokens` (1–128), `temperature`, `top_k`, `top_p`, `seed`, `stream`, `tools` (chat). Unknown options are rejected rather than silently ignored. Use `stream:true` for SSE, ending with `[DONE]`. Stream errors are explicit error events, not successful generated answers. This is a documented subset, **not complete OpenAI API compatibility**.
 
-One generation runs at a time; concurrent requests return 409. A worker thread
-keeps the HTTP event loop responsive. Disconnects cancel computation through
-shared memory; each request has a 60-second computation deadline for resident
-weights, or a five-minute deadline for disk-backed weights.
-No browser CORS access is enabled in the alpha. A future local desktop UI must
-establish its own explicit origin and credential policy.
+One generation runs at a time inside a dedicated worker thread; concurrent requests are held in a bounded FIFO queue and return **HTTP 503 (`QUEUE_FULL`)** when the queue is full. Disconnects cancel computation through shared memory; each request has a 60-second computation deadline for resident weights, or a five-minute deadline for disk-backed weights. No browser CORS access is enabled in the alpha.
 
 ## Development and releases
 
@@ -363,16 +322,9 @@ npm test
 npm pack --ignore-scripts
 ```
 
-These tests use small, explicitly synthetic checkpoints to check numerical
-operations, tokenization, real worker execution and security; they do not
-establish useful pretrained model quality. Real-model smoke checks and their
-provenance are documented separately by the Afro AI project.
+The runtime has **no Python dependency** (Node.js 20+ only). Optional numerical-reference test scripts (`test/public-reference.py`) use Python locally when regenerating or cross-checking reference fixtures. Unit tests use small, explicitly synthetic checkpoints plus `test/fixtures/gguf-ref/ref.gguf` to verify quantized math, SIMD-vs-scalar parity, tokenization, worker execution, and security; real-model runs are documented in `docs/VERIFIED_MODELS.md`.
 
-Linux is the first validation target. A source/npm download is **not** a
-Windows/macOS executable or a Tauri installer. Those, optimized kernels,
-quantization, broader model certification, registry downloads and optional
-cloud services remain future work. The desktop workspace exists in source;
-that does not certify cross-platform installers.
+Linux x86_64 is the first validation target. A source/npm download is **not** a Windows/macOS executable installer. Signed cross-platform installers, ARM NEON kernels, physical GPU benchmarks, and 30B+ real-host certification remain future work.
 
 Local generation makes no outbound requests and collects no telemetry.
 No paid subscriptions, inference endpoints or publishing jobs are started by
