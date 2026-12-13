@@ -101,12 +101,19 @@ short_description: Ugandan-built local AI runner — preview and source
 
 # KEYO Studio — KEYO Technologies, Uganda
 
-Open-source LLM/SLM runner with our own CPU engine. This Space is an
-**portable CPU alpha**. After an explicit pinned model download or import,
-KEYO's own worker engine generates locally. No cloud inference is used.
-OPFS and Web Locks require a modern secure browser. Embedded Space storage can
-be restricted by browser privacy settings; open the Space app directly if needed.
-Desktop app binaries remain at v0.1.0-alpha.5, not this portable source version.
+Open-source LLM/SLM runner with our own CPU engine (v${pkg.version}):
+supports **GGUF** (Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, F16, BF16, F32)
+and Safetensors checkpoints, zero-copy mmap weight streaming, runtime-dispatched
+**AVX2+FMA** native C++ CPU kernels with 4-token tiled prefill, 8-bit KV cache
+quantization, and Qwen2/2.5, Qwen3 (Dense & MoE), Llama, Mistral, Phi3, and Gemma
+architectures. See [VERIFIED_MODELS.md](https://github.com/kayondoabass-svg/keyo-studio/blob/main/docs/VERIFIED_MODELS.md)
+for measured speed and full-vocabulary parity results.
+
+This Space hosts the **portable CPU alpha**. After an explicit pinned model
+download or import, KEYO's own worker engine generates locally with no cloud
+inference. OPFS and Web Locks require a modern secure browser; open the Space
+directly if embedded storage is restricted. Desktop app binaries remain at
+v${KEYO_DESKTOP_VERSION}, not this source version.
 
 Source archive: [${pack.filename}](./${pack.filename})
 
@@ -114,15 +121,14 @@ Public source: https://github.com/kayondoabass-svg/keyo-studio
 
 Developer prerelease: https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${pkg.version}
 
-SLM/LLM roadmap: https://github.com/kayondoabass-svg/keyo-studio/blob/main/README.md#next-steps-for-slm-and-llm-support
+Verified models & benchmarks: https://github.com/kayondoabass-svg/keyo-studio/blob/main/docs/VERIFIED_MODELS.md
 
 SHA-256: \`${sha256}\`
 
 CLI: Node >=20. Desktop development: Node >=22.12 and Electron.
-4 GiB single checkpoint / disk-backed above 256 MiB / 512 context tokens /
-128 output tokens. Experimental indexed shards: 32 GiB total, 8 GiB per shard.
-Optional KEYO-owned native CPU source kernel. Actual 7B/14B checkpoints,
-GPU inference and signed Windows/macOS installers are unfinished.
+Optional KEYO-owned native CPU source kernel (npm run build:native, AVX2+FMA
+with KEYO_SIMD=scalar fallback). Physical GPU benchmarks, 30B+ real-host MoE
+runs, and signed Windows/macOS installers remain unfinished.
 No weights, credentials, paid API or billing integration are included.
 
 The code licence does not license third-party weights. Model releases belong

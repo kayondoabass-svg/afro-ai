@@ -1,24 +1,13 @@
-# Portable CPU / Android alpha
+# KEYO Studio 0.3.0-alpha.2 — Native GGUF & AVX2+FMA CPU Engine
 
-The new **0.2.0-alpha.1** source includes `mobile/`: KEYO's own engine in a
-dedicated browser worker, an offline app shell, OPFS model storage and a
-Capacitor Android project. Run `cd mobile && npm install && npm run build`.
-Build an Android debug APK with JDK 21 + SDK 36 using `npm run apk`.
-Debug builds are not production-signed or phone-execution certified.
+**0.3.0-alpha.2** adds KEYO's own GGUF loader (`Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, `F16`, `BF16`, `F32`), zero-copy `mmap` weight streaming, runtime-dispatched **AVX2+FMA** quantized C++ CPU kernels (`native/kernels.cc`), 4-token weight-reusing tiled prefill, 8-bit KV cache quantization, and expanded architecture support (Qwen2/2.5, Qwen3 Dense & MoE, Llama 1/2/3, Mistral, Phi3, Gemma/Gemma2, and OCP MXFP4 dequantizer).
 
-Pinned Qwen2.5 0.5B and SmolLM2 135M (Llama architecture) have passed
-independent full-vocabulary NumPy comparisons on Linux. The optional
-`test/public-check.mjs` + `test/public-reference.py` reproduce the numerical
-check against a supplied, licensed checkpoint. Model files are separate
-downloads, never bundled.
-
-This is CPU-only. GPU/WebGPU, WASM/SIMD, integer/low-bit quantization,
-Gemma/Phi support and measured Android speed remain unfinished.
-F16/BF16 storage is not integer quantization.
-
-The **existing desktop binary release remains 0.1.0-alpha.5**, unchanged.
-Do not assume a new source version means new certified Windows/macOS binaries.
-The Node CLI, HTTP runner and Electron source remain supported.
+- **Verified real-model speed & parity (`docs/VERIFIED_MODELS.md`):** On Intel Xeon Platinum 8581C (linux/x64, AVX2+FMA, 4 threads), `Qwen2.5-0.5B-Instruct` `Q4_K_M` runs at **37.0–52.96 prefill tok/s** and **8.98–11.67 decode tok/s** (down from 10.05 prefill / 4.62 decode before AVX2+FMA tiling), with **Top-1 match**, **5/5 Top-5 overlap**, and **0.1216 RMSE** across all 151,936 vocab logits against the Phase 0 JavaScript reference. `Q8_0` matches **5/5 Top-5** at **0.1124 RMSE** and **10.65 decode tok/s**.
+- **Build native CPU kernels:** `npm run build:native` (uses `-ffp-contract=off` globally for bit-exact Safetensors scalar parity, and `__attribute__((target("avx2,fma")))` for quantized GGUF kernels; pass `KEYO_SIMD=scalar` to force the portable scalar path).
+- **Benchmark & parity CLI:** `node bin/benchmark.mjs MODEL.gguf --kernel native --parity`
+- **Portable browser & Android alpha (`mobile/`):** Includes KEYO's worker engine, offline app shell, OPFS storage, and Capacitor Android project (`cd mobile && npm install && npm run build`). Debug APK builds are not production-signed or phone-execution certified.
+- **What remains unfinished:** Physical GPU hardware benchmarks (WebGPU shaders are implemented and unit-tested only), real 30B MoE weights on a 32–64 GB RAM host, side-by-side external `llama-bench` runs, and signed Windows/macOS installers. Model files are separate downloads, never bundled.
+- **Existing desktop binaries remain 0.1.0-alpha.5**, unchanged. Do not assume a new source version means new certified Windows/macOS binaries. The Node CLI, HTTP runner, and Electron source remain supported.
 
 # KEYO Studio LLM/SLM Runner
 

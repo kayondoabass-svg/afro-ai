@@ -60,11 +60,12 @@ export default function AboutPage() {
                 weights on their own devices without a paid AI API.
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                Portable developer release {KEYO_VERSION} runs our own JavaScript CPU engine in a
-                background worker, with real local generation, saved conversations and offline use
-                after the initial app and model download. The pinned Qwen2.5-0.5B-Instruct and
-                SmolLM2-135M-Instruct models have independent numerical verification. Model weights
-                and chats stay on the user's device; local inference does not require a paid cloud AI API.
+                Developer release {KEYO_VERSION} includes KEYO's own GGUF loader (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0,
+                Q8_0, F16, BF16, F32), zero-copy mmap streaming, and runtime-dispatched AVX2+FMA native C++ CPU
+                kernels with 4-token tiled prefill, alongside our portable browser worker for offline use after
+                model download. Real-model verification on Qwen2.5-0.5B-Instruct (Q4_K_M and Q8_0) confirms
+                5/5 top-5 vocabulary parity against the JavaScript reference engine, with model weights and chats
+                staying entirely on the user's device without a paid cloud AI API.
               </p>
               <p className="text-muted-foreground leading-relaxed">
                 An Android debug APK has been compiled and its signature verified. Physical-phone

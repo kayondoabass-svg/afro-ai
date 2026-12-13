@@ -20,11 +20,11 @@ export const keyoReleaseNotes = `# KEYO Studio v${KEYO_VERSION}
 **GGUF + Native Quantized CPU Engine & Portable Alpha · MIT code licence**
 
 New in this version:
-- **End-to-end GGUF v2/v3 engine (src/gguf.mjs, src/gguf-loader.mjs, src/gguf-tokenizer.mjs, src/chat-template.mjs):** loads GGUF checkpoints directly with BPE/SentencePiece tokenizers and safe Jinja chat templates. Verified on a real Qwen2.5-0.5B-Instruct Q4_K_M GGUF checkpoint (top-1 vocab parity across 151,936 tokens).
-- **Native C++ AVX2 + mmap quantized kernels (native/kernels.cc):** direct quantized dot-product kernels for Q8_0, Q4_0, Q5_0, Q4_K, Q5_K, Q6_K, F32, F16, and BF16 with a persistent thread pool, batched prefill (forwardBatch), online streaming softmax, optional Q8_0 KV cache, and bin/benchmark.mjs / bin/gguf-inspect.mjs.
-- **Expanded architecture support in engine code:** Qwen3 Dense (QK-Norm + custom head_dim), Qwen3/Qwen2 MoE (sparse top-k router + 3D stacked expert slicing), Mistral/Phi3/Gemma/Gemma2 (sliding-window attention, YaRN RoPE, GeGLU, RMSNorm weight offset, logit soft-capping), and OCP MXFP4 reference dequantizer (synthetic GGUF verified).
-- **OpenAI-compatible server & GPU/offload scaffolding:** bounded FIFO request queue, /v1/embeddings, chat tools / <tool_call> parsing, WebGPU WGSL shaders (src/gpu-backend.mjs), and hybrid layer offload (src/layer-offload.mjs).
-- **Verification & docs:** 72 passing tests (0 failed, 0 skipped), docs/ROADMAP.md, and docs/VERIFIED_MODELS.md.
+- **Vectorized AVX2+FMA native C++ quantized kernels & 4-token tiled prefill (native/kernels.cc):** pure AVX2+FMA register-level kernels for Q6_K (unsigned-bsums trick), Q4_K, Q5_K, Q5_0, Q4_0, Q8_0, and F32, 4-token weight-reusing prefill tiles, hybrid spin-then-sleep thread pool wakeup, and KEYO_SIMD=scalar runtime toggle.
+- **Measured real-model speed & parity (docs/VERIFIED_MODELS.md):** on Intel Xeon Platinum 8581C (linux/x64, AVX2+FMA, 4 threads), Qwen2.5-0.5B-Instruct Q4_K_M prefill increased from 10.05 to 37.0–52.96 tok/s (~4x faster TTFT) and decode from 4.62 to 8.98–11.67 tok/s (~2x faster), with Top-1 match, 5/5 Top-5 overlap, and 0.1216 RMSE across all 151,936 vocab logits vs the Phase 0 JS reference. Q8_0 matches 5/5 Top-5 at 0.1124 RMSE and 10.65 decode tok/s.
+- **Benchmark & parity CLI (bin/benchmark.mjs --parity):** reports Top-1 match, Top-5 overlap, RMSE, max absolute logit diff, FMA status, prefill/decode tok/s, and RSS.
+- **End-to-end GGUF v2/v3 engine & expanded architectures:** Qwen2/2.5, Qwen3 Dense & MoE, Llama 1/2/3, Mistral, Phi3, Gemma/Gemma2, OCP MXFP4 dequantizer, 8-bit KV cache, OpenAI-compatible server, and WebGPU/offload scaffolding.
+- **Verification & docs:** 73 passing tests (including test/native-simd.test.mjs SIMD-vs-scalar and tiled batch parity across all 6 quant types; 0 failed), updated README.md, docs/ROADMAP.md, and docs/VERIFIED_MODELS.md.
 - Existing desktop binary downloads remain v0.1.0-alpha.5, unchanged.
 
 ## Not yet verified on physical hardware

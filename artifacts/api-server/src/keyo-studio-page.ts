@@ -210,7 +210,7 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
       <div>
         <div class="eyebrow">An open local AI workshop</div>
         <h1>Run it here.<br><em>See how.</em></h1>
-        <p class="hero-copy"><strong>KEYO Studio is a local LLM/SLM runner for developers.</strong> Inspect and own model execution on your machine, powered by our JavaScript CPU inference engine—not a wrapper around Ollama, llama.cpp, or vLLM.</p>
+        <p class="hero-copy"><strong>KEYO Studio is a local LLM/SLM runner for developers.</strong> Inspect and own model execution on your machine, powered by our own JavaScript and native AVX2+FMA GGUF CPU engine—not a wrapper around Ollama, llama.cpp, or vLLM.</p>
         <div class="actions">
           <a class="button" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-win32-x64.zip">Windows app — GitHub <span class="arrow" aria-hidden="true">↓</span></a>
           <a class="button secondary" href="${KEYO_PUBLIC_LINKS.huggingFace}/resolve/main/KEYO-Studio-${KEYO_VERSION}-win32-x64.zip?download=true">Windows app — alternate download <span class="arrow" aria-hidden="true">↓</span></a>
