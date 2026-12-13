@@ -39,11 +39,11 @@ try {
     await fs.mkdir(path.dirname(destination),{recursive:true});await fs.copyFile(source,destination);
   }
   git(['add','--all']);
-  git(['commit','-m',`KEYO Studio ${version}: portable owned-engine Android alpha`]);
+  git(['commit','-m',`KEYO Studio ${version}: GGUF, native quantized CPU kernels, and expanded architectures`]);
   git(['tag',`v${version}`]);
   git(['push','origin','HEAD:main',`refs/tags/v${version}`]);
   const release=await gh(`${api}/releases`,{method:'POST',body:JSON.stringify({
-    tag_name:`v${version}`,name:`KEYO Studio ${version} — portable CPU / Android development alpha`,prerelease:true,draft:true,
+    tag_name:`v${version}`,name:`KEYO Studio ${version} — GGUF, native AVX2 kernels & expanded architectures`,prerelease:true,draft:true,
     body:await fs.readFile(path.join(root,`dist/keyo-studio/KEYO-Studio-${version}-release-notes.md`),'utf8'),
   })});
   const assets=path.join(publication,'release');

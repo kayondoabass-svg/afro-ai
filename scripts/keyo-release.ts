@@ -23,7 +23,7 @@ export async function buildKeyoRelease(root = process.cwd()) {
   if (result.filename !== KEYO_FILENAME || result.version !== KEYO_VERSION) throw new Error("KEYO package version does not match the release contract.");
   const files: string[] = result.files.map((file: {path: string}) => file.path);
   const permitted = (file: string) =>
-    ["package.json", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md", "bin/keyo.mjs", "bin/validate.mjs", "bin/gguf-inspect.mjs", "bin/benchmark.mjs"].includes(file) ||
+    ["package.json", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md", "bin/keyo.mjs", "bin/validate.mjs", "bin/gguf-inspect.mjs", "bin/benchmark.mjs", "docs/ROADMAP.md", "docs/VERIFIED_MODELS.md"].includes(file) ||
     /^src\/[a-z0-9-]+\.mjs$/.test(file) || ["src/version.d.mts","src/portable-shell.d.mts"].includes(file) ||
     ["native/kernels.cc", "native/build.mjs"].includes(file) ||
     /^test\/[a-z0-9-]+(?:\.test)?\.(?:mjs|py)$/.test(file) ||

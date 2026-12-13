@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { renderChatTemplate } from '../src/chat-template.mjs';
 import { GgufTokenizer } from '../src/gguf-tokenizer.mjs';
 import { GgufFile } from '../src/gguf.mjs';
@@ -12,6 +12,7 @@ import { cpuKernel } from '../src/cpu-kernel.mjs';
 import { KeyoEngine } from '../src/engine.mjs';
 import { ggufBytes, f32Bytes } from './gguf-fixture.mjs';
 
+const NATIVE_BUILT = existsSync(new URL('../native/generated/keyo-kernels.node', import.meta.url));
 const REF_GGUF = path.join(import.meta.dirname, 'fixtures/gguf-ref/ref.gguf');
 
 // ---------- Phase 1: Safe Jinja Chat Template ----------
@@ -98,7 +99,7 @@ test('Phase 1: interleaved RoPE matches half-split RoPE under Llama weight permu
 });
 
 // ---------- Phase 2: Native Quantized Kernel Parity vs Phase 0 Reference ----------
-test('Phase 2: native C++ quantized kernels match Phase 0 reference dequantizer for all types', () => {
+test('Phase 2: native C++ quantized kernels match Phase 0 reference dequantizer for all types', { skip: !NATIVE_BUILT && 'Native addon not built (run npm run build:native)' }, () => {
   const native = cpuKernel('native');
   assert.ok(typeof native.matvecQuant === 'function');
   assert.ok(typeof native.openMmap === 'function');
@@ -226,13 +227,16 @@ test('Phase 1–3: synthetic Qwen2 GGUF loads end-to-end, matches native mmap, b
     }));
 
     const jsEngine = await KeyoEngine.load(ggufPath, { kernel: 'javascript', maxContext: 1024 });
-    const nativeEngine = await KeyoEngine.load(ggufPath, { kernel: 'native', maxContext: 1024 });
-    const q8KvEngine = await KeyoEngine.load(ggufPath, { kernel: 'native', maxContext: 1024, kvCacheQuant: 'q8_0' });
+    const batchKernel = NATIVE_BUILT ? 'native' : 'javascript';
+    const batchEngine = await KeyoEngine.load(ggufPath, { kernel: batchKernel, maxContext: 1024 });
+    const q8KvEngine = await KeyoEngine.load(ggufPath, { kernel: batchKernel, maxContext: 1024, kvCacheQuant: 'q8_0' });
     try {
       assert.equal(jsEngine.info().format, 'gguf');
       assert.equal(jsEngine.info().context_limit, 1024);
-      assert.equal(nativeEngine.info().storage, 'mmap');
-      assert.equal(nativeEngine.info().cpu_kernel, 'native');
+      if (NATIVE_BUILT) {
+        assert.equal(batchEngine.info().storage, 'mmap');
+        assert.equal(batchEngine.info().cpu_kernel, 'native');
+      }
       assert.equal(q8KvEngine.info().kv_cache, 'q8_0');
 
       const promptIds = [3, 4, 5, 6, 7];
@@ -244,9 +248,9 @@ test('Phase 1–3: synthetic Qwen2 GGUF loads end-to-end, matches native mmap, b
         logitsSeq = jsEngine.forward(promptIds[i], cSeq, () => {}, i === promptIds.length - 1);
       }
 
-      // Batched native mmap forward
-      const cBatch = nativeEngine.cache();
-      const logitsBatch = nativeEngine.forwardBatch(promptIds, cBatch, () => {}, true);
+      // Batched forward (native mmap when built, JS fallback otherwise)
+      const cBatch = batchEngine.cache();
+      const logitsBatch = batchEngine.forwardBatch(promptIds, cBatch, () => {}, true);
 
       // 8-bit KV cache forward
       const cQ8 = q8KvEngine.cache();
@@ -257,19 +261,19 @@ test('Phase 1–3: synthetic Qwen2 GGUF loads end-to-end, matches native mmap, b
         maxDiffBatch = Math.max(maxDiffBatch, Math.abs(logitsSeq[i] - logitsBatch[i]));
         maxDiffQ8 = Math.max(maxDiffQ8, Math.abs(logitsSeq[i] - logitsQ8[i]));
       }
-      assert.ok(maxDiffBatch < 1e-5, `Batched native mmap diverged from sequential JS: maxDiff=${maxDiffBatch}`);
+      assert.ok(maxDiffBatch < 1e-5, `Batched forward diverged from sequential JS: maxDiff=${maxDiffBatch}`);
       assert.ok(maxDiffQ8 < 1e-2, `8-bit KV cache diverged too much: maxDiff=${maxDiffQ8}`);
 
       // Verify end-to-end chatPrompt + generate
-      const formatted = nativeEngine.chatPrompt([{ role: 'user', content: 'abc' }]);
+      const formatted = batchEngine.chatPrompt([{ role: 'user', content: 'abc' }]);
       assert.equal(formatted, '<|im_start|>user\nabc<|im_end|>\n<|im_start|>assistant\n');
       const events = [];
-      for await (const ev of nativeEngine.generate('abc', { maxTokens: 4 })) events.push(ev);
+      for await (const ev of batchEngine.generate('abc', { maxTokens: 4 })) events.push(ev);
       assert.equal(events.at(-1).type, 'done');
       assert.ok(events.at(-1).usage.completion_tokens >= 1);
     } finally {
       jsEngine.close();
-      nativeEngine.close();
+      batchEngine.close();
       q8KvEngine.close();
     }
   } finally {

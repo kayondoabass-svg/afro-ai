@@ -7,14 +7,14 @@ import {KEYO_VERSION} from '../packages/keyo-studio/src/version.mjs';
 
 // Published releases are immutable. Never repack an existing version on a mirror:
 // clean hosts need not have Capacitor-generated files or identical npm tar output.
-export const publishedVersion='0.2.0-alpha.2';
+export const publishedVersion='0.3.0-alpha.1';
 export const publishedAssets={
-  'afro-ai-keyo-studio-0.2.0-alpha.2.tgz':'95d937460a9f50979d3de2245317ebbfc990c8bd27ca58e1fc7bdedd7576ed0d',
-  'KEYO-Studio-0.2.0-alpha.2-source.zip':'23ea3dec10cf599018d54f3000b165782edca801a026d4bd28322aba406c1ba2',
-  'KEYO-Studio-0.2.0-alpha.2-release-notes.md':'b2628e4311759541b8f3465a286294d323e4b2ea2fb99a59269a8ede6d0eb12a',
-  'KEYO-Studio-0.2.0-alpha.2-SHA256SUMS.txt':'7ef7c3d34bf2191bd08e1d25b73dbe8bc729ec3167a110937ee1edeedee88c09',
-  'KEYO-Studio-0.2.0-alpha.2-release-files.zip':'ceffb3a4508746d94489f814950cbdff0ea09b819b829c8ad1f530779e0ea9a4',
-  'KEYO-Studio-0.2.0-alpha.2-huggingface-upload.zip':'af8943b71418ffebb11992bfdd5f6706df88593980eb6962c2cb2d5deddac93d',
+  'afro-ai-keyo-studio-0.3.0-alpha.1.tgz':'98c6b76ad9b9de714b1b50db7e803fa93d608deba6df45e154f41df000c2edcd',
+  'KEYO-Studio-0.3.0-alpha.1-source.zip':'8bf037d915e9189f3a2e91f4ab3ecb27a0355c369d02bd8030c4692df02f7ff3',
+  'KEYO-Studio-0.3.0-alpha.1-release-notes.md':'939ea32a137a7b2cd79321acefbe408544891f75606a2dee98fffebef117eb76',
+  'KEYO-Studio-0.3.0-alpha.1-SHA256SUMS.txt':'896178ed795f151282e15cf372fbb01e2ed11c77f762b0b3e751b31d8a4d7d3f',
+  'KEYO-Studio-0.3.0-alpha.1-release-files.zip':'bad215f7dab738d652635bf7a70871f8333d943c3bb99fa5b38c5c08da15b91c',
+  'KEYO-Studio-0.3.0-alpha.1-huggingface-upload.zip':'90930587f81351d5f95a007fe2a79d095152e0bd0f431a0e8ac854df3069583b',
 };
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export async function syncPublishedKeyoRelease({root=process.cwd(),fetcher=fetch}={}) {
