@@ -9,7 +9,7 @@ import { cpuKernel } from '../src/cpu-kernel.mjs';
 const args = process.argv.slice(2);
 const modelPath = args[0];
 if (!modelPath || modelPath === '--help' || modelPath === '-h') {
-  console.log('Usage: node bin/benchmark.mjs MODEL.gguf [--prompt "Hello world"] [--tokens 16] [--kernel native|javascript] [--kv f32|q8_0]');
+  console.log('Usage: node bin/benchmark.mjs MODEL.gguf [--prompt "Hello world"] [--tokens 16] [--kernel native|javascript] [--kv f32|q8_0] [--parity]');
   process.exit(modelPath ? 0 : 1);
 }
 
@@ -22,9 +22,10 @@ const prompt = getOpt('--prompt', 'Explain why memory bandwidth limits local LLM
 const maxTokens = Number(getOpt('--tokens', '16'));
 const kernel = getOpt('--kernel', 'native');
 const kvCacheQuant = getOpt('--kv', 'f32');
+const checkParity = args.includes('--parity');
 
 const cpuModel = os.cpus()[0]?.model ?? 'unknown';
-const nativeInfo = kernel === 'native' ? cpuKernel('native').kernelInfo() : { simd: 'js', threads: 1 };
+const nativeInfo = kernel === 'native' ? cpuKernel('native').kernelInfo() : { simd: 'js', threads: 1, fma: false };
 
 const tLoadStart = performance.now();
 const engine = await KeyoEngine.load(modelPath, { kernel, kvCacheQuant });
@@ -36,8 +37,55 @@ try {
   const cache = engine.cache();
 
   const tPrefillStart = performance.now();
-  let logits = engine.forwardBatch(tokens, cache, () => {}, true);
+  const prefillLogits = engine.forwardBatch(tokens, cache, () => {}, true);
+  let logits = prefillLogits;
   const ttftMs = performance.now() - tPrefillStart;
+
+  let parity = undefined;
+  if (checkParity && kernel === 'native') {
+    const jsEngine = await KeyoEngine.load(modelPath, { kernel: 'javascript', kvCacheQuant: 'f32' });
+    try {
+      const jsCache = jsEngine.cache();
+      let refLogits;
+      for (let i = 0; i < tokens.length; i++) {
+        refLogits = jsEngine.forward(tokens[i], jsCache, () => {}, i === tokens.length - 1);
+      }
+      const n = refLogits.length;
+      let sumSq = 0, maxAbsDiff = 0;
+      for (let i = 0; i < n; i++) {
+        const diff = Math.abs(prefillLogits[i] - refLogits[i]);
+        sumSq += diff * diff;
+        if (diff > maxAbsDiff) maxAbsDiff = diff;
+      }
+      const topK = (arr, k) => {
+        const best = [];
+        for (let i = 0; i < arr.length; i++) {
+          const v = arr[i];
+          if (best.length < k || v > best[best.length - 1].v) {
+            best.push({ i, v });
+            best.sort((a, b) => b.v - a.v);
+            if (best.length > k) best.pop();
+          }
+        }
+        return best.map(x => x.i);
+      };
+      const natTop5 = topK(prefillLogits, 5);
+      const refTop5 = topK(refLogits, 5);
+      const refSet = new Set(refTop5);
+      const top5Overlap = natTop5.filter(id => refSet.has(id)).length;
+      parity = {
+        vocabSize: n,
+        top1Match: natTop5[0] === refTop5[0],
+        nativeTop1: natTop5[0],
+        referenceTop1: refTop5[0],
+        top5Overlap,
+        rmse: Number(Math.sqrt(sumSq / n).toFixed(6)),
+        maxAbsDiff: Number(maxAbsDiff.toFixed(6)),
+      };
+    } finally {
+      jsEngine.close();
+    }
+  }
 
   const generated = [];
   const tDecodeStart = performance.now();
@@ -62,8 +110,10 @@ try {
       cpu: cpuModel,
       platform: `${process.platform}/${process.arch}`,
       simd: nativeInfo.simd,
+      fma: Boolean(nativeInfo.fma),
       threads: nativeInfo.threads,
     },
+    ...(parity ? { parity } : {}),
     metrics: {
       loadMs: Number(loadMs.toFixed(1)),
       promptTokens: tokens.length,
