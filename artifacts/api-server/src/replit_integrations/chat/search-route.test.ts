@@ -36,8 +36,9 @@ vi.mock("../../project-workbench/job-budget", async importOriginal => {
   const real = await importOriginal<typeof import("../../project-workbench/job-budget")>();
   const { isFounderEmail } = await import("../../founder-access");
   return {
-  JOB_BUDGET: { maxTokens: 50000, maxRounds: 5, paygChargeCents: 2 },
+  JOB_BUDGET: { maxTokens: 50000, chatMaxTokens: 120000, maxRounds: 5, paygChargeCents: 2 },
   tokenBudget: () => 50000,
+  chatTokenBudget: () => 120000,
   reserveJob: vi.fn(async (owner, conversation, _max, _charge, email) => ({
     id: "job", owner, conversation,
     quotaExempt: isFounderEmail(email) && isFounderEmail((await mocks.getUser())?.email),
@@ -375,5 +376,16 @@ describe("main chat search route wiring", () => {
     await handler()(req(), res);
     expect(mocks.inference).toHaveBeenCalledTimes(1);
     expect(mocks.rows.find(m => m.role === "web-search").content).toContain('"status":"cancelled"');
+  });
+  it("sanitizes REDACTED prefixes and attachment hints in user-facing chat errors", async () => {
+    const { formatUserFacingChatError } = await import("./routes");
+    const raw = "REDACTED: [project]: Job token allowance is too small for this context. Use fewer attachments, a shorter conversation, or a larger allowance if available. No additional AI call was started.";
+    const withoutAttachments = formatUserFacingChatError(raw, { hasAttachments: false });
+    expect(withoutAttachments).not.toContain("REDACTED:");
+    expect(withoutAttachments).not.toContain("Use fewer attachments");
+    expect(withoutAttachments).toContain("Job token allowance is too small");
+    const withAttachments = formatUserFacingChatError(raw, { hasAttachments: true });
+    expect(withAttachments).not.toContain("REDACTED:");
+    expect(withAttachments).toContain("Use fewer attachments");
   });
 });

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn() }));
 vi.mock("../db", () => ({ pool: mocks }));
-import { reserveJob, dispatchJobCall, recordJobUsage, recordJobRejection, finishJob, tokenBudget, deleteConversationWithBudgetGuard } from "./job-budget";
+import { reserveJob, dispatchJobCall, recordJobUsage, recordJobRejection, finishJob, tokenBudget, chatTokenBudget, deleteConversationWithBudgetGuard } from "./job-budget";
 import { FOUNDER_EMAILS } from "../founder-access";
 
 let balance = 2, spent = 0, accountEmail = "customer@example.org";
@@ -122,6 +122,18 @@ describe("durable generation reservations", () => {
     await expect(reserveJob("owner", "11", 50000, 200)).rejects.toThrow("charge");
     expect(() => tokenBudget(9999)).toThrow(); expect(() => tokenBudget(50001)).toThrow();
     expect(tokenBudget(undefined)).toBe(50000);
+    expect(chatTokenBudget(undefined)).toBe(120000);
+    expect(() => chatTokenBudget(120001)).toThrow();
+  });
+  it("allows multi-round non-founder chat tool calls under chatTokenBudget without hitting 402", async () => {
+    const job = await reserveJob("owner", "11", chatTokenBudget(undefined), 0);
+    const round1 = await dispatchJobCall(job, 25000, 4000, true);
+    expect(round1.outputLimit).toBe(4000);
+    await recordJobUsage(job, 25500, false);
+    const round2 = await dispatchJobCall(job, 26000, 4000, true);
+    expect(round2.outputLimit).toBe(4000);
+    await recordJobUsage(job, 27000, false);
+    expect(await finishJob(job)).toMatchObject({ status: "settled", usedTokens: 52500 });
   });
   it("preserves unsettled billing records when a customer deletes a conversation", async () => {
     const job = await reserveJob("owner", "11", 50000, 2);

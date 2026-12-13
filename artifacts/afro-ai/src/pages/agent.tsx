@@ -235,10 +235,11 @@ export default function AgentPage() {
   const [working, setWorking] = useState(false);
   const [workingStatus, setWorkingStatus] = useState("");
   const [requestActivity, setRequestActivity] = useState<{ status: ChatRequestStatus; mode: "chat" | "project" } | null>(null);
+  const [failedTurn, setFailedTurn] = useState<{ text: string; attachments: Attachment[]; mode: "chat" | "project"; error: string } | null>(null);
   const [sourceSyncError, setSourceSyncError] = useState("");
   const [sourceSyncBusy, setSourceSyncBusy] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
-  useEffect(() => { setSourceSyncError(""); }, [conversationId]);
+  useEffect(() => { setSourceSyncError(""); setFailedTurn(null); }, [conversationId]);
   const [streamingContent, setStreamingContent] = useState("");
   const [queueDrainTrigger, setQueueDrainTrigger] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -617,6 +618,7 @@ export default function AgentPage() {
     setInput("");
     setPendingAttachments([]);
     setWorking(true);
+    setFailedTurn(null);
     setRequestActivity({ status: "sending", mode });
     setProviderNotice(null);
     setWorkingStatus(t("chat.statusThinking"));
@@ -843,8 +845,12 @@ export default function AgentPage() {
         if (e instanceof DailyQuotaError) {
           setRequestActivity({ status: "daily-cap", mode });
         } else {
+          const cleanError = String(e.message || "Something went wrong. Please try again.")
+            .replace(/^(?:\s*REDACTED:\s*\[[^\]]+\]:\s*)+/gi, "")
+            .trim();
           setRequestActivity({ status: "failed", mode });
-          toast({ title: t("chat.toastAgentError"), description: e.message, variant: "destructive" });
+          setFailedTurn({ text, attachments, mode, error: cleanError });
+          toast({ title: t("chat.toastAgentError"), description: cleanError, variant: "destructive" });
         }
       }
     } finally {
@@ -1637,7 +1643,32 @@ export default function AgentPage() {
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
             ...(working && streamingContent ? [{ id: "live-response", timestamp: Date.now() + 1, node: <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={(value) => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div> }] : []),
-            ...(requestActivity ? [{ id: `request-status-${requestActivity.status}`, timestamp: Date.now() + 2, node: <ChatRequestActivity status={requestActivity.status} mode={requestActivity.mode} /> }] : []),
+            ...(requestActivity ? [{
+              id: `request-status-${requestActivity.status}`,
+              timestamp: Date.now() + 2,
+              node: (
+                <div className="space-y-2">
+                  <ChatRequestActivity status={requestActivity.status} mode={requestActivity.mode} />
+                  {requestActivity.status === "failed" && failedTurn && !working && (
+                    <div
+                      role="alert"
+                      data-testid="agent-failed-turn-retry"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+                    >
+                      <span className="min-w-0 flex-1 break-words">{failedTurn.error}</span>
+                      <button
+                        type="button"
+                        onClick={() => void sendMessage(failedTurn.text, failedTurn.attachments, failedTurn.mode)}
+                        className="shrink-0 rounded-md bg-red-500/20 px-2.5 py-1 font-medium text-red-100 hover:bg-red-500/30 transition-colors"
+                        data-testid="button-retry-failed-turn"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ),
+            }] : []),
           ]}
         />}
         {conversationId && (projectAgent || activeProjectId !== null) && <details className="my-3 min-w-0 rounded-lg border border-zinc-800/80 bg-zinc-950/25">

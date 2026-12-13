@@ -83,6 +83,7 @@ export async function completeWithAutomaticSearch(opts: {
   signal: AbortSignal;
   onActivity: (activity: ChatSearchActivity) => Promise<void>;
   workspace?: { userId: string; conversationId: number };
+  lightweightChat?: boolean;
   tier?: ChatCompleteOptions["tier"];
   buildTurn?: { plan: boolean; requireHtml: boolean };
   onModelFallback?: ChatCompleteOptions["onModelFallback"];
@@ -92,8 +93,8 @@ export async function completeWithAutomaticSearch(opts: {
   const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(110_000)]);
   const latestUser=opts.messages.filter(m=>m.role==="user").at(-1)?.content;
   const visual=websiteVisualBrief(typeof latestUser==="string"?latestUser:"");
-  const allowProjectImages=Boolean(opts.workspace&&!opts.buildTurn?.plan&&visual.needsPhotos);
-  const skillMenu = await buildSkillMenuPrompt();
+  const allowProjectImages=Boolean(!opts.lightweightChat&&opts.workspace&&!opts.buildTurn?.plan&&visual.needsPhotos);
+  const skillMenu = opts.lightweightChat ? "" : await buildSkillMenuPrompt();
   // Gemini's compatibility endpoint can discard earlier system messages.
   // Keep the builder brief, safety rules and tool policy in one leading message.
   const systemContent = [
@@ -120,13 +121,9 @@ export async function completeWithAutomaticSearch(opts: {
     await opts.afterCall?.(usage.tokens, usage.estimated);
     return result;
   };
-  // At most two tool-request rounds, then a mandatory final-answer-only request.
-  for (let round = 0; round < 3; round++) {
-    signal.throwIfAborted();
-    const result = await complete({
-      messages: [...messages], maxTokens: opts.maxTokens, tier: opts.tier, signal,
-      onModelFallback: opts.onModelFallback,
-      tools: [
+  const roundTools = opts.lightweightChat
+    ? [SEARCH_WEB_TOOL, CALCULATE_TOOL]
+    : [
         SEARCH_WEB_TOOL,
         ...(opts.workspace ? [FILE_SEARCH_TOOL] : []),
         ...(allowProjectImages ? [PROJECT_IMAGE_TOOL] : []),
@@ -134,7 +131,14 @@ export async function completeWithAutomaticSearch(opts: {
         LOAD_SKILL_REFERENCE_TOOL,
         LIST_TEMPLATES_TOOL,
         CALCULATE_TOOL,
-      ], toolChoice: round === 2 ? "none" : "auto",
+      ];
+  // At most two tool-request rounds, then a mandatory final-answer-only request.
+  for (let round = 0; round < 3; round++) {
+    signal.throwIfAborted();
+    const result = await complete({
+      messages: [...messages], maxTokens: opts.maxTokens, tier: opts.tier, signal,
+      onModelFallback: opts.onModelFallback,
+      tools: roundTools, toolChoice: round === 2 ? "none" : "auto",
     });
     signal.throwIfAborted();
     completionTokens += result.completionTokens ?? 0;

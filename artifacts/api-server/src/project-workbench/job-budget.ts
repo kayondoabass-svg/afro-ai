@@ -4,7 +4,7 @@ import { queueCreditBalanceCheck } from "../credit-balance-alerts";
 import { ProjectFileError } from "../project-file-policy";
 import { isFounderEmail } from "../founder-access";
 
-export const JOB_BUDGET = { maxTokens: 50000, maxRounds: 5, paygChargeCents: 2 };
+export const JOB_BUDGET = { maxTokens: 50000, chatMaxTokens: 120000, maxRounds: 5, paygChargeCents: 2 };
 type Budget = {
   id: string; maxTokens: number; reservedCents: number; usedTokens: number;
   estimated: boolean; calls: number; completed: number; rejected: number; createdAt: string;
@@ -15,6 +15,12 @@ export function tokenBudget(value: unknown) {
   if (value === undefined) return JOB_BUDGET.maxTokens;
   if (!Number.isSafeInteger(value) || Number(value) < 10000 || Number(value) > JOB_BUDGET.maxTokens)
     throw new ProjectFileError(400, "Job token limit must be between 10000 and 50000.");
+  return Number(value);
+}
+export function chatTokenBudget(value: unknown) {
+  if (value === undefined) return JOB_BUDGET.chatMaxTokens;
+  if (!Number.isSafeInteger(value) || Number(value) < 10000 || Number(value) > JOB_BUDGET.chatMaxTokens)
+    throw new ProjectFileError(400, `Job token limit must be between 10000 and ${JOB_BUDGET.chatMaxTokens}.`);
   return Number(value);
 }
 export function assertNextCall(b: Budget, inputUpperBound: number, outputLimit: number) {
@@ -57,7 +63,7 @@ export async function reserveJob(owner: string, conversation: string, maxTokens 
     // accept an exemption/role/email from the request body or a project file.
     const quotaExempt = isFounderEmail(authenticatedEmail) && isFounderEmail(account.email);
     if (quotaExempt) { maxTokens = JOB_BUDGET.maxTokens; chargeCents = 0; }
-    else tokenBudget(maxTokens);
+    else chatTokenBudget(maxTokens);
     if (chargeCents && (account.payg_balance < chargeCents || account.payg_spent + chargeCents > account.payg_limit))
       throw new ProjectFileError(402, "Insufficient PAYG balance or spending allowance for this job.");
     if (chargeCents) await conn.query(

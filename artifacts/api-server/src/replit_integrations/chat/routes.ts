@@ -45,7 +45,22 @@ import {
 } from "../../services/chatRouter";
 import { CHAT_CREDENTIAL_POLICY, containsPrivateCredential, redactPrivateCredentials, safeAssistantText } from "../../chat-credential-safety";
 import { isFounderEmail } from "../../founder-access";
-import { reserveJob, dispatchJobCall, recordJobUsage, recordJobRejection, finishJob, tokenBudget, deleteConversationWithBudgetGuard, type JobReservation } from "../../project-workbench/job-budget";
+import { reserveJob, dispatchJobCall, recordJobUsage, recordJobRejection, finishJob, tokenBudget, chatTokenBudget, deleteConversationWithBudgetGuard, type JobReservation } from "../../project-workbench/job-budget";
+
+export function formatUserFacingChatError(rawMessage: string | undefined, opts: { hasAttachments?: boolean } = {}): string {
+  const fallback = "Something went wrong while generating that reply. Please try again.";
+  if (!rawMessage) return fallback;
+  const cleaned = rawMessage
+    .replace(/^(?:\s*REDACTED:\s*\[[^\]]+\]:\s*)+/gi, "")
+    .replace(
+      /\s*Use fewer attachments, a shorter conversation, or a larger allowance if available\./gi,
+      opts.hasAttachments
+        ? " Use fewer attachments or try a shorter conversation."
+        : " Try starting a new chat or sending a shorter message."
+    )
+    .trim();
+  return cleaned || fallback;
+}
 import { modelInputBound, measuredUsage } from "../../project-workbench/model-metering";
 
 const chatLimiter = rateLimit({
@@ -1769,12 +1784,20 @@ export function registerChatRoutes(app: Express): void {
       const { model, maxTokens } = getModelForPlan(userPlan);
       const authenticatedEmail = (req as any).user?.claims?.email;
       const founderAccess = isFounderEmail(authenticatedEmail) && isFounderEmail(userProfile.email);
+      const isProjectToolRequest = req.body.projectAgent === true;
       try {
-        requestBudget = await reserveJob(userId, String(conversationId), founderAccess ? undefined : tokenBudget(req.body.maxJobTokens),
-          paygUserId === userId ? PAYG_COST_PER_GENERATION_CENTS : 0, authenticatedEmail);
+        requestBudget = await reserveJob(
+          userId,
+          String(conversationId),
+          founderAccess ? undefined : (isProjectToolRequest ? tokenBudget(req.body.maxJobTokens) : chatTokenBudget(req.body.maxJobTokens)),
+          paygUserId === userId ? PAYG_COST_PER_GENERATION_CENTS : 0,
+          authenticatedEmail
+        );
       } catch (error) {
         return res.status(error instanceof ProjectFileError ? error.status : 503).json({
-          error: error instanceof ProjectFileError ? error.message : "Could not reserve this job. No AI request was started.",
+          error: error instanceof ProjectFileError
+            ? formatUserFacingChatError(error.message, { hasAttachments: Boolean(attachments?.length) })
+            : "Could not reserve this job. No AI request was started.",
         });
       }
 
@@ -2354,7 +2377,8 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify({ type: "model-fallback", from, to })}\n\n`);
         },
         buildTurn: isFounderRequest || !isBuilderIntent ? undefined : buildTurn,
-        workspace: { userId, conversationId },
+        lightweightChat: !isFounderRequest && !isBuilderIntent,
+        workspace: isFounderRequest || isBuilderIntent ? { userId, conversationId } : undefined,
         maxTokens,
         beforeCall: (input, output) => dispatchJobCall(requestBudget!, input, output, true).then(b => b.outputLimit),
         afterCall: (tokens, estimated) => recordJobUsage(requestBudget!, tokens, estimated).then(() => {}),
@@ -2502,12 +2526,20 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
     } catch (error) {
       if (requestBudget && [400,401,403,404,429].includes(Number((error as any)?.status))) await recordJobRejection(requestBudget).catch(() => {});
       console.error("Error sending message:", error);
+      const hasAttachments = Boolean((req.body as any)?.attachments?.length);
+      const userErrorMessage = error instanceof ProjectFileError
+        ? formatUserFacingChatError(error.message, { hasAttachments })
+        : formatUserFacingChatError(publicChatError(error), { hasAttachments });
+      const failedConversationId = requestBudget ? Number(requestBudget.conversation) : Number(req.params.id);
+      if (res.headersSent && !usableResult && Number.isFinite(failedConversationId)) {
+        await chatStorage.createMessage(failedConversationId, "assistant", `I couldn't complete that request: ${userErrorMessage}`).catch(() => {});
+      }
       if (res.destroyed || res.writableEnded) return;
       if (res.headersSent) {
-        res.write(`data: ${JSON.stringify({ error: error instanceof ProjectFileError ? error.message : publicChatError(error) })}\n\n`);
+        res.write(`data: ${JSON.stringify({ error: userErrorMessage })}\n\n`);
         res.end();
       } else {
-        res.status(error instanceof ProjectFileError ? error.status : 500).json({ error: error instanceof ProjectFileError ? error.message : publicChatError(error) });
+        res.status(error instanceof ProjectFileError ? error.status : 500).json({ error: userErrorMessage });
       }
     } finally {
       if (productTurn && !usableResult) {

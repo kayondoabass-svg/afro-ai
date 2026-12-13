@@ -117,3 +117,10 @@ it("includes strict web-search grounding rules in the leading system message", a
   expect(system).toContain('Answer "Yes" or confirm existence');
   expect(system).toContain("KEYO TECHNOLOGIES");
 });
+it("omits builder tools and skill menu on lightweightChat Q&A turns", async () => {
+  model.mockResolvedValueOnce({ text: "KEYO Studio is a local LLM runner.", model: "test" });
+  await completeWithAutomaticSearch({ ...opts(), lightweightChat: true });
+  const toolNames = model.mock.calls[0][0].tools.map((t: any) => t.function.name);
+  expect(toolNames).toEqual(["search_web", "calculate"]);
+  expect(model.mock.calls[0][0].messages[0].content).not.toContain("list_templates");
+});
