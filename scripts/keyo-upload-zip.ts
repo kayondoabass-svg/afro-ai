@@ -27,6 +27,96 @@ jobs:
       - name: Run full test suite with native SIMD parity
         run: npm test
 `,
+  ".github/workflows/desktop-release.yml": `name: Desktop release packages
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing GitHub Release tag (e.g. v0.3.0-alpha.2) to attach desktop archives"
+        required: false
+        default: ""
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: linux-x64
+            os: ubuntu-latest
+            pack_cmd: npm run pack:linux -- ./dist-desktop
+            native_env: ""
+          - id: win32-x64
+            os: windows-latest
+            pack_cmd: npm run pack:windows -- ./dist-desktop
+            native_env: ""
+          - id: darwin-arm64
+            os: macos-latest
+            pack_cmd: npm run pack:macos -- ./dist-desktop arm64
+            native_env: ""
+          - id: darwin-x64
+            os: macos-latest
+            pack_cmd: npm run pack:macos -- ./dist-desktop x64
+            native_env: "KEYO_MACOS_ARCH=x86_64 KEYO_BUNDLE_NATIVE=1"
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Electron runtime
+        run: npm install --no-audit --no-fund
+      - name: Build native C++ CPU kernel
+        shell: bash
+        run: \${{ matrix.native_env }} npm run build:native
+      - name: Run native SIMD & desktop controller tests
+        if: matrix.id != 'darwin-x64'
+        run: npm test
+      - name: Package portable desktop archive
+        shell: bash
+        run: \${{ matrix.native_env }} \${{ matrix.pack_cmd }}
+      - name: Upload platform desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-\${{ matrix.id }}
+          path: |
+            dist-desktop/KEYO-Studio-*.zip
+            dist-desktop/KEYO-Studio-*.tar.gz
+            dist-desktop/*release.json
+  publish-desktop:
+    needs: build-desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: desktop-artifacts
+          merge-multiple: true
+      - name: Generate desktop SHA256SUMS
+        run: |
+          VERSION=\$(node -p "require('./package.json').version")
+          cd desktop-artifacts
+          sha256sum KEYO-Studio-*.zip KEYO-Studio-*.tar.gz > "KEYO-Studio-\${VERSION}-desktop-SHA256SUMS.txt"
+          cat "KEYO-Studio-\${VERSION}-desktop-SHA256SUMS.txt"
+      - name: Upload combined desktop bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyo-studio-desktop-release
+          path: desktop-artifacts/
+      - name: Attach desktop archives to GitHub Release
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          TAG: \${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          if [ -z "\$TAG" ]; then
+            echo "No release tag supplied; artifacts uploaded to workflow run only."
+            exit 0
+          fi
+          gh release upload "\$TAG" desktop-artifacts/KEYO-Studio-*.zip desktop-artifacts/KEYO-Studio-*.tar.gz desktop-artifacts/KEYO-Studio-*-desktop-SHA256SUMS.txt --clobber
+`,
 };
 
 // Small deterministic source ZIP. No filesystem traversal or executable hooks.

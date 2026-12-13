@@ -57,6 +57,9 @@ const preview = {
   async chooseModel() {
     throw new Error("Model selection is unavailable in the interface preview. Install the desktop app to use local models.");
   },
+  async chooseGguf() {
+    throw new Error("GGUF model selection is unavailable in the interface preview. Install the desktop app to use local models.");
+  },
   async unloadModel() {
     throw new Error("Model controls are unavailable in the interface preview.");
   },

@@ -13,7 +13,7 @@ const trustedUrl=url => {
 };
 const trusted=event => !!window && event.sender === window.webContents &&
   event.senderFrame === window.webContents.mainFrame && trustedUrl(event.senderFrame.url);
-const allowed=new Set(['setUIPreferences','state','chooseModel','unloadModel','listChats','createChat','getChat','renameChat','deleteChat','generate','cancel','listModels','downloadModel','cancelDownload','loadDownloaded','removeModel']);
+const allowed=new Set(['setUIPreferences','state','chooseModel','chooseGguf','unloadModel','listChats','createChat','getChat','renameChat','deleteChat','generate','cancel','listModels','downloadModel','cancelDownload','loadDownloaded','removeModel']);
 
 app.whenReady().then(async () => {
   const [{ChatStore},{DesktopController},{ModelLibrary},{catalogs}] = await Promise.all([import('./store.mjs'),import('./controller.mjs'),import('../src/model-library.mjs'),import('./renderer/locales/catalogs.mjs')]);
@@ -57,6 +57,10 @@ app.whenReady().then(async () => {
       else if (method === 'chooseModel') {
         if (controller.state().busy || controller.loading) throw new Error('Finish or cancel the current operation first.');
         const result=await dialog.showOpenDialog(window,{title:t('native.folderTitle'),properties:['openDirectory']});
+        value=result.canceled ? controller.state() : await controller.load(result.filePaths[0]);
+      } else if (method === 'chooseGguf') {
+        if (controller.state().busy || controller.loading) throw new Error('Finish or cancel the current operation first.');
+        const result=await dialog.showOpenDialog(window,{title:'Choose GGUF model file',properties:['openFile'],filters:[{name:'GGUF Models',extensions:['gguf']}]});
         value=result.canceled ? controller.state() : await controller.load(result.filePaths[0]);
       } else if (method === 'unloadModel') value=await controller.unload();
       else if (method === 'listChats') value=await store.list();

@@ -66,7 +66,7 @@ async function copySource(folder,prefix=''){
     if(entry.isDirectory()&&['src','native','desktop','desktop/renderer','desktop/renderer/locales','bin'].includes(relative))
       await copySource(path.join(folder,entry.name),relative+'/');
     else if(entry.isFile()&&(['package.json','LICENSE','README.md','CONTRIBUTING.md','SECURITY.md','bin/keyo.mjs','bin/validate.mjs'].includes(relative)||
-      /^src\/[a-z-]+\.mjs$/.test(relative)||['native/kernels.cc','native/build.mjs'].includes(relative)||
+      /^src\/[a-z0-9-]+\.mjs$/.test(relative)||['native/kernels.cc','native/build.mjs'].includes(relative)||
       /^desktop\/[a-z-]+\.(?:mjs|cjs|md)$/.test(relative)||/^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg)$/.test(relative)||
       /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(relative))){
       const target=path.join(destination,relative);await fs.mkdir(path.dirname(target),{recursive:true});
@@ -75,9 +75,19 @@ async function copySource(folder,prefix=''){
   }
 }
 await copySource(root);
+const nativeAddon=path.join(root,'native/generated/keyo-kernels.node');
+let hasNative=false;
+if(process.platform==='darwin' && (arch===process.arch || process.env.KEYO_BUNDLE_NATIVE==='1')){
+  try{
+    await fs.stat(nativeAddon);
+    await fs.mkdir(path.join(destination,'native/generated'),{recursive:true});
+    await fs.copyFile(nativeAddon,path.join(destination,'native/generated/keyo-kernels.node'));
+    hasNative=true;
+  }catch{}
+}
 const plist=path.join(contents,'Info.plist');
 let info=await fs.readFile(plist,'utf8');
-for(const [key,value]of [['CFBundleName','KEYO Studio'],['CFBundleDisplayName','KEYO Studio'],['CFBundleIdentifier','com.keyotechnologies.keyostudio'],['CFBundleShortVersionString','0.1.0']]){
+for(const [key,value]of [['CFBundleName','KEYO Studio'],['CFBundleDisplayName','KEYO Studio'],['CFBundleIdentifier','com.keyotechnologies.keyostudio'],['CFBundleShortVersionString',pkg.version]]){
   const pattern=new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`);
   if(!pattern.test(info)&&key!=='CFBundleDisplayName')throw new Error(`Missing bundle field: ${key}`);
   info=pattern.test(info)?info.replace(pattern,`$1${value}$2`):info.replace('</dict>',`<key>${key}</key><string>${value}</string></dict>`);
@@ -118,7 +128,7 @@ const hash=createHash('sha256');for await(const chunk of createReadStream(archiv
 const release={version:pkg.version,platform:'darwin',architecture:arch,filename,
   bytes:(await fs.stat(archive)).size,sha256:hash.digest('hex'),electronVersion:electron.version,
   officialRuntimeSha256:expected,minimumMacOS,adHocSigned,developerIdSigned:false,notarized:false,
-  executionVerified:false,requiresMacSigning:!adHocSigned,modelsIncluded:false,engine:'keyo-cpu',cpuKernel:'javascript',
+  executionVerified:false,requiresMacSigning:!adHocSigned,modelsIncluded:false,engine:'keyo-cpu',cpuKernel:hasNative?'native':'javascript',
   status:adHocSigned?'ad-hoc developer build; macOS GUI unverified':'cross-built preview; finish signing on a Mac; macOS GUI unverified'};
 await fs.writeFile(path.join(output,`macos-${arch}-release.json`),JSON.stringify(release,null,2),{flag:'wx'});
 console.log(JSON.stringify(release,null,2));

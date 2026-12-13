@@ -1,22 +1,30 @@
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
+
+const BUNDLED_NATIVE_ADDON = new URL('../native/generated/keyo-kernels.node', import.meta.url);
 
 export class DesktopController extends EventEmitter {
   constructor(store) { super(); this.store = store; this.worker = null; this.model = null; this.loading = false; this.active = null; this.finishing = false; }
   state() {
     return {mode:'desktop',platform:process.platform,model:this.model,loading:this.loading,busy:!!this.active || this.finishing,
+      nativeAvailable: existsSync(BUNDLED_NATIVE_ADDON),
       limits:{maxTokens:128,context:512,maxWeightsMiB:4096}};
   }
   changed() { this.emit('event',{type:'state',state:this.state()}); }
-  async load(directory) {
+  async load(target) {
     if (this.active || this.finishing || this.loading) throw new Error('Finish or cancel the current operation first.');
     this.loading = true; this.changed();
     let candidate;
     try {
-      if (typeof directory !== 'string' || !(await fs.stat(directory)).isDirectory()) throw new Error('Choose a model directory.');
-      candidate = new Worker(new URL('../src/worker.mjs',import.meta.url),{workerData:{directory}});
+      if (typeof target !== 'string') throw new Error('Choose a GGUF file or Safetensors model directory.');
+      const st = await fs.stat(target);
+      const isGguf = st.isFile() && target.toLowerCase().endsWith('.gguf');
+      if (!st.isDirectory() && !isGguf) throw new Error('Choose a .gguf model file or a Safetensors model directory.');
+      const kernel = process.env.KEYO_CPU_KERNEL ?? (existsSync(BUNDLED_NATIVE_ADDON) ? 'native' : 'javascript');
+      candidate = new Worker(new URL('../src/worker.mjs',import.meta.url),{workerData:{directory:target,options:{kernel}}});
       const info = await new Promise((resolve,reject) => {
         const timer = setTimeout(() => reject(new Error('Model load timed out.')),300000);
         const message = data => { cleanup(); data.type === 'ready' ? resolve(data.info) : reject(new Error(data.error || 'Model load failed.')); };
@@ -30,15 +38,26 @@ export class DesktopController extends EventEmitter {
       candidate.on('message', event => { this.receive(event).catch(error => this.failed(error.message)); });
       candidate.on('error', error => this.failed(error.message));
       candidate.on('exit', () => { if (this.worker === candidate) this.failed('Model worker exited.'); });
-      if (previous) await previous.terminate();
+      if (previous) await this.#shutdownWorker(previous);
     } catch (error) { if (candidate) await candidate.terminate(); throw error; }
     finally { this.loading = false; this.changed(); }
     return this.state();
   }
+  async #shutdownWorker(worker) {
+    if (!worker) return;
+    await new Promise(resolve => {
+      const timer = setTimeout(resolve, 1500);
+      const onMsg = data => { if (data?.type === 'closed') { clearTimeout(timer); worker.off('message', onMsg); resolve(); } };
+      worker.on('message', onMsg);
+      worker.once('exit', () => { clearTimeout(timer); resolve(); });
+      try { worker.postMessage({ type: 'close' }); } catch { clearTimeout(timer); resolve(); }
+    });
+    await worker.terminate();
+  }
   async unload() {
     if (this.active || this.finishing || this.loading) throw new Error('Finish or cancel the current operation first.');
     const worker=this.worker; this.worker=null; this.model=null;
-    if (worker) await worker.terminate();
+    await this.#shutdownWorker(worker);
     this.changed(); return this.state();
   }
   async generate(request) {
@@ -120,6 +139,6 @@ export class DesktopController extends EventEmitter {
   async close() {
     this.cancel();
     if (this.active) await this.failed('The app closed during generation.');
-    else { const worker=this.worker; this.worker=null; if (worker) await worker.terminate(); }
+    else { const worker=this.worker; this.worker=null; await this.#shutdownWorker(worker); }
   }
 }

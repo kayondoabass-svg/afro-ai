@@ -20,6 +20,15 @@
 #define NOMINMAX
 #include <windows.h>
 #include <intrin.h>
+#if defined(_MSC_VER)
+#include <delayimp.h>
+static FARPROC WINAPI keyo_win_delay_load_hook(unsigned int event, DelayLoadInfo *info) {
+  if (event != dliNotePreLoadLibrary) return nullptr;
+  if (_stricmp(info->szDll, "node.exe") != 0) return nullptr;
+  return reinterpret_cast<FARPROC>(GetModuleHandleW(nullptr));
+}
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = keyo_win_delay_load_hook;
+#endif
 #else
 #include <fcntl.h>
 #include <sys/mman.h>

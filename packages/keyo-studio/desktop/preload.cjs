@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('keyo',Object.freeze({
   setUIPreferences: preferences => invoke('setUIPreferences', preferences),
   state:() => invoke('state'),
   chooseModel:() => invoke('chooseModel'),
+  chooseGguf:() => invoke('chooseGguf'),
   unloadModel:() => invoke('unloadModel'),
   listChats:() => invoke('listChats'),
   createChat:title => invoke('createChat', title),

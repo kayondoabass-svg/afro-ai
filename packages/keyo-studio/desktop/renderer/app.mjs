@@ -11,6 +11,7 @@ const elements = {
   list: byId("conversation-list"),
   newChat: byId("new-chat"),
   modelLabel: byId("model-label"),
+  chooseGguf: byId("choose-gguf"),
   chooseModel: byId("choose-model"),
   unloadModel: byId("unload-model"),
   alphaNotice: byId("alpha-notice"),
@@ -132,10 +133,15 @@ function renderState() {
   if (!model) {
     elements.modelLabel.textContent = previewMode ? t("model.previewUnavailable") : t("model.none");
   } else {
-    const details = [model.architecture, model.parameters].filter(Boolean).join(" · ");
+    const k = model.cpu_kernel || model.kernel;
+    const kernelBadge = k ? (model.simd ? `${k}/${model.simd}` : k) : null;
+    const details = [model.architecture, model.parameters, kernelBadge].filter(Boolean).join(" · ");
     elements.modelLabel.textContent = details ? `${model.id} · ${details}` : model.id;
   }
   const running = isRunning();
+  if (elements.chooseGguf) {
+    elements.chooseGguf.disabled = previewMode || running;
+  }
   elements.chooseModel.disabled = previewMode || running;
   elements.chooseModel.textContent = appState.loading ? t("model.loading") : t("model.choose");
   elements.unloadModel.disabled = previewMode || !model || running;
@@ -530,6 +536,21 @@ async function submitPrompt(event) {
   }
 }
 
+async function chooseGguf() {
+  clearError();
+  try {
+    appState = { ...appState, loading: true };
+    renderState();
+    appState = await bridge.chooseGguf();
+    renderState();
+    if (appState.model) showToast("toast.loaded", { id: appState.model.id });
+  } catch (error) {
+    if (appState) appState = { ...appState, loading: false };
+    renderState();
+    showError(error.message);
+  }
+}
+
 async function chooseModel() {
   clearError();
   try {
@@ -630,6 +651,7 @@ window.addEventListener("keyo:localechange", () => {
 
 elements.newChat.addEventListener("click", createConversation);
 initializeLibrary({ t });
+if (elements.chooseGguf) elements.chooseGguf.addEventListener("click", chooseGguf);
 elements.chooseModel.addEventListener("click", chooseModel);
 elements.unloadModel.addEventListener("click", unloadModel);
 elements.renameChat.addEventListener("click", () => openDialog("rename"));

@@ -30,11 +30,11 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain(KEYO_PUBLIC_LINKS.github);
     expect(html).toContain(KEYO_PUBLIC_LINKS.huggingFace);
     expect(html).toContain(KEYO_RELEASE_BUNDLE);
-    expect(html).toContain(`${KEYO_PUBLIC_LINKS.huggingFace}/resolve/main/KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip?download=true`);
-    expect(html).toContain("about 158 MB");
+    expect(html).toContain(`${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_DESKTOP_VERSION}/KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
+    expect(html).toContain(`${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_DESKTOP_VERSION}/KEYO-Studio-${KEYO_DESKTOP_VERSION}-desktop-SHA256SUMS.txt`);
+    expect(html).toContain("about 151 MB");
     expect(html).toContain("separate download of about 1 GB");
     expect(html).toContain("not the Windows app");
-    expect(html).toContain("start a fresh file");
     expect(html).toContain('id="install-windows"');
     expect(html).toContain("Right-click → Extract All.");
     expect(html).toContain("Load downloaded model");
@@ -50,7 +50,7 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain("No native iOS application yet.");
     expect(html).toContain(`/keyo-studio/portable/`);
     expect(html).toContain(`Debug APK ${KEYO_VERSION}`);
-    expect(html).not.toContain(`KEYO-Studio-${KEYO_VERSION}-win32-x64.zip`);
+    expect(html).toContain(`KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
     expect(html).toContain("Not a certified Mac release.");
     expect(html).toContain('rel="canonical" href="https://afroaigroup.com/keyo-studio"');
     expect(html).toContain(KEYO_VERSION);
