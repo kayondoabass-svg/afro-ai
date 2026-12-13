@@ -44,7 +44,7 @@ for (const file of files) {
   await fs.mkdir(path.dirname(target),{recursive:true});
   await fs.copyFile(path.join(source,file),target);
 }
-await fs.writeFile(path.join(github,'.gitignore'),`node_modules/\nnative/generated/\ndist/\nmodels/\nweights/\n*.safetensors\n*.gguf\n*.bin\n*.tgz\n*.tar.gz\n.env*\n**/api-token\n`);
+await fs.writeFile(path.join(github,'.gitignore'),`node_modules/\nnative/generated/\ndist/\nmodels/\nweights/\n*.safetensors\n*.gguf\n!test/fixtures/**/*.gguf\n*.bin\n*.tgz\n*.tar.gz\n.env*\n**/api-token\n`);
 await fs.mkdir(path.join(github,'.github/workflows'),{recursive:true});
 await fs.writeFile(path.join(github,'.github/workflows/tests.yml'),`name: Runner checks
 on: [push, pull_request]
