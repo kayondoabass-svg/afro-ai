@@ -27,11 +27,11 @@ compute the ceiling for any file. Consequences for the plan:
 
 ### Phase 0: GGUF foundation (done in this change)
 - [x] GGUF v2/v3 header parser with bounds checks (`src/gguf.mjs`)
-- [x] Reference dequantizers: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q4_K, Q5_K, Q6_K
+- [x] Reference dequantizers: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_NL, IQ4_XS, MXFP4
 - [x] Bit-exact parity test against the independent Python `gguf` package
 - [x] Hostile-file tests (bad magic, huge counts, misaligned or overlapping tensors, truncation)
 - [x] `bin/gguf-inspect.mjs`: contents, unsupported types, bandwidth ceiling
-- [ ] Remaining types: Q2_K, Q3_K, IQ4_NL, IQ4_XS, other IQ types, MXFP4 (used by gpt-oss)
+- [ ] Remaining types: experimental 1-bit / ternary IQ1/TQ types
 
 ### Phase 1: run a real GGUF model end to end (correctness first, speed later)
 - [x] Map GGUF tensor names to the engine (`token_embd.weight`, `blk.N.attn_q.weight`, `attn_k`,

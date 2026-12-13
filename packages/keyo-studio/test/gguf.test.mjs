@@ -54,7 +54,55 @@ test('Q8_0 and Q4_0 blocks dequantize to hand-computed values', () => {
 test('dequantize rejects partial blocks and wrong byte lengths', () => {
   assert.throws(() => dequantize('Q8_0', new Uint8Array(34), 31), /whole number of blocks/);
   assert.throws(() => dequantize('Q8_0', new Uint8Array(33), 32), /byte length/);
-  assert.throws(() => dequantize('IQ4_XS', new Uint8Array(136), 256), /not implemented/);
+  assert.throws(() => dequantize('Q2_K', new Uint8Array(83), 256), /byte length/);
+  assert.throws(() => dequantize('Q3_K', new Uint8Array(110), 128), /whole number of blocks/);
+  assert.throws(() => dequantize('IQ4_NL', new Uint8Array(17), 32), /byte length/);
+  assert.throws(() => dequantize('IQ4_XS', new Uint8Array(135), 256), /byte length/);
+  assert.throws(() => dequantize('Q8_K', new Uint8Array(292), 256), /not implemented/);
+});
+
+test('Q2_K, Q3_K, IQ4_NL, and IQ4_XS dequantize to exact hand-computed values', () => {
+  // IQ4_NL: d = 0.5 (0x3800), byte j packs lo=j, hi=15-j
+  const iq4nl = Buffer.alloc(18);
+  iq4nl.writeUInt16LE(0x3800, 0);
+  for (let j = 0; j < 16; j++) iq4nl[2 + j] = j | ((15 - j) << 4);
+  const outNl = dequantize('IQ4_NL', iq4nl, 32);
+  assert.equal(outNl[0], -127 * 0.5);
+  assert.equal(outNl[8], 1 * 0.5);
+  assert.equal(outNl[15], 113 * 0.5);
+  assert.equal(outNl[16], 113 * 0.5);
+  assert.equal(outNl[31], -127 * 0.5);
+
+  // IQ4_XS: d = 0.5 (0x3800), sub-block 0 has ls = 34 -> dl = 0.5 * (34 - 32) = 1.0
+  const iq4xs = Buffer.alloc(136);
+  iq4xs.writeUInt16LE(0x3800, 0);
+  iq4xs.writeUInt16LE(0x0002, 2); // high 2 bits of ib=0 = 2 (<<4 = 32)
+  iq4xs[4] = 0x02; // low 4 bits of ib=0 = 2 -> ls = 34 -> dl = 1.0
+  iq4xs[8] = 0x80; // lo=0 (-127), hi=8 (1)
+  const outXs = dequantize('IQ4_XS', iq4xs, 256);
+  assert.equal(outXs[0], -127);
+  assert.equal(outXs[16], 1);
+
+  // Q2_K: d = 1.0 (0x3c00), dmin = 0.5 (0x3800), sub-block 0 has sc=3, m=2 -> dl=3, ml=1
+  const q2k = Buffer.alloc(84);
+  q2k[0] = (2 << 4) | 3;
+  q2k[16] = 0b00_01_10_11; // shift=0 -> 3, shift=2 -> 2, shift=4 -> 1, shift=6 -> 0
+  q2k.writeUInt16LE(0x3c00, 80);
+  q2k.writeUInt16LE(0x3800, 82);
+  const outQ2 = dequantize('Q2_K', q2k, 256);
+  assert.equal(outQ2[0], 3 * 3 - 1);
+
+  // Q3_K: d = 1.0 (0x3c00), scale[0] = 33 -> dl = 1.0, q[0] low2 = 2, hmask[0] bit0 = 0 -> (2 - 4) = -2
+  const q3k = Buffer.alloc(110);
+  q3k[32] = 2; // qs[0] = 2
+  q3k[96] = 1; // low 4 bits of scale[0] = 1
+  q3k[104] = 2; // high 2 bits of scale[0] = 2 -> raw=33 -> signed=+1
+  q3k.writeUInt16LE(0x3c00, 108);
+  const outQ3 = dequantize('Q3_K', q3k, 256);
+  assert.equal(outQ3[0], -2);
+  // With hmask[0] bit0 = 1 -> (2 - 0) = +2
+  q3k[0] = 1;
+  assert.equal(dequantize('Q3_K', q3k, 256)[0], 2);
 });
 
 test('matches the independent Python gguf reference exactly for every supported type', () => {

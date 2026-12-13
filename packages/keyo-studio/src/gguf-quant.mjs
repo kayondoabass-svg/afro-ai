@@ -21,7 +21,9 @@ const BY_ID = new Map(TABLE.map(([id, name, blockSize, typeSize]) => [id, { id, 
 export const typeInfo = id => BY_ID.get(id) ?? null;
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const i8 = v => (v << 24) >> 24;
+const KVALUES_IQ4NL = new Int8Array([-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113]);
 
 function scaleMin(scales, j) {
   return j < 4
@@ -77,6 +79,80 @@ const KERNELS = {
         const hi = (src[o + 8 + j] >> 4) | ((qh >>> (j + 12)) & 16);
         out[b * 32 + j] = f(f(d * lo) + m);
         out[b * 32 + j + 16] = f(f(d * hi) + m);
+      }
+    }
+  },
+  Q2_K(src, out, n) {
+    for (let b = 0, o = 0; b < n / 256; b++, o += 84) {
+      const scales = o, qs = o + 16;
+      const d = half[u16(src, o + 80)], dmin = half[u16(src, o + 82)];
+      let y = b * 256, is = 0;
+      for (let half128 = 0; half128 < 2; half128++) {
+        const q = qs + half128 * 32;
+        let shift = 0;
+        for (let j = 0; j < 4; j++) {
+          let sc = src[scales + is++];
+          let dl = f(d * (sc & 15)), ml = f(dmin * (sc >> 4));
+          for (let l = 0; l < 16; l++) out[y++] = f(f(dl * ((src[q + l] >> shift) & 3)) - ml);
+          sc = src[scales + is++];
+          dl = f(d * (sc & 15)); ml = f(dmin * (sc >> 4));
+          for (let l = 0; l < 16; l++) out[y++] = f(f(dl * ((src[q + 16 + l] >> shift) & 3)) - ml);
+          shift += 2;
+        }
+      }
+    }
+  },
+  Q3_K(src, out, n) {
+    const kmask1 = 0x03030303, kmask2 = 0x0f0f0f0f;
+    const aux = new Uint32Array(4);
+    const rawScales = new Uint8Array(aux.buffer);
+    for (let b = 0, o = 0; b < n / 256; b++, o += 110) {
+      const hm = o, qs = o + 32, scOff = o + 96;
+      const d = half[u16(src, o + 108)];
+      const a0 = u32(src, scOff), a1 = u32(src, scOff + 4), tmp = u32(src, scOff + 8);
+      aux[0] = ((a0 & kmask2) | (((tmp >>> 0) & kmask1) << 4)) >>> 0;
+      aux[1] = ((a1 & kmask2) | (((tmp >>> 2) & kmask1) << 4)) >>> 0;
+      aux[2] = (((a0 >>> 4) & kmask2) | (((tmp >>> 4) & kmask1) << 4)) >>> 0;
+      aux[3] = (((a1 >>> 4) & kmask2) | (((tmp >>> 6) & kmask1) << 4)) >>> 0;
+      let y = b * 256, is = 0, m = 1;
+      for (let half128 = 0; half128 < 2; half128++) {
+        const q = qs + half128 * 32;
+        let shift = 0;
+        for (let j = 0; j < 4; j++) {
+          let dl = f(d * (rawScales[is++] - 32));
+          for (let l = 0; l < 16; l++) out[y++] = f(dl * (((src[q + l] >> shift) & 3) - (src[hm + l] & m ? 0 : 4)));
+          dl = f(d * (rawScales[is++] - 32));
+          for (let l = 0; l < 16; l++) out[y++] = f(dl * (((src[q + 16 + l] >> shift) & 3) - (src[hm + 16 + l] & m ? 0 : 4)));
+          shift += 2;
+          m <<= 1;
+        }
+      }
+    }
+  },
+  IQ4_NL(src, out, n) {
+    for (let b = 0, o = 0; b < n / 32; b++, o += 18) {
+      const d = half[u16(src, o)];
+      for (let j = 0; j < 16; j++) {
+        out[b * 32 + j] = f(d * KVALUES_IQ4NL[src[o + 2 + j] & 15]);
+        out[b * 32 + j + 16] = f(d * KVALUES_IQ4NL[src[o + 2 + j] >> 4]);
+      }
+    }
+  },
+  IQ4_XS(src, out, n) {
+    for (let b = 0, o = 0; b < n / 256; b++, o += 136) {
+      const d = half[u16(src, o)];
+      const scalesH = u16(src, o + 2);
+      const scalesL = o + 4;
+      const qs = o + 8;
+      for (let ib = 0; ib < 8; ib++) {
+        const ls = ((src[scalesL + (ib >> 1)] >> (4 * (ib & 1))) & 15) | (((scalesH >> (2 * ib)) & 3) << 4);
+        const dl = f(d * (ls - 32));
+        const q = qs + ib * 16;
+        const y = b * 256 + ib * 32;
+        for (let j = 0; j < 16; j++) {
+          out[y + j] = f(dl * KVALUES_IQ4NL[src[q + j] & 15]);
+          out[y + j + 16] = f(dl * KVALUES_IQ4NL[src[q + j] >> 4]);
+        }
       }
     }
   },

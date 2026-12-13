@@ -213,9 +213,9 @@ KEYO Studio accepts **either**:
 
 | Tensor types | Status |
 | --- | --- |
-| `F32`, `F16`, `BF16`, `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K` | **Supported** (JavaScript reference + native C++ quantized kernels; AVX2+FMA on x86_64, portable scalar fallback elsewhere) |
+| `F32`, `F16`, `BF16`, `Q4_0`, `Q5_0`, `Q8_0`, `Q2_K`, `Q3_K`, `Q4_K`, `Q5_K`, `Q6_K`, `IQ4_NL`, `IQ4_XS` | **Supported** (JavaScript reference + native C++ quantized kernels; AVX2+FMA on x86_64 Linux/macOS/Windows MSVC and ARM NEON on Apple Silicon/ARM64) |
 | `MXFP4` | **Reference dequantizer only** (unit-tested in JS; not a full native quantized matmul kernel) |
-| `Q2_K`, `Q3_K`, `IQ4_NL`, `IQ4_XS` | **Unsupported** (recognized in the tensor-size table for inspection, fail explicitly at load/dequant time) |
+| Experimental 1-bit / ternary (`IQ1_*`, `TQ*`) | **Unsupported** (fail explicitly at load/dequant time) |
 
 For Safetensors checkpoints, a single file can be **up to 4 GiB**. Above 256 MiB,
 matrix weights remain on disk and are read through a shared 256 KiB scratch
@@ -278,7 +278,7 @@ See `docs/ROADMAP.md` for the full phased plan and `docs/VERIFIED_MODELS.md` for
 - Physical GPU hardware benchmarks (WebGPU WGSL shaders in `src/gpu-backend.mjs` and hybrid layer offload planning in `src/layer-offload.mjs` are unit-tested on CPU only).
 - Side-by-side external `llama-bench` runs on the same host.
 - Signed Windows/macOS installers and phone-execution certification.
-- Unsupported GGUF quant types (`Q2_K`, `Q3_K`, `IQ4_NL`, `IQ4_XS`), multimodal input, and training fail explicitly.
+- Experimental 1-bit/ternary GGUF quant types (`IQ1_*`, `TQ*`), multimodal input, and training fail explicitly.
 
 Default context cap is 512 tokens (configurable via `maxContext` / `max_context_override`), and maximum output per request is 128 tokens. Architecture implementation is not certification of every model in that family.
 

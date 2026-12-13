@@ -8,7 +8,7 @@ import { cpuKernel } from './cpu-kernel.mjs';
 import { KeyoEngine } from './engine.mjs';
 
 const BLOCK_SCRATCH_ROWS_BYTES = 2 * 1024 * 1024; // 2 MiB bounded scratch per matvec
-const NATIVE_QUANT_TYPES = new Set([0, 1, 2, 6, 8, 12, 13, 14, 30]); // F32, F16, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, BF16
+const NATIVE_QUANT_TYPES = new Set([0, 1, 2, 6, 8, 10, 11, 12, 13, 14, 20, 23, 30]); // F32, F16, Q4_0, Q5_0, Q8_0, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_NL, IQ4_XS, BF16
 const SUPPORTED_ARCHS = new Set(['qwen2', 'llama', 'qwen3', 'qwen3moe', 'qwen2moe', 'mistral', 'phi3', 'gemma', 'gemma2']);
 
 export function buildGgufConfig(gguf, { maxContext } = {}) {
