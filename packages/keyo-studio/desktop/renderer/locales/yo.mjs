@@ -25,7 +25,7 @@ export const yo = {
   "notice.alpha": "CPU alpha ti ẹ̀rọ-ìbánilẹ́kọ̀ọ́ ti ara ẹni.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "ÀYẸ̀WÒ",
-  "notice.alphaBody": "Ṣe àgbékalẹ̀ model tí a pin lábẹ́ tàbí yan fódà tí ó bára dọ́gba fúnra rẹ. Àwọn checkpoint ń nìkan gbà 4 GiB; àwọn shards tí a yàn nípa ìdánwò gba 32 GiB lápapọ̀. Àyíká-ọ̀rọ̀ ń dúró ní 512 tokens. Ìfọ̀kànwé CPU lè lọ́ra, ìpilẹ̀ṣẹ̀ sì ní ààlà ìṣẹ́jú márùn-ún fún àwọn model tí ó gbé lórí disk. GPU, GGUF, quantization àti 7B/14B ìfọwọ́sowọ́pọ̀ gbogbogbòò kò sí nínú rẹ̀.",
+  "notice.alphaBody": "Ṣe igbasilẹ model ti a pin ni isalẹ tabi yan folda GGUF tabi Safetensors ti o baramu. O ṣe atilẹyin GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) pẹlu AVX2+FMA CPU kernels abinibi ati 4-token tiled prefill. Idanwo GPU ti ara, iwe-ẹri 30B+ ati awọn olufisori ti a fọwọsi ko tii pari.",
   "notice.preview": "Àyẹ̀wò ìdánilẹ́kọ̀ọ́ — fi ẹ̀rọ-ìbánilọ̀rọ̀ sọ́dọ̀ láti ṣiṣẹ́ àwọn model agbègbè.",
   "notice.previewBody": "CRUD ìfọ̀rọ̀wánilẹ́nuwò ń ṣiṣẹ́ níhìn-ín, ó sì wà nínú awàrí yìí nìkan. Yíyàn model àti ìpilẹ̀ṣẹ̀ kò wà; kò sí model tàbí ìdáhùn tí a fìdí rẹ̀ múlẹ̀.",
   "heading.kicker": "Ìfọ̀kànwé agbègbè / ṣàyẹ̀wò bí ó ṣe ń ṣiṣẹ́",

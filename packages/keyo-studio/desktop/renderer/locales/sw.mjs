@@ -25,7 +25,7 @@ export const sw = {
   "notice.alpha": "Alpha ya CPU ya injini huru.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "HAKIKI",
-  "notice.alphaBody": "Pakua modeli iliyopiniwa hapa chini au chagua folda yako mwenyewe inayooana. Vituo vya ukaguzi vya mtu mmoja huruhusu 4 GiB; shards za faharisi za majaribio huruhusu 32 GiB kwa jumla. Muktadha unabaki na kikomo cha tokens 512. Utoaji wa CPU unaweza kuwa polepole na uundaji una kikomo cha dakika tano kwa modeli za diski. GPU, GGUF, quantization na uthibitishaji wa jumla wa 7B/14B hazijajumuishwa.",
+  "notice.alphaBody": "Pakua modeli iliyopiniwa hapa chini au chagua folda yako inayooana ya GGUF au Safetensors. Inasaidia GGUF iliyokadiriwa (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) na viini asili vya CPU AVX2+FMA na prefill ya tokeni 4. Vipimo vya GPU halisi, uthibitishaji wa 30B+ na visakinishaji vilivyosainiwa bado havijakamilika.",
   "notice.preview": "Onyesho la kiolesura — sakinisha programu ya desktop ili kuendesha modeli za ndani.",
   "notice.previewBody": "CRUD ya mazungumzo inafanya kazi hapa na imehifadhiwa tu katika kivinjari hiki. Uteuzi wa modeli na uundaji haupatikani; hakuna modeli au majibu yanayoigwa.",
   "heading.kicker": "Utoaji wa ndani / kagua uendeshaji wako",

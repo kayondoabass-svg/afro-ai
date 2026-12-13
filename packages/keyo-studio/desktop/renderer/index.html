@@ -54,7 +54,7 @@
         <div class="main-inner">
           <div class="notice" id="alpha-notice" role="note">
             <span class="notice-mark" aria-hidden="true" data-i18n="notice.alphaMark">ALPHA</span>
-             <div><strong data-i18n="notice.alpha">Own-engine CPU alpha.</strong><p data-i18n="notice.alphaBody">Download a pinned model below or choose your own compatible folder. Single checkpoints allow 4 GiB; experimental indexed shards allow 32 GiB total. Context stays capped at 512 tokens. CPU inference may be slow and generation has a five-minute limit for disk-backed models. GPU, GGUF, quantization and general 7B/14B certification are not included.</p></div>
+             <div><strong data-i18n="notice.alpha">Own-engine CPU alpha.</strong><p data-i18n="notice.alphaBody">Download a pinned model below or choose your own compatible GGUF or Safetensors folder. Supports quantized GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) with native AVX2+FMA CPU kernels and 4-token tiled prefill. Physical GPU benchmarks, 30B+ real-host certification, and signed installers remain unfinished.</p></div>
           </div>
           <div class="notice preview-note" id="preview-notice" role="note" hidden>
             <span class="notice-mark" aria-hidden="true" data-i18n="notice.previewMark">PREVIEW</span>

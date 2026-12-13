@@ -25,7 +25,7 @@ export const en = {
   "notice.alpha": "Own-engine CPU alpha.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PREVIEW",
-  "notice.alphaBody": "Download a pinned model below or choose your own compatible folder. Single checkpoints allow 4 GiB; experimental indexed shards allow 32 GiB total. Context stays capped at 512 tokens. CPU inference may be slow and generation has a five-minute limit for disk-backed models. GPU, GGUF, quantization and general 7B/14B certification are not included.",
+  "notice.alphaBody": "Download a pinned model below or choose your own compatible GGUF or Safetensors folder. Supports quantized GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) with native AVX2+FMA CPU kernels and 4-token tiled prefill. Physical GPU benchmarks, 30B+ real-host certification, and signed installers remain unfinished.",
   "notice.preview": "Interface preview — install the desktop app to run local models.",
   "notice.previewBody": "Conversation CRUD works here and is stored only in this browser. Model selection and generation are unavailable; no model or replies are simulated.",
   "heading.kicker": "Local inference / inspect your run",

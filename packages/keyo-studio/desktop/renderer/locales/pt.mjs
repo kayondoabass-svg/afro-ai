@@ -25,7 +25,7 @@ export const pt = {
   "notice.alpha": "Alpha de CPU com motor próprio.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PRÉ-VISUALIZAÇÃO",
-  "notice.alphaBody": "Baixe um modelo fixado abaixo ou escolha sua própria pasta compatível. Checkpoints únicos permitem 4 GiB; shards indexados experimentais permitem 32 GiB no total. O contexto permanece limitado a 512 tokens. A inferência via CPU pode ser lenta e a geração tem um limite de cinco minutos para modelos em disco. GPU, GGUF, quantização e certificação geral de 7B/14B não estão incluídas.",
+  "notice.alphaBody": "Baixe um modelo fixado abaixo ou escolha sua própria pasta GGUF ou Safetensors compatível. Suporta GGUF quantizado (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) com kernels CPU nativos AVX2+FMA e pré-preenchimento em blocos de 4 tokens. Benchmarks de GPU física, certificação 30B+ em host real e instaladores assinados ainda estão pendentes.",
   "notice.preview": "Pré-visualização da interface — instale o aplicativo desktop para executar modelos locais.",
   "notice.previewBody": "O CRUD de conversas funciona aqui e é armazenado apenas neste navegador. A seleção e geração de modelos estão indisponíveis; nenhum modelo ou resposta é simulado.",
   "heading.kicker": "Inferência local / inspecione sua execução",

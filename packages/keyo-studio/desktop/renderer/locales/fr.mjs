@@ -25,7 +25,7 @@ export const fr = {
   "notice.alpha": "Moteur CPU alpha propriétaire.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "APERÇU",
-  "notice.alphaBody": "Téléchargez un modèle épinglé ci-dessous ou choisissez votre propre dossier compatible. Les points de contrôle uniques autorisent 4 GiB ; les segments indexés expérimentaux autorisent 32 GiB au total. Le contexte reste limité à 512 jetons. L'inférence CPU peut être lente et la génération a une limite de cinq minutes pour les modèles sur disque. GPU, GGUF, quantification et certification générale 7B/14B ne sont pas inclus.",
+  "notice.alphaBody": "Téléchargez un modèle épinglé ci-dessous ou choisissez votre propre dossier GGUF ou Safetensors compatible. Prend en charge GGUF quantifié (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) avec des noyaux CPU natifs AVX2+FMA et un pré-remplissage par tuiles de 4 jetons. Les benchmarks GPU physiques, la certification 30B+ sur hôte réel et les installateurs signés restent en cours.",
   "notice.preview": "Aperçu de l'interface — installez l'application de bureau pour exécuter des modèles locaux.",
   "notice.previewBody": "Le CRUD de conversation fonctionne ici et est stocké uniquement dans ce navigateur. La sélection et la génération de modèles ne sont pas disponibles ; aucun modèle ou réponse n'est simulé.",
   "heading.kicker": "Inférence locale / inspectez votre exécution",

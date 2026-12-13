@@ -25,7 +25,7 @@ export const tw = {
   "notice.alpha": "Own-engine CPU alpha.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PREVIEW",
-  "notice.alphaBody": "Fa pinned model a ɛwɔ aseɛ ha anaa fa wo ara wo folder a ɛfata. Checkpoint koro biara gyae 4 GiB; experimental indexed shards ma 32 GiB nyinaa. Context no sua kɔduru 512 tokens. CPU inference betumi ayɛ hare na generation no wɔ dɔnhwerew anum hyehyɛe ma disk-backed models. GPU, GGUF, quantization ne general 7B/14B certification nka ho.",
+  "notice.alphaBody": "Fa pinned model a ɛwɔ aseɛ ha anaa fa wo GGUF anaa Safetensors folder a ɛfata. Ɛboa GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) ne native AVX2+FMA CPU kernels ne 4-token tiled prefill. GPU benchmarks, 30B+ certification ne signed installers nwieeɛ.",
   "notice.preview": "Interface preview — fa desktop app no hyehyɛ na wotumi de local models di dwuma.",
   "notice.previewBody": "Nkomodii CRUD yɛ adwuma wɔ ha na ɛda browser yi mu nkoaa. Model a wobɛpaw ne generation no nni hɔ; model anaa mmuae biara nni hɔ a wɔrekyerɛ ase.",
   "heading.kicker": "Local inference / hwehwɛ wo run no mu",

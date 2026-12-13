@@ -25,7 +25,7 @@ export const ha = {
   "notice.alpha": "Injin CPU alpha na kashin kai.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "SAMFOTIN",
-  "notice.alphaBody": "Zazzage ƙirar da aka ƙulla a ƙasa ko zaɓi takamaiman babban fayil ɗinka mai jituwa. Wuraren dubawa guda ɗaya suna ba da 4 GiB; shafukan da aka lissafa na gwaji suna ba da jimlar 32 GiB. Matsayin mahallin yana iyakance a alamomi 512. Fassarar CPU na iya yin jinkiri kuma tsarawa yana da iyakacin minti biyar don ƙirar da aka ajiye a faifai. GPU, GGUF, ƙididdigewa da takaddun shaida na gabaɗaya 7B/14B ba a haɗa su ba.",
+  "notice.alphaBody": "Zazzage ƙirar da aka ƙulla a ƙasa ko zaɓi babban fayil ɗinka na GGUF ko Safetensors mai jituwa. Yana goyan bayan GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) tare da ainihin AVX2+FMA CPU kernels da 4-token tiled prefill. Gwajin GPU na zahiri, takaddun shaida na 30B+ da masu sakawa masu sa hannu ba su kammala ba.",
   "notice.preview": "Samfotin dubawa — shigar da app ɗin tebur don gudanar da ƙira a gida.",
   "notice.previewBody": "CRUD na tattaunawa yana aiki a nan kuma yana ajiye ne kawai a cikin wannan mai binciken. Zaɓin ƙira da tsarawa ba su samuwa; babu ƙira ko amsoshin da aka yi koyi da su.",
   "heading.kicker": "Fassarar gida / duba abin da kake gudanarwa",

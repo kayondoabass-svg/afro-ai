@@ -25,7 +25,7 @@ export const lg = {
   "notice.alpha": "CPU ya KEYO Studio eya ennyini alpha [L3]",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PREVIEW",
-  "notice.alphaBody": "Pakira model eyakakasa wansi oba okulonda folda yo ey'okukoleramu ey'enjawulo. Checkpoints ez'omu-muntu zikkiriza 4 GiB; shards ez'okugezesa ezikozesa indexed zikkiriza 32 GiB awamu. Context ebeera etuuse ku 512 tokens. CPU inference eyinza okubeera ey'empola era okutonda kuli n'ekkomo lya dakiika ttaano ku models eziri ku disk. GPU, GGUF, quantization n'ebirala ebya 7B/14B certification tebirimu.",
+  "notice.alphaBody": "Pakira model eyakakasa wansi oba londa folda yo eya GGUF oba Safetensors ekwatagana. Ewagira GGUF ezisaanidde (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) ne native AVX2+FMA CPU kernels ne 4-token tiled prefill. Okugezesa kwa GPU, okukakasa kwa 30B+ ne installers ezissiddwako emikono tebinnaggwa.",
   "notice.preview": "Okulaba engeri gye kifaananako — teeka desktop app okutambuza models ez'omunda.",
   "notice.previewBody": "CRUD y'enkumbaana ekolera wano era etererwa mu kivwamu kino kyokka. Okulonda model n'okutonda tebiriwo; tewali model oba okuddamu ebikolebwa nga bya kimpitirize.",
   "heading.kicker": "Local inference / kebera omulimu gwo",

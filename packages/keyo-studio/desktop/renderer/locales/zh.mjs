@@ -25,7 +25,7 @@ export const zh = {
   "notice.alpha": "原生引擎 CPU alpha 测试版。",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PREVIEW",
-  "notice.alphaBody": "请在下方下载固定的模型或选择您自己的兼容文件夹。单个检查点文件限制为 4 GiB；实验性索引分片总共允许 32 GiB。上下文上限保持在 512 个 token。CPU 推理速度可能较慢，且基于磁盘的模型生成时间限制为五分钟。不包含 GPU、GGUF、量化及通用的 7B/14B 认证。",
+  "notice.alphaBody": "请在下方下载固定模型或选择您自己的兼容 GGUF 或 Safetensors 文件夹。支持量化 GGUF（Q4_K、Q5_K、Q6_K、Q4_0、Q5_0、Q8_0）及原生 AVX2+FMA CPU 内核与 4-token 分块预填充。物理 GPU 基准测试、30B+ 实机认证和签名安装程序尚未完成。",
   "notice.preview": "界面预览 — 安装桌面应用以运行本地模型。",
   "notice.previewBody": "对话增删改查（CRUD）功能在此处运行，仅存储在当前浏览器中。模型选择和生成功能不可用；不会模拟任何模型或回复。",
   "heading.kicker": "本地推理 / 检查您的运行",

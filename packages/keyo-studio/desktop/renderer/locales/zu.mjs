@@ -25,7 +25,7 @@ export const zu = {
   "notice.alpha": "I-alpha ye-CPU yinjini ngokwayo.",
   "notice.alphaMark": "ALPHA",
   "notice.previewMark": "PREVIEW",
-  "notice.alphaBody": "Landa imodeli ephiniwe ngezansi noma ukhethe ifolda yakho ehambisanayo. Ama-checkpoint awodwa avumela 4 GiB; ama-shard anezinkomba ahlolwayo avumela 32 GiB isiyonke. Umongo uhlala ulinganiselwe kuma-token angama-512. Ukubalwa kwe-CPU kungaba kancane futhi ukukhiqizwa kunomkhawulo wemizuzu emihlanu wamamodeli axhaswe yidiski. I-GPU, i-GGUF, ukulinganisa kanye nesitifiketi esijwayelekile se-7B/14B azifakiwe.",
+  "notice.alphaBody": "Landa imodeli ephiniwe ngezansi noma ukhethe ifolda yakho ehambisanayo ye-GGUF noma ye-Safetensors. Isekela i-GGUF (Q4_K, Q5_K, Q6_K, Q4_0, Q5_0, Q8_0) enamakheneli e-CPU e-AVX2+FMA kanye ne-4-token tiled prefill. Izivivinyo ze-GPU yangempela, isitifiketi se-30B+ nezifaki ezisayiniwe azikaqedwa.",
   "notice.preview": "Ukubuka kuqala kwesixhumi esibonakalayo — faka uhlelo lokusebenza lwedeski ukuze usebenzise amamodeli asendaweni.",
   "notice.previewBody": "I-CRUD yengxoxo isebenza lapha futhi ilondolozwe kulesi siphequluli kuphela. Ukukhetha imodeli nokukhiqiza akutholakali; akukho modeli noma izimpendulo ezilingiswayo.",
   "heading.kicker": "Ukubalwa kwasendaweni / hlola ukusebenza kwakho",
