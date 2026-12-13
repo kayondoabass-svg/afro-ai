@@ -249,10 +249,10 @@ Our own C++/Node-API kernel (`native/kernels.cc`) provides zero-copy `mmap` weig
 
 **Hardware & platform support:**
 - **Linux / macOS x86_64 (AVX2 + FMA):** Uses runtime-dispatched `__attribute__((target("avx2,fma")))` quantized kernels (`_mm256_fmadd_ps`), while keeping `-ffp-contract=off` globally for bit-exact Safetensors scalar parity. Set `KEYO_SIMD=scalar` to force the scalar path for A/B testing.
-- **Apple Silicon (arm64) & ARM Linux:** No ARM NEON kernel implementation is included yet; native builds compile and fall back to the portable C++ scalar path. The x86_64 AVX2+FMA benchmark speeds in `docs/VERIFIED_MODELS.md` do not apply to ARM machines.
-- **Windows:** Native C++ builds are not yet supported; Windows uses the JavaScript engine (or the existing `0.1.0-alpha.5` portable desktop archive).
+- **Apple Silicon (arm64) & ARM Linux (ARM NEON + FMA):** Uses baseline AArch64 NEON quantized kernels (`vmull_s8`/`vpaddlq_s16`/`vfmaq_f32`) with 1-token and 4-token weight-reusing tiled prefill across `F32`, `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, and `Q6_K`, verified in CI on `macos-latest` (arm64). Set `KEYO_SIMD=scalar` to force the scalar path. (Real-model tok/s numbers in `docs/VERIFIED_MODELS.md` were measured on Linux x86_64; Apple Silicon hardware throughput benchmarks are not yet recorded.)
+- **Windows x64 (MSVC AVX2 + FMA):** Builds with Visual Studio Build Tools (`cl.exe`, auto-discovered via `vswhere.exe`) using native `CreateFileMappingW`/`MapViewOfFile` weight streaming, runtime `__cpuid`/`_xgetbv` AVX2+FMA dispatch, and `/fp:precise` for exact scalar Safetensors parity, verified in CI on `windows-latest`.
 
-On Linux/macOS, install a C++ compiler and Node development headers, then:
+On Linux, macOS, or Windows (with a C++ compiler / Visual Studio Build Tools), run:
 
 ```bash
 npm run build:native

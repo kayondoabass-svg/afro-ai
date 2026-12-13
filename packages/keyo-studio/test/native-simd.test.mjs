@@ -9,7 +9,7 @@ import { cpuKernel } from '../src/cpu-kernel.mjs';
 const NATIVE_BUILT = existsSync(new URL('../native/generated/keyo-kernels.node', import.meta.url));
 const REF_GGUF = path.join(import.meta.dirname, 'fixtures/gguf-ref/ref.gguf');
 
-test('native AVX2+FMA kernels match KEYO_SIMD=scalar and tiled batch sizes (1, 4, 5) across all quantized types', {
+test('native SIMD kernels (AVX2+FMA / ARM NEON) match KEYO_SIMD=scalar and tiled batch sizes (1, 4, 5) across all quantized types', {
   skip: !NATIVE_BUILT && 'Native addon not built (run npm run build:native)',
 }, () => {
   const native = cpuKernel('native');

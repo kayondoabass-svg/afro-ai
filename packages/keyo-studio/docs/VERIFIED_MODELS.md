@@ -11,8 +11,9 @@ No model is claimed as supported without measured parity and output verification
 
 ## Precision & Build Policy (`FMA` vs Strict Scalar Parity)
 
-- `native/build.mjs` keeps `-ffp-contract=off -fno-fast-math` globally so the exact scalar Safetensors kernel (`multiply`) retains bit-exact parity.
-- Quantized GGUF kernels (`Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, and `F32`) use runtime-dispatched `__attribute__((target("avx2,fma")))` with `_mm256_fmadd_ps` and 4-token weight-reusing prefill tiles, verified within `1e-4` relative tolerance vs scalar (`test/native-simd.test.mjs`) and `5/5` top-5 overlap on real checkpoints.
+- `native/build.mjs` keeps `-ffp-contract=off -fno-fast-math` (GCC/Clang) and `/fp:precise` (Windows MSVC) globally so the exact scalar Safetensors kernel (`multiply`) retains bit-exact parity.
+- Quantized GGUF kernels (`Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, and `F32`) use runtime-dispatched AVX2+FMA (Linux/macOS x86_64 and Windows MSVC x64) and baseline AArch64 ARM NEON+FMA (Apple Silicon and ARM64 Linux) with 4-token weight-reusing prefill tiles, verified within `1e-4` relative tolerance vs `KEYO_SIMD=scalar` (`test/native-simd.test.mjs`) across Ubuntu, macOS arm64, and Windows x64 in GitHub Actions CI, and `5/5` top-5 overlap on real checkpoints.
+- Real-model tok/s benchmarks above are Linux x86_64 measurements; Apple Silicon and Windows real-model throughput numbers are not yet published.
 - Set `KEYO_SIMD=scalar` at runtime to force the portable scalar path for A/B benchmarks or debugging.
 - External `llama-bench` side-by-side comparison on the same host is still pending (not installed in the build container); speeds above are measured directly with `bin/benchmark.mjs`.
 

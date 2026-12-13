@@ -20,7 +20,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: \${{ matrix.node }}
-      - run: npm test
+      - name: Run portable JS tests
+        run: npm test
+      - name: Build native CPU kernel (AVX2+FMA / ARM NEON / Windows MSVC)
+        run: npm run build:native
+      - name: Run full test suite with native SIMD parity
+        run: npm test
 `,
 };
 
