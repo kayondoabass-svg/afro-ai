@@ -13,10 +13,10 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eef0e7">
   <title>KEYO Studio — Local AI, open to inspection</title>
-  <meta name="description" content="KEYO Studio is an early developer alpha with our own local JavaScript CPU inference engine. No paid API. No telemetry.">
+  <meta name="description" content="KEYO Studio is an open-source local LLM/SLM runner with our own JavaScript and native x86_64 AVX2+FMA GGUF CPU engine. No paid API. No telemetry.">
   <link rel="canonical" href="https://afroaigroup.com/keyo-studio">
   <meta property="og:title" content="KEYO Studio — Open-source local LLM/SLM runner">
-  <meta property="og:description" content="Ugandan-built by KEYO Technologies. Independent CPU engine, developer-alpha source on GitHub and interface preview on Hugging Face.">
+  <meta property="og:description" content="Ugandan-built by KEYO Technologies. Independent JavaScript and native AVX2+FMA GGUF CPU engine, open-source on GitHub and portable preview on Hugging Face.">
   <meta property="og:url" content="https://afroaigroup.com/keyo-studio">
   <style>
     :root {
@@ -215,12 +215,12 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
           <a class="button" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-win32-x64.zip">Windows app — GitHub <span class="arrow" aria-hidden="true">↓</span></a>
           <a class="button secondary" href="${KEYO_PUBLIC_LINKS.huggingFace}/resolve/main/KEYO-Studio-${KEYO_VERSION}-win32-x64.zip?download=true">Windows app — alternate download <span class="arrow" aria-hidden="true">↓</span></a>
         </div>
+        <p class="alpha-note"><strong>Important version note:</strong> Desktop packages above are <strong>${KEYO_VERSION} (Safetensors only)</strong>. GGUF support and the native x86_64 AVX2+FMA kernels are in the <strong>${KEYO_SOURCE_VERSION} source and CLI</strong> below.</p>
         <p class="alpha-note"><strong>Download size: about 158 MB for Windows.</strong> Both links deliver the same portable ZIP. If GitHub is slow, try the Hugging Face mirror; speed depends on your connection and location. The first test model is a separate download of about 1 GB. No models are bundled.</p>
         <p class="alpha-note"><strong>Slow or interrupted download?</strong> Use your browser’s Downloads menu to pause or resume when supported. If you switch hosts, start a fresh file—do not combine partial downloads. Extract All, keep the files together, then open KEYO Studio.exe. No separate Node.js installation is needed for the Windows app.</p>
-        <p class="alpha-note"><strong>Developer alpha ${KEYO_VERSION}.</strong> Ugandan-built by KEYO Technologies. Unsigned Windows portable and Linux desktop archives are available with our own CPU engine and model-download library. Extract the entire archive before opening the app. Windows runtime execution is not certified by the Linux build host. CLI requires Node.js 20+; desktop packages include their runtime.</p>
+        <p class="alpha-note"><strong>Developer alpha ${KEYO_VERSION} (desktop) / ${KEYO_SOURCE_VERSION} (source &amp; CLI).</strong> Ugandan-built by KEYO Technologies. Unsigned Windows portable and Linux desktop archives include our own CPU engine and model-download library. Extract the entire archive before opening the app. Windows runtime execution is not certified by the Linux build host. CLI requires Node.js 20+; desktop packages include their runtime.</p>
         <a class="text-link" href="/keyo-studio/portable/">Open the portable CPU alpha ${KEYO_SOURCE_VERSION} →</a>
-        <p class="alpha-note">Android debug APK and portable source: <a href="https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${KEYO_SOURCE_VERSION}">new portable release</a>. Debug build—not Play Store certified. Models download separately; phone speed is not certified. Existing desktop packages above remain ${KEYO_VERSION}.</p>
-        <p>Ugandan-built by KEYO Technologies, KEYO Studio aims to contribute to the AI revolution and add value to the development of AI and future superintelligence.</p>
+        <p class="alpha-note">Android debug APK and portable source: <a href="https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${KEYO_SOURCE_VERSION}">release v${KEYO_SOURCE_VERSION}</a>. Debug build—not Play Store certified. Models download separately; phone speed is not certified. Existing desktop packages above remain ${KEYO_VERSION}.</p>
       </div>
       <div class="hero-art" aria-label="Diagram showing a local model folder connected to a JavaScript CPU engine and localhost API">
         <div class="art-head"><span>KEYO / execution path</span><span class="alpha-tag">local · alpha</span></div>
@@ -296,61 +296,60 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
 
     <section class="section" id="how-it-works">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">01 / What it is</div><div><h2>A runner you can look inside.</h2><p class="section-intro">KEYO loads supported model assets from a folder you provide, runs our transformer engine on your CPU, and exposes a versioned API bound to localhost with authentication. It is a small, inspectable starting point for local AI development.</p></div></div>
+        <div class="section-head"><div class="section-kicker">01 / What it is</div><div><h2>A runner you can look inside.</h2><p class="section-intro">KEYO loads a single GGUF file or a local Safetensors folder you provide, runs our transformer engine on your CPU (JavaScript or optional x86_64 AVX2+FMA native C++ kernels), and exposes an authenticated localhost API.</p></div></div>
         <div class="split">
           <article class="work-card"><span class="mini-label">Execution, not delegation</span><h3>Your model. Your machine.</h3><p>Prompts are processed locally. Explicit model downloads contact Hugging Face only after you accept the licence and bandwidth use. Downloads are pinned and checksum-verified; inference works offline afterwards. No paid inference API or telemetry is required.</p></article>
-          <article class="work-card"><span class="mini-label">A real alpha, with edges</span><h3>Early and deliberately scoped.</h3><p>The engine implements basic GPT-Neo, Qwen2 and Llama architectures. One small public Llama checkpoint has produced text locally; other families have mathematical fixture tests, not pretrained certification. Your existing Afro AI model is not yet certified.</p></article>
+          <article class="work-card"><span class="mini-label">Verified vs synthetic scope</span><h3>Real checks on small models, clear edges on larger ones.</h3><p>Real-model verification covers Qwen2.5-0.5B-Instruct (GGUF Q4_K_M, Q8_0, and Safetensors — 5/5 top-5 vocab parity against the JS reference; 37–53 prefill and 9–11.7 decode tok/s on a 4-thread Intel Xeon Platinum 8581C Linux x86_64 host) and SmolLM2-135M (Safetensors). GPT-Neo, Llama 1/2/3, Qwen3 Dense &amp; MoE, Mistral, Phi3, and Gemma/Gemma2 are synthetic/unit-tested in code; real 7B/14B/30B certification is pending.</p></article>
         </div>
       </div>
     </section>
 
     <section class="section" id="quickstart">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">02 / Quickstart</div><div><h2>Download a model—or bring your own.</h2><p class="section-intro">Desktop: extract the archive, open Model library, download Qwen2.5 0.5B, then load it and create a conversation. CLI: use keyo models and keyo download with explicit licence acceptance. Models are not included in the app download.</p></div></div>
+        <div class="section-head"><div class="section-kicker">02 / Quickstart</div><div><h2>Run a GGUF file—or a Safetensors folder.</h2><p class="section-intro">CLI (${KEYO_SOURCE_VERSION}): install the source package, optionally build the x86_64 native AVX2+FMA kernels on Linux/macOS, and point KEYO at any supported .gguf file or Safetensors directory. Desktop (${KEYO_VERSION}): extract the archive and use Model library. Models are not bundled.</p></div></div>
         <div class="install-layout">
           <div>
             <div class="code-card">
-              <div class="code-top"><span>TERMINAL / commands to run locally</span><button class="copy-button" id="copy-commands" type="button" aria-label="Copy command examples">Copy commands</button></div>
-              <pre><code><span class="code-muted"># Node.js 20 or newer</span>
+              <div class="code-top"><span>TERMINAL / GGUF &amp; CLI commands to run locally</span><button class="copy-button" id="copy-commands" type="button" aria-label="Copy command examples">Copy commands</button></div>
+              <pre><code><span class="code-muted"># Node.js 20 or newer (optional native AVX2+FMA build on Linux/macOS x86_64)</span>
 <span class="prompt">$</span> npm install -g ./afro-ai-keyo-studio-${KEYO_SOURCE_VERSION}.tgz
-<span class="prompt">$</span> keyo inspect /path/to/model
-<span class="prompt">$</span> keyo chat /path/to/model --prompt "Hello"
-<span class="prompt">$</span> keyo serve /path/to/model</code></pre>
+<span class="prompt">$</span> npm run build:native
+<span class="prompt">$</span> KEYO_CPU_KERNEL=native keyo chat /path/to/model.gguf --prompt "Hello"
+<span class="prompt">$</span> node bin/benchmark.mjs /path/to/model.gguf --kernel native --parity
+<span class="prompt">$</span> keyo serve /path/to/model.gguf</code></pre>
               <div class="code-hint" id="copy-status" aria-live="polite">These are usage examples, not a live terminal. Download the source package first and run commands from your own environment.</div>
             </div>
             <div class="requirements" aria-label="Requirements">
               <div class="requirement"><small>Runtime</small><b>Node.js ≥ 20</b></div>
-              <div class="requirement"><small>Execution</small><b>Our CPU engine</b></div>
-              <div class="requirement"><small>Model source</small><b>Local folder</b></div>
+              <div class="requirement"><small>Execution</small><b>JS + x86_64 AVX2</b></div>
+              <div class="requirement"><small>Model source</small><b>GGUF or folder</b></div>
             </div>
           </div>
-          <aside class="install-side"><strong>Model files are not bundled.</strong> Use a model folder containing <code>config.json</code>, <code>tokenizer.json</code>, and either <code>model.safetensors</code> or <code>model.safetensors.index.json</code> with its shards. Confirm you have the rights to use your chosen model and its files.</aside>
+          <aside class="install-side"><strong>Model files are not bundled.</strong> Provide either a single supported <code>.gguf</code> file (v2/v3) or a Safetensors folder containing <code>config.json</code>, <code>tokenizer.json</code>, and <code>model.safetensors</code> (or indexed shards). Confirm you have the rights to use your chosen model and its files.</aside>
         </div>
       </div>
     </section>
 
     <section class="section" id="model-format">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">03 / Input contract</div><div><h2>Keep the model folder explicit.</h2><p class="section-intro">The alpha expects these files to already exist together in a supported local model directory. Missing files or incompatible model configs can prevent a model from loading.</p></div></div>
+        <div class="section-head"><div class="section-kicker">03 / Input contract</div><div><h2>Supported formats and explicit limits.</h2><p class="section-intro">In ${KEYO_SOURCE_VERSION}, KEYO loads either a single GGUF file or a local Safetensors directory. Unsupported tensor types or missing files fail explicitly.</p></div></div>
         <div class="model-box">
-          <div class="model-copy"><h3>What you provide</h3><p>A compatible model directory with a single safetensors checkpoint up to 4 GiB, or experimental indexed shards up to 32 GiB total (8 GiB per shard). KEYO reads matrix blocks from disk instead of decoding all weights into RAM. Its optional KEYO-owned native CPU kernel requires a local source build. Context stays limited to 512 tokens. GPU, GGUF and actual 7B/14B checkpoint certification remain unfinished. KEYO does not bundle private weights, automatically fetch them, or send prompts to a cloud service.</p></div>
-          <div class="file-tree" aria-label="Required local model folder contents"><div class="tree-heading">/path/to/model</div><div>├── <span class="required">config.json</span></div><div>├── <span class="required">tokenizer.json</span></div><div>└── <span class="required">model.safetensors</span></div><p class="tree-note">Required files · local only · not included in the package</p></div>
+          <div class="model-copy"><h3>What you provide</h3><p><strong>GGUF (source &amp; CLI ${KEYO_SOURCE_VERSION}):</strong> Single .gguf file with embedded tokenizer and chat template. Supported tensor types: F32, F16, BF16, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, and Q6_K (mmap-streamed in native mode). MXFP4 has a reference dequantizer only. Q2_K, Q3_K, IQ4_NL, and IQ4_XS are recognized for inspection but cannot be executed yet.<br><strong>Safetensors (CLI &amp; desktop ${KEYO_VERSION}):</strong> Single checkpoint up to 4 GiB, or experimental indexed shards up to 32 GiB total (8 GiB per shard). Default context cap is 512 tokens (configurable via maxContext) and max output is 128 tokens. Physical GPU benchmarks and real 7B/14B/30B certification remain unfinished.</p></div>
+          <div class="file-tree" aria-label="Supported local model inputs"><div class="tree-heading">Option A: single GGUF file</div><div>└── <span class="required">model.gguf</span> (Q4_K..Q8_0, F16/F32)</div><div class="tree-heading" style="margin-top:12px">Option B: Safetensors folder</div><div>├── <span class="required">config.json</span></div><div>├── <span class="required">tokenizer.json</span></div><div>└── <span class="required">model.safetensors</span></div><p class="tree-note">Local only · never bundled</p></div>
         </div>
       </div>
     </section>
 
     <section class="section" id="scope">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">04 / Scope & boundaries</div><div><h2>Know what this release does—and doesn’t.</h2><p class="section-intro">We’d rather name the edges clearly than imply broad compatibility. The alpha is a focused local execution experiment for developers.</p></div></div>
+        <div class="section-head"><div class="section-kicker">04 / Scope & boundaries</div><div><h2>Know what this release does—and doesn’t.</h2><p class="section-intro">We’d rather name the edges clearly than imply broad compatibility. The alpha is a focused local execution engine for developers.</p></div></div>
         <div class="scope-grid">
-          <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>In this alpha</strong><p>Basic GPT-Neo, Qwen2 and Llama execution using our JavaScript CPU engine, with explicitly limited variants and model sizes.</p></div></div>
-          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: GPU</strong><p>GPU acceleration is roadmap work, not a capability of this release.</p></div></div>
-          <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>Local asset loading</strong><p>Safetensors weights and BPE/tokenizer assets from a provided model folder.</p></div></div>
-          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: GGUF or larger models</strong><p>Quantization, sharded checkpoints and large-model certification remain future work.</p></div></div>
-          <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>Authenticated localhost API</strong><p>A versioned API intended for local development and inspection.</p></div></div>
-          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: fine-tuning</strong><p>Training and fine-tuning are not part of this alpha.</p></div></div>
+          <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>In ${KEYO_SOURCE_VERSION} (source &amp; CLI)</strong><p>GGUF (F32/F16/BF16/Q4_0/Q5_0/Q8_0/Q4_K/Q5_K/Q6_K) and Safetensors loading (including experimental indexed shards); JavaScript CPU engine + optional x86_64 AVX2+FMA native kernels with 4-token tiled prefill; Qwen2/2.5, Qwen3 Dense &amp; MoE, Llama, Mistral, Phi3, Gemma/Gemma2, and GPT-Neo in engine code.</p></div></div>
+          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: GPU benchmarks &amp; ARM/Windows native SIMD</strong><p>AVX2+FMA kernels are x86_64 Linux/macOS only. Apple Silicon and ARM Linux fall back to the scalar path; Windows native C++ builds are not yet supported. WebGPU shaders are unit-tested on CPU only, without physical GPU benchmarks.</p></div></div>
+          <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>Authenticated localhost API</strong><p>Versioned localhost server with Bearer auth, bounded FIFO request queue (HTTP 503 when full), /v1/completions, /v1/chat/completions (with tool_call parsing), and /v1/embeddings.</p></div></div>
+          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: Q2_K/Q3_K/IQ formats or 7B–30B certification</strong><p>Q2_K, Q3_K, IQ4_NL, and IQ4_XS fail explicitly. Real-model verification currently covers 0.5B and 135M checkpoints; actual 7B/14B/30B real-host certification, multimodal input, and fine-tuning are not included.</p></div></div>
           <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>No paid API, no telemetry</strong><p>Execution stays local; there is no cloud prompt service or telemetry collection.</p></div></div>
-          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Unsigned developer desktop packages</strong><p>Windows portable ZIP and Linux archive include our own engine and model library. Windows/macOS execution certification, signing, GPU acceleration and general 14B support remain unfinished. Never disable security protections to run a package.</p></div></div>
+          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Desktop packages remain ${KEYO_VERSION} (unsigned)</strong><p>Windows portable ZIP and Linux/macOS archives ship ${KEYO_VERSION} (Safetensors only) and are unsigned. Windows/macOS GUI certification and signing remain unfinished. Never disable security protections to run a package.</p></div></div>
         </div>
         <div class="boundary-note"><strong>Alpha caution:</strong> Local execution does not automatically make every workflow secure or production-ready. Review the source, keep the authenticated API on localhost, and evaluate the model and its license before use.</div>
       </div>
@@ -358,18 +357,18 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
 
     <section class="section" id="release">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">05 / Get the alpha</div><div><h2>Choose the app or developer source.</h2><p class="section-intro">To run on Windows, use a Windows app link above. Developer source and release-file bundles below are not Windows installers; they require Node.js 20 or newer.</p></div></div>
+        <div class="section-head"><div class="section-kicker">05 / Get the alpha</div><div><h2>Choose the app or developer source.</h2><p class="section-intro">To run on Windows, use a Windows app link above (${KEYO_VERSION}, Safetensors). For GGUF and native AVX2+FMA kernels, use the ${KEYO_SOURCE_VERSION} developer source below (requires Node.js 20 or newer).</p></div></div>
         <div class="release">
-          <div><h3>KEYO Studio ${KEYO_SOURCE_VERSION}</h3><p>Portable developer alpha · Source package · Model weights not included</p></div>
+          <div><h3>KEYO Studio ${KEYO_SOURCE_VERSION}</h3><p>GGUF &amp; AVX2+FMA developer alpha · Source package · Model weights not included</p></div>
           <div class="actions" style="margin:0">
             <a class="button" href="/downloads/keyo-studio/afro-ai-keyo-studio-${KEYO_SOURCE_VERSION}.tgz">Download source <span class="arrow" aria-hidden="true">↓</span></a>
             <a class="button secondary" href="/downloads/keyo-studio/${KEYO_RELEASE_BUNDLE}">Developer release files — not the Windows app</a>
             <a class="button secondary" href="${KEYO_PUBLIC_LINKS.githubRelease}" target="_blank" rel="noopener noreferrer">GitHub prerelease</a>
-            <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-linux-x64.tar.gz">Linux desktop archive</a>
+            <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-linux-x64.tar.gz">Linux desktop archive (${KEYO_VERSION})</a>
             <a class="button secondary" href="/api/keyo-studio/release">Release API <span class="arrow" aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <p class="section-intro" style="margin-top:24px">Published developer source: <a href="${KEYO_PUBLIC_LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub — KEYO Studio</a>. <a href="${KEYO_PUBLIC_LINKS.github}/blob/main/README.md#next-steps-for-slm-and-llm-support" target="_blank" rel="noopener noreferrer">SLM/LLM roadmap</a>. Live browser interface preview: <a href="${KEYO_PUBLIC_LINKS.huggingFace}" target="_blank" rel="noopener noreferrer">Hugging Face — KEYO Studio</a>. The preview does not run models.</p>
+        <p class="section-intro" style="margin-top:24px">Published developer source: <a href="${KEYO_PUBLIC_LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub — KEYO Studio</a> · <a href="${KEYO_PUBLIC_LINKS.github}/blob/main/docs/VERIFIED_MODELS.md" target="_blank" rel="noopener noreferrer">Verified models</a> · <a href="${KEYO_PUBLIC_LINKS.github}/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a>. Portable browser preview: <a href="${KEYO_PUBLIC_LINKS.huggingFace}" target="_blank" rel="noopener noreferrer">Hugging Face — KEYO Studio</a>.</p>
       </div>
     </section>
   </main>
@@ -435,7 +434,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
     (function () {
       var button = document.getElementById("copy-commands");
       var status = document.getElementById("copy-status");
-      var commands = "npm install -g ./afro-ai-keyo-studio-${KEYO_SOURCE_VERSION}.tgz\\nkeyo inspect /path/to/model\\nkeyo chat /path/to/model --prompt \\"Hello\\"\\nkeyo serve /path/to/model";
+      var commands = "npm install -g ./afro-ai-keyo-studio-${KEYO_SOURCE_VERSION}.tgz\\nnpm run build:native\\nKEYO_CPU_KERNEL=native keyo chat /path/to/model.gguf --prompt \\"Hello\\"\\nnode bin/benchmark.mjs /path/to/model.gguf --kernel native --parity\\nkeyo serve /path/to/model.gguf";
       if (!button || !status) return;
       function fallbackCopy() {
         var field = document.createElement("textarea");
