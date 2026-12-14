@@ -42,3 +42,87 @@ mtime_ms = 1796537335783
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/da851149-ce16-4336-a05a-f0a7724b9953/8ce18e5d-18f8-4e68-b427-4132314b59c0"
 storage_version_token = "1796537584087209"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "n15bNaYQn7AlH7j5NvbmF"
+uri = "file://attached_assets/generated_images/keyo-studio-logo.png"
+type = "image"
+title = "KEYO Studio Logo — Option 1 (Rounded Badge + Neural K)"
+description = "High-resolution transparent PNG matching KEYO Studio’s forest green and lime-gold palette."
+logical_id = "fbee2dfd-d1b2-440d-bf97-2a9ea8e6d2a2"
+content_hash = "sha256:d51a9c92ca2f8ae5c19ec12bb81f782629ac5bada72c697a67c4a8be3fcc04fd"
+size = 1056439
+mtime_ms = 1797246752479
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/fbee2dfd-d1b2-440d-bf97-2a9ea8e6d2a2/5433b83e-432b-405b-89a5-137d93e3510a"
+storage_version_token = "1797246853484122"
+content_type = "image/png"
+
+[[outputs]]
+id = "cnu5OykCnGCJDMnTdJo16"
+uri = "file://attached_assets/generated_images/keyo-studio-logo-v2.png"
+type = "image"
+title = "KEYO Studio Logo — Option 2 (Octagonal Terminal K)"
+description = "High-resolution transparent PNG with a dark chamfered octagonal frame and glowing emerald/lime K."
+logical_id = "2a5804d3-bbf7-4e6d-a621-e418e8287ff5"
+content_hash = "sha256:7bbb9ed72af14dc233cc02801606dfa9b15173119f3e0d353dd72a27437a50be"
+size = 1032493
+mtime_ms = 1797246824009
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/2a5804d3-bbf7-4e6d-a621-e418e8287ff5/4cf0bf7c-53a7-4e1d-97bf-e2716aa6862d"
+storage_version_token = "1797246854852483"
+content_type = "image/png"
+
+[[outputs]]
+id = "lvUlw80mSeBjrpBKq2v1h"
+uri = "file://attached_assets/generated_images/keyo-technologies-logo.png"
+type = "image"
+title = "KEYO Technologies Logo — Option 1 (Gold Hexagonal Circuit K)"
+description = "High-resolution transparent PNG in brushed gold and obsidian charcoal."
+logical_id = "62ba71fd-0cca-4f58-b05f-7b158fce299e"
+content_hash = "sha256:7dcfb95cecb5fa0d5406341b99cc41a50e80d15535b5ba48f4121ab8c08fe892"
+size = 1229728
+mtime_ms = 1797246755271
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/62ba71fd-0cca-4f58-b05f-7b158fce299e/3ffde5fb-39f6-404c-94f0-b8af58220e3b"
+storage_version_token = "1797246856293124"
+content_type = "image/png"
+
+[[outputs]]
+id = "QIP2-CAw5iEjfU2EEtshu"
+uri = "file://attached_assets/generated_images/keyo-technologies-logo-v2.png"
+type = "image"
+title = "KEYO Technologies Logo — Option 2 (Sculpted Ribbon Beacon K)"
+description = "High-resolution transparent PNG architectural gold-and-charcoal monogram."
+logical_id = "7ce001a7-f5de-4a71-bd1c-e5bab4b6a467"
+content_hash = "sha256:6aeb2313f7e67cf360156747c13adedb3538eee38cdef8685d485148eb636fc3"
+size = 1234458
+mtime_ms = 1797246825408
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/7ce001a7-f5de-4a71-bd1c-e5bab4b6a467/817b13e2-f2a7-4759-b1a0-3eb17befbc45"
+storage_version_token = "1797246857713361"
+content_type = "image/png"
+
+[[outputs]]
+id = "atqHSuUITuDKyHPOD05K0"
+uri = "file://attached_assets/marketing/keyo-studio-page.jpg"
+type = "image"
+title = "KEYO Studio — Product & Downloads Page Screenshot"
+description = "Live 1440×900 screenshot of the KEYO Studio landing and download page."
+logical_id = "1e28527e-f197-4b8e-a711-334b19d1a513"
+content_hash = "sha256:c28474e3627f46cd5cc8e73a06522409c564b3619a79eb5679c2f03469e2cb30"
+size = 94025
+mtime_ms = 1797246759135
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/1e28527e-f197-4b8e-a711-334b19d1a513/6e8cfe44-e907-4a14-89c5-deaa8096d67f"
+storage_version_token = "1797246859037034"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "t3xerVm06OOtoWKinxcPQ"
+uri = "file://attached_assets/marketing/keyo-studio-app.jpg"
+type = "image"
+title = "KEYO Studio — Local Runner Workspace Screenshot"
+description = "Live 1280×800 screenshot of the KEYO Studio offline local chat and model library UI."
+logical_id = "1dcc24f6-0956-4f77-9736-b248f7435077"
+content_hash = "sha256:838ab5ec6e698856ec7c71b1d0137d126a2af8bb10a590e1223930a265832903"
+size = 97200
+mtime_ms = 1797246763723
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/1dcc24f6-0956-4f77-9736-b248f7435077/47d2e8bb-889d-4fc7-81b7-c7d805d7c63e"
+storage_version_token = "1797246860457113"
+content_type = "image/jpeg"
