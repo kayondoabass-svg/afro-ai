@@ -48,3 +48,11 @@ it("uses the authenticated identity, with server-selected resources", async () =
   expect(response.status).toBe(200);
   expect(m.provision).toHaveBeenCalledWith("owner", 12);
 });
+it("rejects non-positive and non-numeric project ids with 400", async () => {
+  for (const badId of ["0", "-1", "abc", "12.5"]) {
+    const response = await fetch(`${url}/api/projects/${badId}/infrastructure`, {
+      headers: { authorization: "test-owner" },
+    });
+    expect(response.status).toBe(400);
+  }
+});

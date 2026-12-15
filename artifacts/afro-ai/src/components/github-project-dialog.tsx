@@ -119,6 +119,7 @@ export function GithubProjectDialog({ open, mode, url = "", conversationId, onCl
           <Button disabled={busy || !confirmed || !message.trim() || files.length === 0} onClick={() => perform(async () => {
             const data = await request("/api/github/export", { conversationId, repoName: review.repoName, branch: review.branch, visibility, message: message.trim(), expectedSha: review.baseSha });
             setResult(data.repoUrl || data.url || `https://github.com/${review.owner}/${review.repoName}`);
+            setError("");
           })}>{busy ? "Pushing…" : "Confirm and push commit"}</Button>
         </>}
       </section>}

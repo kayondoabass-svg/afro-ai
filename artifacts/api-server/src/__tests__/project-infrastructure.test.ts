@@ -95,6 +95,16 @@ describe("infrastructure ownership and lifecycle", () => {
   it("protects a retained database from project deletion", async () => {
     await expect(deleteFullstackProject("owner", 12)).rejects.toMatchObject({ status: 409 });
     expect(m.sql.mock.calls.some(([sql]) => sql.startsWith("DELETE"))).toBe(false);
+    // Explicitly unlocks both PostgreSQL advisory locks before closing the session
+    expect(m.sql.mock.calls.some(([sql]) => sql.includes("pg_advisory_unlock(73641"))).toBe(true);
+    expect(m.sql.mock.calls.some(([sql]) => sql.includes("pg_advisory_unlock(hashtext"))).toBe(true);
+  });
+  it("reports deletion already in progress when state is deleting", async () => {
+    record.state = "deleting";
+    await expect(deleteFullstackProject("owner", 12)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("already in progress"),
+    });
   });
 });
 describe("source configuration policy", () => {

@@ -44,13 +44,21 @@ async function withProjectLock<T>(userId: string, id: number, work: (sql: Client
   await ownedProject(pool, userId, id);
   const connection = new Client({ connectionString: process.env.DATABASE_URL });
   await connection.connect();
+  let userLocked = false;
+  let projectLocked = false;
   try {
     const userLock = await connection.query("SELECT pg_try_advisory_lock(hashtext($1), 94117) AS locked", [userId]);
-    if (!userLock.rows[0]?.locked) throw new ProjectFileError(409, "Another database operation is running for this account. Try again shortly.");
+    userLocked = Boolean(userLock.rows[0]?.locked);
+    if (!userLocked) throw new ProjectFileError(409, "Another database operation is running for this account. Try again shortly.");
     const projectLock = await connection.query("SELECT pg_try_advisory_lock(73641, $1) AS locked", [id]);
-    if (!projectLock.rows[0]?.locked) throw new ProjectFileError(409, "Project setup is already running. Try again shortly.");
+    projectLocked = Boolean(projectLock.rows[0]?.locked);
+    if (!projectLocked) throw new ProjectFileError(409, "Project setup is already running. Try again shortly.");
     return await work(connection, await ownedProject(connection, userId, id));
-  } finally { await connection.end().catch(() => {}); }
+  } finally {
+    if (projectLocked) await connection.query("SELECT pg_advisory_unlock(73641, $1)", [id]).catch(() => {});
+    if (userLocked) await connection.query("SELECT pg_advisory_unlock(hashtext($1), 94117)", [userId]).catch(() => {});
+    await connection.end().catch(() => {});
+  }
 }
 
 async function audit(sql: Sql, userId: string, id: number, action: string) {
@@ -162,6 +170,9 @@ export async function deleteInfrastructure(userId: string, id: number, confirmat
 export async function deleteFullstackProject(userId: string, id: number) {
   await withProjectLock(userId, id, async (sql) => {
     const item = await record(sql, userId, id);
+    if (item && item.state === "deleting") {
+      throw new ProjectFileError(409, "Database deletion is already in progress. Wait for it to finish before deleting the project.");
+    }
     if (item && item.state !== "deleted") throw new ProjectFileError(409, "Delete this project's database from Database setup before deleting the project.");
     await sql.query("BEGIN");
     try {

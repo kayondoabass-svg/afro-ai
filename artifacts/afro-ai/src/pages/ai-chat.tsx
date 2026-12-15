@@ -2627,6 +2627,11 @@ export default function AIChatPage() {
             const activity = parseSearchActivity(data);
             if (activity) setSearchActivity(activity);
             handleProjectFilesEvent(data);
+            if (data.type === "github-import") {
+              setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
+              setProjectGithubMode("import");
+              setShowGithubModal(true);
+            }
              if (data.error && data.type !== "project-files-saved") {
                toast({ title: "AI request failed", description: data.error, variant: "destructive" });
              }
@@ -2755,6 +2760,11 @@ export default function AIChatPage() {
               setStreamingContent(fullResponse);
             }
             handleProjectFilesEvent(data);
+            if (data.type === "github-import") {
+              setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
+              setProjectGithubMode("import");
+              setShowGithubModal(true);
+            }
              if (data.error && data.type !== "project-files-saved") {
                toast({ title: "AI request failed", description: data.error, variant: "destructive" });
              }

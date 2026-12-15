@@ -20,6 +20,9 @@ export function registerProjectInfrastructureRoutes(app: Express) {
   const identity = (req: Request) => {
     const userId = (req as any).user?.claims?.sub;
     if (typeof userId !== "string" || !userId) throw new ProjectFileError(401, "Sign in to continue.");
+    if (!/^[1-9]\d*$/.test(String(req.params.id ?? ""))) {
+      throw new ProjectFileError(400, "Invalid project id.");
+    }
     return { userId, id: Number(req.params.id) };
   };
   const failure = (res: any, error: unknown) => res.status(error instanceof ProjectFileError ? error.status : 503)

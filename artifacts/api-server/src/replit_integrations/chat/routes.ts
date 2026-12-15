@@ -32,6 +32,7 @@ import { workbenchContext, mutateWorkbench, assertWorkspaceConversationDeletable
 import { ProjectFileError } from "../../project-file-policy";
 import { buildProjectEditContext, parseProjectEditResponse } from "./project-edit";
 import { productSelfKnowledge, productLanguageName } from "../../product-self-knowledge";
+import { detectGithubImportIntent, buildGithubImportAssistantReply } from "./github-import-intent";
 import { guardFullstackProject } from "../../fullstack-access";
 import { CUSTOMER_BRANDING_POLICY, customerNameQuestion, hasForbiddenCustomerBrand } from "../../customer-branding";
 import { CUSTOMER_DESIGN_POLICY, customerIntake, customerBriefContext } from "../../customer-intake";
@@ -1707,6 +1708,27 @@ export function registerChatRoutes(app: Express): void {
       // Reject before persisting, calling search/RAG, or sending any content to a provider.
       if (containsPrivateCredential(userContent) || (attachments && containsPrivateCredential(JSON.stringify(attachments)))) {
         return res.status(400).json({ error: "Private credentials cannot be sent in chat. Remove them and use server-only configuration instead." });
+      }
+      // Fast-path explicit GitHub repository pull/import requests before loading
+      // heavy builder/search tools or spending non-founder token budgets.
+      const githubImportIntent =
+        req.body.productActions !== true &&
+        req.body.selectedFilePath === undefined &&
+        (!attachments || attachments.length === 0)
+          ? detectGithubImportIntent(userContent)
+          : null;
+      if (githubImportIntent) {
+        const reply = buildGithubImportAssistantReply(githubImportIntent.repoUrl);
+        await chatStorage.createMessage(conversationId, "user", userContent);
+        await chatStorage.createMessage(conversationId, "assistant", reply);
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("Connection", "keep-alive");
+        res.write(`data: ${JSON.stringify({ type: "github-import", mode: "import", repoUrl: githubImportIntent.repoUrl || "" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ content: reply })}\n\n`);
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        res.end();
+        return;
       }
       const requestedMode = String(rawMode || "").toLowerCase() === "founder" ? "founder" : "builder";
       const languageCode = String(rawLanguage || "en").toLowerCase();

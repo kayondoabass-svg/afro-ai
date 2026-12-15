@@ -250,7 +250,9 @@ export default function AgentPage() {
   const prevVersionsLenRef = useRef(0);
   const [publishOpen, setPublishOpen] = useState(false);
   const [githubExportOpen, setGithubExportOpen] = useState(false);
-  useEffect(() => { setGithubExportOpen(false); }, [conversationId, activeProjectId, isFullstack]);
+  const [githubImportOpen, setGithubImportOpen] = useState(false);
+  const [githubImportUrl, setGithubImportUrl] = useState("");
+  useEffect(() => { setGithubExportOpen(false); setGithubImportOpen(false); }, [conversationId, activeProjectId, isFullstack]);
   const [publishCode, setPublishCode] = useState("");
   const [versionPreviewHtml, setVersionPreviewHtml] = useState<string | null>(null);
   useEffect(() => { setVersionPreviewHtml(null); }, [conversationId, activeProjectId]);
@@ -719,6 +721,11 @@ export default function AgentPage() {
         } else if (!evt.saved) {
           toast({ title: "Project link could not be saved", description: "Your website version is retained. Publish or return to the dashboard to recover the project.", variant: "destructive" });
         }
+        return;
+      }
+      if (evt?.type === "github-import") {
+        setGithubImportUrl(typeof evt.repoUrl === "string" ? evt.repoUrl : "");
+        setGithubImportOpen(true);
         return;
       }
       if (evt?.done) return;
@@ -1515,6 +1522,9 @@ export default function AgentPage() {
               <DropdownMenuItem onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-project-files">
                 <PanelRightOpen className="w-4 h-4 mr-2" aria-hidden="true" /> Project files &amp; review{projectProposal && <span className="ml-auto text-xs text-amber-300">Review</span>}
               </DropdownMenuItem>
+              <DropdownMenuItem disabled={working} onSelect={() => { setGithubImportUrl(""); setGithubImportOpen(true); }} data-testid="menu-github-import">
+                <Github className="w-4 h-4 mr-2" aria-hidden="true" /> Import from GitHub
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => { toggleProjectAgent(); }} aria-checked={projectAgent} role="menuitemcheckbox" data-testid="menu-project-agent">
                 <FileEdit className="w-4 h-4 mr-2" aria-hidden="true" />
                 <span className="flex flex-col"><span>Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""}</span><span className="text-[11px] text-zinc-500">Text only, review before saving</span></span>
@@ -1852,6 +1862,25 @@ export default function AgentPage() {
         }}
       />
       <AgentHtmlPreview html={staticControlsBlocked ? null : versionPreviewHtml} onClose={() => setVersionPreviewHtml(null)} />
+      <GithubProjectDialog
+        key={`import-${activeProjectId}-${conversationId}`}
+        open={githubImportOpen}
+        mode="import"
+        url={githubImportUrl}
+        conversationId={conversationId}
+        onClose={() => setGithubImportOpen(false)}
+        onImported={() => {
+          if (conversationId) {
+            qc.invalidateQueries({ queryKey: ["/api/d1/project-files", conversationId] });
+          }
+          setProjectPanelOpen(true);
+          toast({ title: "GitHub repository imported", description: "Project files are ready in Project files & review." });
+        }}
+        prepareExport={async () => {}}
+        prepareImport={async () => {
+          if (working) throw new Error("Wait for the current AI response to finish before importing.");
+        }}
+      />
       {isFullstack && !exportBlocked && <GithubProjectDialog
         key={`${activeProjectId}-${conversationId}`}
         open={githubExportOpen}
