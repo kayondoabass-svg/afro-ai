@@ -3,11 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectWorkspacePreview } from "./project-workspace-preview";
 
-function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string; onOpenFiles?: () => void; onAskAi?: (prompt: string) => void; onPublish?: () => void } = {}) {
+function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string; onOpenFiles?: () => void; onAskAi?: (prompt: string) => void; onPublish?: () => void; onExportGithub?: () => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onTargetChange = vi.fn();
   const view = render(<QueryClientProvider client={client}>
-    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} onOpenFiles={options.onOpenFiles} onAskAi={options.onAskAi} onPublish={options.onPublish} />
+    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} onOpenFiles={options.onOpenFiles} onAskAi={options.onAskAi} onPublish={options.onPublish} onExportGithub={options.onExportGithub} />
   </QueryClientProvider>);
   return { ...view, onTargetChange };
 }
@@ -102,13 +102,16 @@ it("shows imported repository summary, project type badge, and quick actions whe
   })));
   const onOpenFiles = vi.fn();
   const onAskAi = vi.fn();
-  renderPreview({ projectId: null, onOpenFiles, onAskAi });
+  const onExportGithub = vi.fn();
+  renderPreview({ projectId: null, onOpenFiles, onAskAi, onExportGithub });
   expect(await screen.findByText("Imported repository files (2)")).toBeInTheDocument();
   expect(screen.getByText("React / Vite App")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open Project files & review" }));
   expect(onOpenFiles).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Ask AI to explain & edit" }));
   expect(onAskAi).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Export to GitHub" }));
+  expect(onExportGithub).toHaveBeenCalledTimes(1);
 });
 
 it("does not bypass blocked project metadata using conversation HTML", () => {

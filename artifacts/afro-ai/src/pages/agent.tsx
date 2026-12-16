@@ -252,6 +252,9 @@ export default function AgentPage() {
   const [githubExportOpen, setGithubExportOpen] = useState(false);
   const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [githubImportUrl, setGithubImportUrl] = useState("");
+  const [githubImportBranch, setGithubImportBranch] = useState("");
+  const [githubImportSubpath, setGithubImportSubpath] = useState("");
+  const [githubImportSourceCodeOnly, setGithubImportSourceCodeOnly] = useState(false);
   const [githubImportMode, setGithubImportMode] = useState<"merge" | "replace">("merge");
   const oauthImportReturnRef = useRef(false);
   useEffect(() => {
@@ -578,6 +581,12 @@ export default function AgentPage() {
   // ---------- Send message ----------
 
   const exportBlocked = !isFullstack || projectBlocked || !conversationId || working || reviewBusy;
+  const workspaceExportBlocked = projectBlocked || !conversationId || working || reviewBusy;
+  const resetGithubImportOptions = () => {
+    setGithubImportBranch("");
+    setGithubImportSubpath("");
+    setGithubImportSourceCodeOnly(false);
+  };
   const openGithubExport = () => {
     if (exportBlocked) {
       toast({ title: "Export is not ready", description: projectBlocked ? "Verify project metadata and complete starter setup before exporting." : !conversationId ? "Create or open a saved conversation before exporting." : "Wait for the current operation to finish before exporting.", variant: "destructive" });
@@ -733,6 +742,7 @@ export default function AgentPage() {
         return;
       }
       if (evt?.type === "github-import") {
+        resetGithubImportOptions();
         setGithubImportUrl(typeof evt.repoUrl === "string" ? evt.repoUrl : "");
         setGithubImportOpen(true);
         return;
@@ -1117,7 +1127,15 @@ export default function AgentPage() {
     if (status !== "connected" && status !== "error") return;
 
     const callbackConversationId = Number(params.get("conversationId"));
-    let saved: { conversationId?: number; repoUrl?: string; mode?: "import" | "export"; importMode?: "merge" | "replace" } | null = null;
+    let saved: {
+      conversationId?: number;
+      repoUrl?: string;
+      branch?: string;
+      subpath?: string;
+      sourceCodeOnly?: boolean;
+      mode?: "import" | "export";
+      importMode?: "merge" | "replace";
+    } | null = null;
     try {
       const raw = window.sessionStorage.getItem("afro_github_import_return");
       if (raw) saved = JSON.parse(raw);
@@ -1148,6 +1166,9 @@ export default function AgentPage() {
         setGithubExportOpen(true);
       } else {
         setGithubImportUrl(typeof saved?.repoUrl === "string" ? saved.repoUrl : "");
+        setGithubImportBranch(typeof saved?.branch === "string" ? saved.branch : "");
+        setGithubImportSubpath(typeof saved?.subpath === "string" ? saved.subpath : "");
+        setGithubImportSourceCodeOnly(Boolean(saved?.sourceCodeOnly));
         if (saved?.importMode === "merge" || saved?.importMode === "replace") setGithubImportMode(saved.importMode);
         setGithubImportOpen(true);
       }
@@ -1614,7 +1635,7 @@ export default function AgentPage() {
               <DropdownMenuItem onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-project-files">
                 <PanelRightOpen className="w-4 h-4 mr-2" aria-hidden="true" /> Project files &amp; review{projectProposal && <span className="ml-auto text-xs text-amber-300">Review</span>}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={working} onSelect={() => { setGithubImportUrl(""); setGithubImportOpen(true); }} data-testid="menu-github-import">
+              <DropdownMenuItem disabled={working} onSelect={() => { resetGithubImportOptions(); setGithubImportUrl(""); setGithubImportOpen(true); }} data-testid="menu-github-import">
                 <Github className="w-4 h-4 mr-2" aria-hidden="true" /> Import from GitHub
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => { toggleProjectAgent(); }} aria-checked={projectAgent} role="menuitemcheckbox" data-testid="menu-project-agent">
@@ -1672,7 +1693,7 @@ export default function AgentPage() {
                   ["Undo previous version", handleUndo],
                   ["Redo version", handleRedo],
                   ["Project files & review", () => setProjectPanelOpen(true)],
-                  ["Import from GitHub", () => { setGithubImportUrl(""); setGithubImportOpen(true); }],
+                  ["Import from GitHub", () => { resetGithubImportOptions(); setGithubImportUrl(""); setGithubImportOpen(true); }],
                   ["Classic builder", goToCode],
                   ["Open published site", goToWeb],
                   ["Shell", goToShell],
@@ -1817,6 +1838,7 @@ export default function AgentPage() {
             document.querySelector<HTMLTextAreaElement>("[data-testid='input-chat']")?.focus();
           }}
           onPublish={!isFullstack && !staticControlsBlocked ? () => void openPublishFromLatest() : undefined}
+          onExportGithub={!workspaceExportBlocked ? () => setGithubExportOpen(true) : undefined}
         />
       </div>
       {previewOpen && <div role="separator" aria-label="Resize chat and preview panes" aria-orientation="vertical"
@@ -1975,26 +1997,38 @@ export default function AgentPage() {
         open={githubImportOpen}
         mode="import"
         url={githubImportUrl}
+        initialBranch={githubImportBranch}
+        initialSubpath={githubImportSubpath}
+        initialSourceCodeOnly={githubImportSourceCodeOnly}
         selectedImportMode={githubImportMode}
         onImportModeChange={setGithubImportMode}
         conversationId={conversationId}
-        onClose={() => setGithubImportOpen(false)}
-        onImported={() => {
+        onClose={() => { setGithubImportOpen(false); resetGithubImportOptions(); }}
+        onImported={(data) => {
           if (conversationId) {
             qc.invalidateQueries({ queryKey: ["/api/d1/project-files", conversationId] });
           }
           setWorkspacePreviewTarget({ kind: "website" });
           setPreviewOpen(true);
           setWorkspaceMobileView("preview");
-          setProjectPanelOpen(true);
-          toast({ title: "GitHub repository imported", description: "Open Preview and choose Preview index.html to run an imported HTML page." });
+          setProjectPanelOpen(false);
+          const count = data?.summary?.importedCount ?? data?.files?.length;
+          const kindLabel = data?.summary?.projectKindLabel;
+          const skipped = data?.summary?.excludedCount ?? data?.excluded?.length ?? 0;
+          const title = typeof count === "number"
+            ? `Imported ${count} file${count === 1 ? "" : "s"}${kindLabel ? ` (${kindLabel})` : ""}`
+            : "GitHub repository imported";
+          const description = skipped > 0
+            ? `${skipped} file${skipped === 1 ? "" : "s"} skipped automatically. Choose Preview, Browse files, Ask AI, or Export to GitHub in the workspace card.`
+            : "Choose Preview, Browse files, Ask AI, or Export to GitHub in the workspace card.";
+          toast({ title, description });
         }}
         prepareExport={async () => {}}
         prepareImport={async () => {
           if (working) throw new Error("Wait for the current AI response to finish before importing.");
         }}
       />
-      {isFullstack && !exportBlocked && <GithubProjectDialog
+      {(isFullstack || githubExportOpen) && !workspaceExportBlocked && <GithubProjectDialog
         key={`${activeProjectId}-${conversationId}`}
         open={githubExportOpen}
         mode="export"
@@ -2002,7 +2036,7 @@ export default function AgentPage() {
         onClose={() => setGithubExportOpen(false)}
         onImported={() => {}}
         prepareExport={async () => {
-          if (exportBlocked) throw new Error("Verify project metadata, complete setup and open a saved conversation before exporting.");
+          if (workspaceExportBlocked) throw new Error("Verify project metadata, complete setup and open a saved conversation before exporting.");
         }}
       />}
     </div>

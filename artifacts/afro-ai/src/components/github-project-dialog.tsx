@@ -81,25 +81,46 @@ async function request(path: string, body?: unknown) {
   return data;
 }
 
+export interface GithubImportResult {
+  files?: any[];
+  repo?: { owner?: string; name?: string; branch?: string; sha?: string; subpath?: string };
+  summary?: {
+    importedCount?: number;
+    excludedCount?: number;
+    totalBytes?: number;
+    projectKind?: string;
+    projectKindLabel?: string;
+    skippedForBudgetCount?: number;
+    sourceCodeOnly?: boolean;
+  };
+  excluded?: Array<{ path: string; reason: string }>;
+}
+
 interface Props {
   open: boolean;
   mode: "import" | "export";
   url?: string;
+  initialBranch?: string;
+  initialSubpath?: string;
+  initialSourceCodeOnly?: boolean;
   selectedImportMode?: "merge" | "replace";
   onImportModeChange?: (mode: "merge" | "replace") => void;
   conversationId: number | null;
   onClose: () => void;
-  onImported: () => void;
+  onImported: (data?: GithubImportResult) => void;
   prepareExport: () => Promise<void>;
   prepareImport?: () => Promise<void>;
 }
 
-export function GithubProjectDialog({ open, mode, url = "", selectedImportMode = "merge", onImportModeChange, conversationId, onClose, onImported, prepareExport, prepareImport }: Props) {
+export function GithubProjectDialog({
+  open, mode, url = "", initialBranch = "", initialSubpath = "", initialSourceCodeOnly = false,
+  selectedImportMode = "merge", onImportModeChange, conversationId, onClose, onImported, prepareExport, prepareImport,
+}: Props) {
   const [repoUrl, setRepoUrl] = useState(url);
   const [repoName, setRepoName] = useState("");
-  const [branch, setBranch] = useState("");
-  const [subpath, setSubpath] = useState("");
-  const [sourceCodeOnly, setSourceCodeOnly] = useState(false);
+  const [branch, setBranch] = useState(initialBranch);
+  const [subpath, setSubpath] = useState(initialSubpath);
+  const [sourceCodeOnly, setSourceCodeOnly] = useState(initialSourceCodeOnly);
   const [visibility, setVisibility] = useState("private");
   const [message, setMessage] = useState("Update project from Afro AI");
   const [busy, setBusy] = useState(false);
@@ -125,9 +146,9 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
     if (!open) return;
     setRepoUrl(url);
     const parsedInitial = parseGithubImportUrl(url);
-    setBranch(parsedInitial?.branch || "");
-    setSubpath(parsedInitial?.subpath || "");
-    setSourceCodeOnly(false);
+    setBranch(initialBranch || parsedInitial?.branch || "");
+    setSubpath(initialSubpath || parsedInitial?.subpath || "");
+    setSourceCodeOnly(Boolean(initialSourceCodeOnly));
     setReview(null); setImported(null); setResult(""); setError(""); setConfirmed(false); setVisibility("private"); setConnected(false);
     setRepos([]); setRepoSearch(""); setBranches([]);
     request("/api/github/status").then(s => {
@@ -140,7 +161,7 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
           .finally(() => setReposLoading(false));
       }
     }).catch(e => setError(e.message));
-  }, [open, url, mode]);
+  }, [open, url, mode, initialBranch, initialSubpath, initialSourceCodeOnly]);
 
   const loadBranches = (owner: string, repo: string) => {
     setBranches([]);
@@ -232,6 +253,9 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
           window.sessionStorage.setItem("afro_github_import_return", JSON.stringify({
             conversationId,
             repoUrl: mode === "import" ? repoUrl.trim() : "",
+            branch: mode === "import" ? effectiveBranch : branch.trim(),
+            subpath: mode === "import" ? effectiveSubpath : "",
+            sourceCodeOnly: mode === "import" ? sourceCodeOnly : false,
             mode,
             importMode: selectedImportMode,
             returnTo,
@@ -370,7 +394,7 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
             if (effectiveSubpath) payload.subpath = effectiveSubpath;
             if (sourceCodeOnly) payload.sourceCodeOnly = true;
             const data = await request("/api/github/import", payload);
-            setImported(data); onImported();
+            setImported(data); onImported(data);
           })}>{busy ? "Importing…" : "Import project files"}</Button>
         </> : <>
           <Label htmlFor="repo-name">Repository name</Label>

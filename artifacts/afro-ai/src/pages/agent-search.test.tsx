@@ -20,9 +20,14 @@ vi.mock("wouter", () => ({ useLocation: () => ["/chat", vi.fn()], useSearch: () 
 vi.mock("@/components/file-tree-sidebar", () => ({ FileTreeSidebar: () => <div>Project file tree</div> }));
 vi.mock("@/components/fullstack-infrastructure", () => ({ FullstackInfrastructure: () => null }));
 vi.mock("@/components/project-evidence-panel", () => ({ ProjectEvidencePanel: () => <div data-testid="project-evidence">Private visual evidence</div> }));
+const mockProjectFiles = vi.hoisted(() => ({ current: [] as Array<{ path: string; content: string }> }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
-    data: queryKey[0] === "/api/auth/user" ? { firstName: "Test" } : queryKey[2] === "project-proposal" ? null : [],
+    data: queryKey[0] === "/api/auth/user"
+      ? { firstName: "Test" }
+      : queryKey[0] === "/api/d1/project-files"
+        ? mockProjectFiles.current
+        : queryKey[2] === "project-proposal" ? null : [],
     refetch: vi.fn(),
   }),
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
@@ -31,6 +36,7 @@ vi.mock("@tanstack/react-query", () => ({
 import AgentPage from "./agent";
 
 beforeEach(() => {
+  mockProjectFiles.current = [];
   showToast.mockClear();
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
 });
@@ -331,5 +337,28 @@ describe("active /chat Agent search", () => {
     await waitFor(() => expect(screen.queryByTestId("button-stop")).not.toBeInTheDocument());
     expect(screen.queryByText("chat.noResponse")).not.toBeInTheDocument();
     expect(screen.queryByTestId("progress-steps")).not.toBeInTheDocument();
+  });
+
+  it("opens the GitHub export dialog from the workspace card for a non-fullstack imported conversation", async () => {
+    mockProjectFiles.current = [
+      { path: "package.json", content: JSON.stringify({ dependencies: { react: "^18.0.0", vite: "^5.0.0" } }) },
+      { path: "src/App.tsx", content: "export default function App() { return null; }" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/conversations") return Response.json({ id: 52 });
+      if (url === "/api/conversations/52/messages") return new Response(`data: ${JSON.stringify({ content: "Ready to review your repo." })}\n\n`);
+      if (url === "/api/conversations/52") return Response.json({ messages: [{ id: 1, role: "assistant", content: "Ready to review your repo." }] });
+      if (url === "/api/github/status") return Response.json({ connected: true });
+      throw new Error(`Unexpected request ${url}`);
+    }));
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
+    render(<AgentPage />);
+    fireEvent.change(screen.getByTestId("input-prompt"), { target: { value: "Check my imported repo" } });
+    fireEvent.click(screen.getByTestId("button-send"));
+    await waitFor(() => expect(screen.queryByTestId("button-stop")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("button-toggle-preview"));
+    const exportBtn = await screen.findByRole("button", { name: "Export to GitHub" });
+    fireEvent.click(exportBtn);
+    expect(await screen.findByText("Review GitHub export")).toBeInTheDocument();
   });
 });

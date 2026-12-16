@@ -84,6 +84,40 @@ describe("GitHub project workflow", () => {
     expect(screen.getByLabelText(/Source code only/)).toBeChecked();
   });
 
+  it("restores branch, subfolder, and sourceCodeOnly across OAuth return and passes summary to onImported", async () => {
+    const onImported = vi.fn();
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      if (String(url).endsWith("/status")) return reply({ connected: true });
+      if (String(url).endsWith("/repos")) return reply({ repos: [] });
+      return reply({
+        files: [{ path: "src/app.ts" }],
+        repo: { owner: "team", name: "app", branch: "staging", subpath: "apps/web" },
+        summary: { importedCount: 1, excludedCount: 2, projectKindLabel: "React / Vite App" },
+        excluded: [],
+      });
+    });
+    render(
+      <GithubProjectDialog
+        {...props}
+        onImported={onImported}
+        mode="import"
+        url="https://github.com/team/app"
+        initialBranch="staging"
+        initialSubpath="apps/web"
+        initialSourceCodeOnly={true}
+      />,
+    );
+    expect(screen.getByLabelText(/Branch/)).toHaveValue("staging");
+    expect(screen.getByLabelText(/Subfolder/)).toHaveValue("apps/web");
+    expect(screen.getByLabelText(/Source code only/)).toBeChecked();
+    const checkboxes = screen.getAllByRole("checkbox");
+    fireEvent.click(checkboxes[checkboxes.length - 1]);
+    fireEvent.click(screen.getByRole("button", { name: "Import project files" }));
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith(expect.objectContaining({
+      summary: expect.objectContaining({ importedCount: 1, projectKindLabel: "React / Vite App" }),
+    })));
+  });
+
   it("defaults to private, reviews only changed paths, and binds push to reviewed SHA", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
       if (String(url).endsWith("/status")) return reply({ connected: true });

@@ -5,14 +5,13 @@ on:
     branches: [main]
   pull_request:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   verify:
     name: Typecheck, test & build
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-verify-${{ github.ref }}
+      cancel-in-progress: true
     services:
       postgres:
         image: postgres:16
@@ -69,3 +68,58 @@ jobs:
 
       - name: Build
         run: pnpm exec tsx script/build.ts
+
+  deploy:
+    name: Deploy to production VPS
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production-main
+      cancel-in-progress: false
+    steps:
+      - name: Validate VPS deploy secrets
+        id: check_secrets
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+        run: |
+          if [ -z "$DROPLET_HOST" ] && [ -z "$DROPLET_USER" ] && [ -z "$DROPLET_SSH_KEY" ]; then
+            echo "Auto-deploy skipped: DROPLET_HOST, DROPLET_USER, and DROPLET_SSH_KEY secrets are not configured."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          missing=""
+          [ -z "$DROPLET_HOST" ] && missing="$missing DROPLET_HOST"
+          [ -z "$DROPLET_USER" ] && missing="$missing DROPLET_USER"
+          [ -z "$DROPLET_SSH_KEY" ] && missing="$missing DROPLET_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Incomplete VPS deploy secret configuration. Missing:$missing"
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run lock-protected deploy script on VPS
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          DROPLET_SSH_PORT: ${{ secrets.DROPLET_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          PORT="${DROPLET_SSH_PORT:-22}"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$DROPLET_SSH_KEY" > "$HOME/.ssh/id_deploy"
+          chmod 600 "$HOME/.ssh/id_deploy"
+          ssh-keyscan -p "$PORT" -H "$DROPLET_HOST" >> "$HOME/.ssh/known_hosts"
+          chmod 644 "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/id_deploy" \
+            -p "$PORT" \
+            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            "${DROPLET_USER}@${DROPLET_HOST}" \
+            "bash /opt/afro-ai/scripts/deploy.sh"

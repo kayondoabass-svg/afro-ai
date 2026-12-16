@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, Download, FolderOpen, Globe, Image as ImageIcon, Monitor, RefreshCw, Smartphone, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, FolderOpen, GitBranch, Globe, Image as ImageIcon, Monitor, RefreshCw, Smartphone, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export type WorkspacePreviewTarget =
@@ -56,7 +56,7 @@ type PreviewData = {
 };
 
 export function ProjectWorkspacePreview({
-  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange, onOpenFiles, onAskAi, onPublish,
+  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange, onOpenFiles, onAskAi, onPublish, onExportGithub,
 }: {
   conversationId: number | null;
   projectId: number | null;
@@ -68,6 +68,7 @@ export function ProjectWorkspacePreview({
   onOpenFiles?: () => void;
   onAskAi?: (prompt: string) => void;
   onPublish?: () => void;
+  onExportGithub?: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
@@ -191,6 +192,12 @@ export function ProjectWorkspacePreview({
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={onPublish}>
                   <Globe className="h-3.5 w-3.5" />
                   Publish
+                </Button>
+              )}
+              {onExportGithub && (
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={onExportGithub}>
+                  <GitBranch className="h-3.5 w-3.5" />
+                  Export to GitHub
                 </Button>
               )}
             </div>
