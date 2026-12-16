@@ -238,6 +238,7 @@ describe("active /chat Agent search", () => {
       if (url === "/api/conversations/49") return Response.json({ messages: [
         { id: 1, role: "assistant", content: `Here is the page.\n\n\`\`\`html\n${html}\n\`\`\`` },
       ] });
+      if (url === "/api/d1/project-files?conversationId=49") return Response.json([]);
       throw new Error(`Unexpected request ${url}`);
     }));
     Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
@@ -253,7 +254,7 @@ describe("active /chat Agent search", () => {
     expect(within(reply).queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("button-publish-message-db-1")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("button-publish"));
-    expect(screen.getByTestId("publish-dialog")).toHaveTextContent(html);
+    expect(await screen.findByTestId("publish-dialog")).toHaveTextContent(html);
     expect(screen.queryByTitle("Generated website preview")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close publish" }));
     fireEvent.click(within(reply).getByRole("button", { name: "Preview" }));

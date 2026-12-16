@@ -104,7 +104,7 @@ describe("KEYO source-specific download statistics",()=>{
   });
   it("routes actual public archive links through fixed-source tracking",()=>{
     const html=keyoStudioPage();
-    expect(html).toContain(`/api/keyo-studio/outbound/hugging-face?asset=KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
-    expect(html).toContain('/api/keyo-studio/outbound/github');
+    expect(html).toContain(`/api/keyo-studio/outbound/github?asset=KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
+    expect(html).toContain('/api/keyo-studio/outbound/hugging-face');
   });
 });
