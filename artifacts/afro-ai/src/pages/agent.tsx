@@ -252,6 +252,7 @@ export default function AgentPage() {
   const [githubExportOpen, setGithubExportOpen] = useState(false);
   const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [githubImportUrl, setGithubImportUrl] = useState("");
+  const [githubImportMode, setGithubImportMode] = useState<"merge" | "replace">("merge");
   const oauthImportReturnRef = useRef(false);
   useEffect(() => {
     if (oauthImportReturnRef.current) {
@@ -895,7 +896,7 @@ export default function AgentPage() {
 
     // Detect publish/deploy intent → open the publish dialog directly
     // instead of asking the AI for instructions.
-    if (!projectAgent && text && pendingAttachments.length === 0 && isPublishIntent(text)) {
+    if (!isFullstack && text && pendingAttachments.length === 0 && isPublishIntent(text)) {
       const html = latestAssistantHtml();
       if (html) {
         setPublishCode(html);
@@ -911,6 +912,24 @@ export default function AgentPage() {
         return;
       }
       // No saved conversation or website yet — let the AI handle it normally so it can build one.
+    }
+
+    const asksToSeeProject = /\b(can\s+i\s+see|show\s+me|open|view)\b/i.test(text) &&
+      /\b(it|project|files?|source|repo|website|site|app)\b/i.test(text);
+    if (!working && conversationId && pendingAttachments.length === 0 && asksToSeeProject) {
+      const wantsFiles = /\b(files?|source|code)\b/i.test(text);
+      setProjectPanelOpen(wantsFiles);
+      setWorkspacePreviewTarget({ kind: "website" });
+      setPreviewOpen(true);
+      setWorkspaceMobileView(wantsFiles ? "chat" : "preview");
+      toast({
+        title: wantsFiles ? "Project files opened" : "Project preview opened",
+        description: wantsFiles
+          ? "Your files are in Project files & review."
+          : "If this repository has an HTML page, choose Preview index.html to run it.",
+      });
+      void sendMessage(text, [], "chat", false);
+      return;
     }
 
     if (working) {
@@ -1098,13 +1117,17 @@ export default function AgentPage() {
     const status = params.get("github");
     if (status !== "connected" && status !== "error") return;
 
-    let saved: { conversationId?: number; repoUrl?: string; mode?: "import" | "export" } | null = null;
+    const callbackConversationId = Number(params.get("conversationId"));
+    let saved: { conversationId?: number; repoUrl?: string; mode?: "import" | "export"; importMode?: "merge" | "replace" } | null = null;
     try {
       const raw = window.sessionStorage.getItem("afro_github_import_return");
       if (raw) saved = JSON.parse(raw);
       window.sessionStorage.removeItem("afro_github_import_return");
     } catch {
       window.sessionStorage.removeItem("afro_github_import_return");
+    }
+    if (!saved && Number.isSafeInteger(callbackConversationId) && callbackConversationId > 0) {
+      saved = { conversationId: callbackConversationId, mode: "import" };
     }
 
     params.delete("github");
@@ -1126,6 +1149,7 @@ export default function AgentPage() {
         setGithubExportOpen(true);
       } else {
         setGithubImportUrl(typeof saved?.repoUrl === "string" ? saved.repoUrl : "");
+        if (saved?.importMode === "merge" || saved?.importMode === "replace") setGithubImportMode(saved.importMode);
         setGithubImportOpen(true);
       }
     };
@@ -1937,6 +1961,8 @@ export default function AgentPage() {
         open={githubImportOpen}
         mode="import"
         url={githubImportUrl}
+        selectedImportMode={githubImportMode}
+        onImportModeChange={setGithubImportMode}
         conversationId={conversationId}
         onClose={() => setGithubImportOpen(false)}
         onImported={() => {
@@ -1991,14 +2017,17 @@ function isFullstackPublishIntent(text: string): boolean {
 // ---------- Sub-components ----------
 
 function renderInline(text: string): React.ReactNode {
-  const regex = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  const regex = /(\*\*[^*\n]+\*\*|`[^`\n]+`|_(?=\S)[^_\n]*?\S_)/g;
   const parts = text.split(regex);
   return parts.map((p, i) => {
     if (p.startsWith("**") && p.endsWith("**")) {
       return <strong key={i} className="text-zinc-100 font-semibold">{p.slice(2, -2)}</strong>;
     }
     if (p.startsWith("`") && p.endsWith("`")) {
-      return <code key={i} className="px-1 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[0.8em] font-mono text-violet-300">{p.slice(1, -1)}</code>;
+      return <code key={i} className="inline px-1 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[0.8em] font-mono text-violet-300">{p.slice(1, -1)}</code>;
+    }
+    if (p.startsWith("_") && p.endsWith("_")) {
+      return <em key={i} className="italic text-zinc-300">{p.slice(1, -1)}</em>;
     }
     return p;
   });

@@ -67,6 +67,21 @@ it("previews generated conversation HTML without requiring a separate project", 
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("offers an explicit isolated preview for an imported index.html", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({
+    ok: true,
+    json: async () => [{ path: "index.html", content: "<main>Imported site</main>" }],
+  })));
+  renderPreview({ projectId: null });
+  const previewButton = await screen.findByRole("button", { name: "Preview index.html" });
+  expect(document.querySelector("iframe")).toBeNull();
+  fireEvent.click(previewButton);
+  const frame = screen.getByTitle("Imported HTML preview: index.html");
+  expect(frame).toHaveAttribute("srcdoc", "<main>Imported site</main>");
+  expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
+  expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+});
+
 it("does not bypass blocked project metadata using conversation HTML", () => {
   vi.stubGlobal("fetch", vi.fn());
   renderPreview({ blocked: true, conversationHtml: "<main>Not authorized yet</main>" });

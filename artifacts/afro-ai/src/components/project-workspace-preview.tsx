@@ -50,7 +50,7 @@ export function ProjectWorkspacePreview({
   });
   const conversationFiles = useQuery<ConversationFile[]>({
     queryKey: ["/api/d1/project-files", conversationId],
-    enabled: !projectId && !!conversationId && target?.kind === "website",
+    enabled: !!conversationId && target?.kind === "website" && (!projectId || (website.isSuccess && !website.data?.hasContent)),
     queryFn: async () => {
       const response = await fetch(`/api/d1/project-files?conversationId=${conversationId}`, { credentials: "include" });
       if (!response.ok) throw new Error("Could not load imported project files");
@@ -86,12 +86,12 @@ export function ProjectWorkspacePreview({
         </div>
       </div>
       <div className="flex shrink-0 gap-1">
-        <Button size="icon" variant="ghost" aria-label="Show website preview" title="Website" disabled={(!projectId && !conversationHtml) || projectType === "fullstack" || blocked} className="h-8 w-8 text-zinc-400" onClick={() => onTargetChange({ kind: "website" })}><Monitor className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" aria-label="Show website preview" title="Website" disabled={(!projectId && !conversationHtml && !conversationId) || projectType === "fullstack" || blocked} className="h-8 w-8 text-zinc-400" onClick={() => onTargetChange({ kind: "website" })}><Monitor className="h-4 w-4" /></Button>
         {target?.kind === "website" && projectId && <Button size="icon" variant="ghost" aria-label="Refresh website preview" title="Refresh preview" className="h-8 w-8 text-zinc-400" onClick={() => void website.refetch()}><RefreshCw className="h-3.5 w-3.5" /></Button>}
         {imageSrc && <a href={imageSrc} target="_blank" rel="noreferrer" aria-label="Open full-size private image" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-white"><ArrowUpRight className="h-4 w-4" /></a>}
       </div>
     </header>
-    {target?.kind === "website" && (projectId || conversationHtml) && projectType !== "fullstack" && !blocked && <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
+    {(target?.kind === "website" || target?.kind === "imported-html") && (projectId || conversationHtml || conversationId) && projectType !== "fullstack" && !blocked && <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
       <div role="group" aria-label="Preview viewport" className="flex rounded-lg bg-zinc-950/50 p-1">
         <button type="button" aria-pressed={viewport === "desktop"} onClick={() => setViewport("desktop")} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${viewport === "desktop" ? "bg-zinc-700 text-white" : "text-zinc-400"}`}><Monitor className="h-3.5 w-3.5" />Desktop</button>
         <button type="button" aria-pressed={viewport === "mobile"} onClick={() => setViewport("mobile")} className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${viewport === "mobile" ? "bg-zinc-700 text-white" : "text-zinc-400"}`}><Smartphone className="h-3.5 w-3.5" />Mobile</button>
@@ -104,14 +104,14 @@ export function ProjectWorkspacePreview({
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">This source-only full-stack project has no runtime preview. Its source files remain available for review and export.</p>
       </div>}
       {target?.kind === "website" && blocked && projectType !== "fullstack" && <div role="status" className="mx-auto mt-12 max-w-sm rounded-xl border border-amber-700/40 bg-amber-950/20 p-5 text-center"><AlertTriangle className="mx-auto h-5 w-5 text-amber-300" /><h3 className="mt-3 text-sm font-semibold text-zinc-100">Preview paused</h3><p className="mt-2 text-xs leading-relaxed text-zinc-400">Project metadata or setup must be verified before its website preview can be loaded.</p></div>}
-      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !projectId && !conversationHtml && !conversationFiles.isPending && !importedHtml && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
-      {target?.kind === "website" && !projectId && !conversationHtml && importedHtml && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-violet-700/40 bg-violet-950/20 p-5 text-center">
+      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !conversationFiles.isPending && !importedHtml && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
+      {target?.kind === "website" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && importedHtml && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-violet-700/40 bg-violet-950/20 p-5 text-center">
         <Monitor className="mx-auto h-5 w-5 text-violet-300" />
         <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported website source found</h3>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">Previewing runs this HTML in an isolated browser frame. Local files and build steps may not be available.</p>
         <Button className="mt-3" size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>Preview {importedHtml.path}</Button>
       </div>}
-      {target?.kind === "website" && !projectId && !conversationHtml && conversationFiles.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200">
+      {target?.kind === "website" && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && conversationFiles.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200">
         Could not check imported files for an HTML page. Open Project files &amp; review and refresh the file list.
       </div>}
       {target?.kind === "website" && projectType !== "fullstack" && !blocked && projectId && website.isPending && <div role="status" aria-label="Loading website preview" className="mx-auto mt-8 max-w-xl space-y-3"><div className="h-56 animate-pulse rounded-lg bg-zinc-800" /><div className="h-4 w-2/3 animate-pulse rounded bg-zinc-800" /><div className="h-4 w-1/2 animate-pulse rounded bg-zinc-800" /></div>}

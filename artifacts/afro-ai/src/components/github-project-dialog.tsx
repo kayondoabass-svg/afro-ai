@@ -41,6 +41,8 @@ interface Props {
   open: boolean;
   mode: "import" | "export";
   url?: string;
+  selectedImportMode?: "merge" | "replace";
+  onImportModeChange?: (mode: "merge" | "replace") => void;
   conversationId: number | null;
   onClose: () => void;
   onImported: () => void;
@@ -48,12 +50,11 @@ interface Props {
   prepareImport?: () => Promise<void>;
 }
 
-export function GithubProjectDialog({ open, mode, url = "", conversationId, onClose, onImported, prepareExport, prepareImport }: Props) {
+export function GithubProjectDialog({ open, mode, url = "", selectedImportMode = "merge", onImportModeChange, conversationId, onClose, onImported, prepareExport, prepareImport }: Props) {
   const [repoUrl, setRepoUrl] = useState(url);
   const [repoName, setRepoName] = useState("");
   const [branch, setBranch] = useState("");
   const [visibility, setVisibility] = useState("private");
-  const [importMode, setImportMode] = useState("merge");
   const [message, setMessage] = useState("Update project from Afro AI");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -89,6 +90,8 @@ export function GithubProjectDialog({ open, mode, url = "", conversationId, onCl
             conversationId,
             repoUrl: mode === "import" ? repoUrl.trim() : "",
             mode,
+            importMode: selectedImportMode,
+            returnTo: window.location.pathname + window.location.search,
           }));
         } catch {
           setError("This browser could not save the GitHub return state. Allow session storage and try again.");
@@ -97,17 +100,17 @@ export function GithubProjectDialog({ open, mode, url = "", conversationId, onCl
         window.location.href = `/api/github/connect?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`;
       }}>Connect GitHub with OAuth</Button>}
       {!imported && !result && <fieldset disabled={busy} className="space-y-3">
-         {mode === "import" ? <><Label htmlFor="repo-url">Repository root URL (not /tree or /blob)</Label><Input id="repo-url" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository" />
-          <Label htmlFor="import-mode">Existing project files</Label><select id="import-mode" className="w-full bg-background border rounded p-2" value={importMode} onChange={e => { setImportMode(e.target.value); setConfirmed(false); }}>
+          {mode === "import" ? <><Label htmlFor="repo-url">Repository root URL (not /tree or /blob)</Label><Input id="repo-url" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository" />
+           <Label htmlFor="import-mode">Existing project files</Label><select id="import-mode" className="w-full bg-background border rounded p-2" value={selectedImportMode} onChange={e => { const next = e.target.value as "merge" | "replace"; onImportModeChange?.(next); setConfirmed(false); }}>
             <option value="merge">Merge (matching paths are overwritten)</option><option value="replace">Replace all project files</option>
           </select></> : <><Label htmlFor="repo-name">Repository name</Label><Input id="repo-name" value={repoName} onChange={e => { setRepoName(e.target.value); invalidate(); }} />
           <Label htmlFor="repo-visibility">Visibility for new repository</Label><select id="repo-visibility" className="w-full bg-background border rounded p-2" value={visibility} onChange={e => { setVisibility(e.target.value); invalidate(); }}><option value="private">Private</option><option value="public">Public — anyone can read these files</option></select></>}
         <Label htmlFor="repo-branch">Branch (optional; repository default)</Label><Input id="repo-branch" value={branch} onChange={e => { setBranch(e.target.value); invalidate(); }} />
         {mode === "import" ? <>
-          <label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm {importMode === "replace" ? "replacing all existing project files" : "merging and overwriting matching paths"}.</label>
+          <label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I confirm {selectedImportMode === "replace" ? "replacing all existing project files" : "merging and overwriting matching paths"}.</label>
            <Button disabled={!conversationId || !validImportUrl || !confirmed || busy} onClick={() => perform(async () => {
             await prepareImport?.();
-            const data = await request("/api/github/import", { conversationId, url: repoUrl.trim(), branch: branch.trim() || undefined, mode: importMode });
+            const data = await request("/api/github/import", { conversationId, url: repoUrl.trim(), branch: branch.trim() || undefined, mode: selectedImportMode });
             setImported(data); onImported();
           })}>{busy ? "Importing…" : "Import project files"}</Button>
         </> : <>
