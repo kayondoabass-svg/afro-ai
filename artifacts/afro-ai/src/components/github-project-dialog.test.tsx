@@ -46,7 +46,7 @@ describe("GitHub project workflow", () => {
       ? reply({ connected: true })
       : reply({ files: [{ path: "assets/logo.png", language: "binary", encoding: "base64", content: "AP8B" }, { path: "index.html", language: "html", content: "hi" }], repo: { owner: "team", name: "app", branch: "main" }, excluded: [{ path: "large.psd", reason: "Unsupported binary file" }] }));
     render(<GithubProjectDialog {...props} mode="import" url="https://github.com/team/app" />);
-    expect(screen.getByText(/1 MB per file and 5 MB per project/)).toHaveTextContent("Git LFS objects are not imported or exported");
+    expect(screen.getByText(/2 MB per file, 15 MB per project, and 500 files/)).toHaveTextContent("Git LFS objects are not imported or exported");
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Import project files" }));
     expect(await screen.findByText(/assets\/logo.png/)).toHaveTextContent("binary asset");

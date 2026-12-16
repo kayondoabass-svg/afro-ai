@@ -70,9 +70,9 @@ describe("project file policy", () => {
   });
   it("rejects duplicates and excessive counts and UTF-8 bytes", () => {
     expect(() => validateProjectFiles([file("A.ts"), file("a.ts")])).toThrow("duplicate");
-    expect(() => validateProjectFiles(Array(201).fill(file()))).toThrow("count");
-    expect(() => validateProjectFiles([file("a.ts", "é".repeat(500001))])).toThrow("byte");
-    expect(() => validateProjectFiles(Array.from({ length: 6 }, (_, i) =>
+    expect(() => validateProjectFiles(Array(PROJECT_FILE_LIMITS.count + 1).fill(file()))).toThrow("count");
+    expect(() => validateProjectFiles([file("a.ts", "é".repeat(Math.floor(PROJECT_FILE_LIMITS.fileBytes / 2) + 1))])).toThrow("byte");
+    expect(() => validateProjectFiles(Array.from({ length: Math.floor(PROJECT_FILE_LIMITS.totalBytes / PROJECT_FILE_LIMITS.fileBytes) + 1 }, (_, i) =>
       file(`${i}.ts`, "x".repeat(PROJECT_FILE_LIMITS.fileBytes))))).toThrow("byte");
   });
   it("rejects high-confidence secrets without disclosing values", () => {
@@ -106,7 +106,7 @@ describe("project file policy", () => {
     expect(() => validateProjectFiles([file("app.exe", "MZfake")])).toThrow();
     expect(() => validateProjectFiles([file(".gitattributes", "*.png filter=lfs diff=lfs merge=lfs -text")])).toThrow("LFS");
     expect(() => validateProjectFiles([file("image.png", "version https://git-lfs.github.com/spec/v1")])).toThrow();
-    const large = Buffer.concat([Buffer.from(png().content, "base64"), Buffer.alloc(1_000_000)]).toString("base64");
+    const large = Buffer.concat([Buffer.from(png().content, "base64"), Buffer.alloc(PROJECT_FILE_LIMITS.fileBytes)]).toString("base64");
     expect(() => validateProjectFiles([{ ...png(), content: large }])).toThrow("binary");
   });
   it("accepts real ICO directory ordering, checks every image entry, and bounds font tables", () => {

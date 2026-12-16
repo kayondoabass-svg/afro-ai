@@ -10,7 +10,7 @@ export interface GithubImportIntent {
 
 export const GITHUB_CHAT_CAPABILITY_NOTE = [
   "- GitHub import: Afro AI CAN pull and import files from a public or OAuth-connected GitHub repository root URL (https://github.com/owner/repo, not /tree or /blob) into the active project conversation.",
-  "- Import supports merge (overwrite matching paths) or replace (replace all project files), up to 1 MB per file, 5 MB per project, and 200 files, including supported image/font binaries. Git LFS pointers and blocked paths are excluded.",
+  "- Import supports merge (overwrite matching paths) or replace (replace all project files), up to 2 MB per file, 15 MB per project, and 500 files, including supported image/font binaries. Generated directories, Git LFS pointers, and blocked paths are excluded.",
   "- Importing loads files into the workspace for viewing, editing, and exporting back to GitHub; it does not automatically run imported code or deploy to a VPS.",
   "- Never tell a user Afro AI cannot pull or import a project from GitHub. Guide them to open and confirm the Import GitHub project dialog.",
 ].join("\n");
@@ -85,7 +85,7 @@ export function buildGithubImportAssistantReply(repoUrl: string | null): string 
       "2. Choose **Merge** (overwrite matching paths) or **Replace** (replace all project files) and an optional branch.",
       "3. Check the confirmation box and click **Import project files**.",
       "",
-      "_Limits: up to 1 MB per file, 5 MB per project, 200 files (text + safe image/font binaries; Git LFS pointers are excluded). Importing loads files for editing and does not execute code._",
+      "_Limits: up to 2 MB per file, 15 MB per project, 500 files (text + safe image/font binaries; generated folders and Git LFS pointers are excluded). Importing loads files for editing and does not execute code._",
     ].join("\n");
   }
 
@@ -97,6 +97,6 @@ export function buildGithubImportAssistantReply(repoUrl: string | null): string 
     "2. Click **Connect GitHub with OAuth** if the repository is private or not yet connected.",
     "3. Choose **Merge** or **Replace**, confirm, and click **Import project files**.",
     "",
-    "_Limits: up to 1 MB per file, 5 MB per project, 200 files (Git LFS pointers excluded). Importing saves the files into your project for viewing, editing, and exporting back to GitHub — it does not automatically run imported code._",
+    "_Limits: up to 2 MB per file, 15 MB per project, 500 files (generated folders and Git LFS pointers excluded). Importing saves the files into your project for viewing, editing, and exporting back to GitHub — it does not automatically run imported code._",
   ].join("\n");
 }

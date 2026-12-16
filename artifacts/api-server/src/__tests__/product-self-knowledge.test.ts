@@ -103,7 +103,7 @@ describe("trusted product context", () => {
     expect(unavailable).toContain("5 MB");
     expect(unavailable).toContain("first two minutes");
     expect(unavailable).toContain("BOTH a configured provider and the media storage migration");
-    expect(unavailable).toContain("200 files");
+    expect(unavailable).toContain("500 files");
     expect(unavailable).toContain("legacy founder console /d1");
     process.env.HF_TOKEN = "private-token";
     process.env.AFRO_AI_BASE_URL = "https://private.example/v1";

@@ -5999,11 +5999,29 @@ Authorization: Bearer YOUR_API_KEY</pre>
     return res.status(failure.status).json({ error: failure.error });
   };
 
+  const githubTransferHits = new Map<string, number[]>();
+  const GITHUB_TRANSFER_WINDOW_MS = 60 * 60 * 1000;
+  const GITHUB_TRANSFER_MAX_PER_HOUR = 20;
+  const checkGithubTransferLimit = (userId: string): boolean => {
+    const now = Date.now();
+    const recent = (githubTransferHits.get(userId) || []).filter(ts => now - ts < GITHUB_TRANSFER_WINDOW_MS);
+    if (recent.length >= GITHUB_TRANSFER_MAX_PER_HOUR) {
+      githubTransferHits.set(userId, recent);
+      return false;
+    }
+    recent.push(now);
+    githubTransferHits.set(userId, recent);
+    return true;
+  };
+
   app.post("/api/github/import", isAuthenticated, async (req: any, res) => {
     try {
       const { conversationId, url, branch, mode } = req.body || {};
       if (mode !== "merge" && mode !== "replace") return res.status(400).json({ error: "mode must be merge or replace" });
       const userId = req.user.claims.sub;
+      if (!checkGithubTransferLimit(userId)) {
+        return res.status(429).json({ error: "Too many GitHub import or export requests. Please wait before trying again." });
+      }
       await githubProjectFiles.assertProjectFileOwnership(userId, conversationId);
       const result = await github.importGithubProject({ userId, url, branch });
       const files = await githubProjectFiles.saveProjectFiles(userId, conversationId, result.files, mode);
@@ -6015,6 +6033,9 @@ Authorization: Bearer YOUR_API_KEY</pre>
     try {
       const { conversationId, repoName, branch, visibility } = req.body || {};
       const userId = req.user.claims.sub;
+      if (!checkGithubTransferLimit(userId)) {
+        return res.status(429).json({ error: "Too many GitHub import or export requests. Please wait before trying again." });
+      }
       const files = await githubProjectFiles.listProjectFiles(userId, conversationId);
       res.json(await github.previewGithubExport({ userId, repoName, branch, visibility, files }));
     } catch (error) { githubFailure(res, error); }
@@ -6024,6 +6045,9 @@ Authorization: Bearer YOUR_API_KEY</pre>
     try {
       const { conversationId, repoName, branch, visibility, message, expectedSha } = req.body || {};
       const userId = req.user.claims.sub;
+      if (!checkGithubTransferLimit(userId)) {
+        return res.status(429).json({ error: "Too many GitHub import or export requests. Please wait before trying again." });
+      }
       if (typeof branch !== "string") return res.status(400).json({ error: "branch from preview is required" });
       const files = await githubProjectFiles.listProjectFiles(userId, conversationId);
       res.json(await github.exportGithubProject({ userId, repoName, branch, visibility, files, message, expectedSha }));

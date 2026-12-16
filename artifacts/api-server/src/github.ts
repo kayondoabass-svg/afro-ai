@@ -305,8 +305,25 @@ export function githubErrorResponse(error: unknown): { status: number; error: st
 }
 
 const MAX_FILES = PROJECT_FILE_LIMITS.count;
-const MAX_FILE_BYTES = 1_000_000;
-const MAX_TOTAL_BYTES = 5_000_000;
+const MAX_FILE_BYTES = PROJECT_FILE_LIMITS.fileBytes;
+const MAX_TOTAL_BYTES = PROJECT_FILE_LIMITS.totalBytes;
+const MAX_LOCKFILE_BYTES = 500_000;
+
+const IGNORED_DIRECTORY_RE = /(^|\/)(?:\.git|node_modules|vendor|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|coverage|out|target|__pycache__|\.venv|venv|\.gradle|\.idea)(\/|$)/i;
+const UNSUPPORTED_BINARY_RE = /\.(?:pdf|zip|gz|tar|tgz|7z|rar|mp[34]|mov|avi|mkv|wav|flac|exe|dll|so|dylib|jar|apk|ipa|dmg|sqlite|db|wasm|psd|ai|sketch|bin|pyc|o|a|map)$/i;
+const LOCKFILE_RE = /(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/i;
+
+function formatBytesMb(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function summarizeLargestPaths(sized: Array<{ path: string; bytes: number }>): string {
+  return [...sized]
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 5)
+    .map(item => `${item.path} (${formatBytesMb(item.bytes)})`)
+    .join(", ");
+}
 
 /** Defense in depth for legacy HTML push as well as full project export. */
 export function assertSafeGithubFiles(files: Array<{ path: string; content: string; encoding?: "base64"; name?: string; language?: string }>): void {
@@ -392,9 +409,9 @@ export async function importGithubProject(opts: { userId: string; url: string; b
   const { data: tree } = await api.git.getTree({ owner, repo, tree_sha: commit.tree.sha, recursive: "1" });
   if (tree.truncated || tree.tree.length > 5000) throw new GithubProjectError(413, "Repository tree is too large; import was not saved.");
   const files: ProjectFile[] = [];
+  const sizedFiles: Array<{ path: string; bytes: number }> = [];
   const excluded: Array<{ path: string; reason: string }> = [];
   let total = 0;
-  let blobCount = 0;
   for (const entry of tree.tree) {
     if (entry.type === "tree") continue;
     const path = entry.path;
@@ -402,22 +419,31 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     if (entry.type === "commit" || entry.mode === "160000") reason = "Submodule is not imported";
     else if (entry.mode === "120000") reason = "Symbolic link is not imported";
     else if (entry.type !== "blob") reason = "Unsupported tree entry";
-    else if (/(^|\/)(?:\.git|node_modules|vendor|dist|build)(\/|$)/i.test(path)) reason = "Dependency or generated directory";
-    else if (/\.(?:pdf|zip|gz|mp[34]|exe|dll|sqlite|wasm)$/i.test(path)) reason = "Unsupported binary file";
-    else if (entry.size > MAX_FILE_BYTES) reason = "File exceeds 1 MB limit";
+    else if (IGNORED_DIRECTORY_RE.test(path)) reason = "Dependency or generated directory";
+    else if (UNSUPPORTED_BINARY_RE.test(path)) reason = "Unsupported binary or generated file";
+    else if (LOCKFILE_RE.test(path) && (entry.size ?? 0) > MAX_LOCKFILE_BYTES) reason = "Large lockfile excluded (> 500 KB)";
+    else if ((entry.size ?? 0) > MAX_FILE_BYTES) reason = `File exceeds ${Math.round(MAX_FILE_BYTES / 1_000_000)} MB limit`;
     if (reason) { excluded.push({ path, reason }); continue; }
-    if (++blobCount > MAX_FILES) throw new GithubProjectError(413, `Repository exceeds ${MAX_FILES} supported files; import was not saved.`);
     const { data: blob } = await api.git.getBlob({ owner, repo, file_sha: entry.sha });
     if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new GithubProjectError(502, "Unsupported GitHub blob encoding; import was not saved.");
-    if (blob.content.length > MAX_FILE_BYTES * 2) throw new GithubProjectError(413, "Repository exceeds transfer size limits; import was not saved.");
+    if (blob.content.length > Math.ceil(MAX_FILE_BYTES / 3) * 4 + 1024) {
+      excluded.push({ path, reason: `File exceeds ${Math.round(MAX_FILE_BYTES / 1_000_000)} MB limit` });
+      continue;
+    }
     const encoded = blob.content.replace(/\s/g, "");
     if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
       throw new GithubProjectError(502, "Invalid GitHub blob encoding; import was not saved.");
     }
     const buffer = Buffer.from(encoded, "base64");
     if (buffer.toString("base64") !== encoded) throw new GithubProjectError(502, "Invalid GitHub blob encoding; import was not saved.");
-    total += buffer.length;
-    if (total > MAX_TOTAL_BYTES || buffer.length > MAX_FILE_BYTES) throw new GithubProjectError(413, "Repository exceeds transfer size limits; import was not saved.");
+    if (buffer.length > MAX_FILE_BYTES) {
+      excluded.push({ path, reason: `File exceeds ${Math.round(MAX_FILE_BYTES / 1_000_000)} MB limit` });
+      continue;
+    }
+    if (LOCKFILE_RE.test(path) && buffer.length > MAX_LOCKFILE_BYTES) {
+      excluded.push({ path, reason: "Large lockfile excluded (> 500 KB)" });
+      continue;
+    }
     // Pointer detection precedes extension-based binary handling: an image.png
     // containing an LFS pointer must never be treated as the image itself.
     if (buffer.toString("utf8", 0, 64).startsWith("version https://git-lfs.github.com/spec/v1")) {
@@ -441,7 +467,18 @@ export async function importGithubProject(opts: { userId: string; url: string; b
         ? "Git LFS tracking attributes are unsupported" : "Sensitive content or unsafe project file excluded";
       excluded.push({ path: /^[A-Za-z0-9_./@()+ -]{1,240}$/.test(path) ? path : "[redacted path]", reason }); continue;
     }
+    const nextCount = files.length + 1;
+    const nextTotal = total + buffer.length;
+    if (nextCount > MAX_FILES) {
+      throw new GithubProjectError(413, `Repository exceeds ${MAX_FILES} supported files; import was not saved. Largest files: ${summarizeLargestPaths([...sizedFiles, { path, bytes: buffer.length }])}.`);
+    }
+    if (nextTotal > MAX_TOTAL_BYTES) {
+      const largest = summarizeLargestPaths([...sizedFiles, { path, bytes: buffer.length }]);
+      throw new GithubProjectError(413, `Repository exceeds the ${Math.round(MAX_TOTAL_BYTES / 1_000_000)} MB transfer limit (${formatBytesMb(nextTotal)} across ${nextCount} files; largest: ${largest}); import was not saved.`);
+    }
+    total = nextTotal;
     files.push(candidate);
+    sizedFiles.push({ path, bytes: buffer.length });
   }
   if (!files.length) throw new GithubProjectError(400, "Repository contains no supported, safe files.");
   validateProjectFiles(files);
@@ -468,6 +505,9 @@ async function exportContext(opts: ExportOptions) {
   try { repository = (await api.repos.get({ owner, repo })).data; }
   catch (error: any) { if (error.status !== 404) throw error; }
   if (repository && repository.owner.login.toLowerCase() !== owner.toLowerCase()) throw new GithubProjectError(403, "Only repositories owned by your connected account can be exported.");
+  if (repository && repository.permissions && repository.permissions.push === false) {
+    throw new GithubProjectError(403, "Your connected GitHub account does not have push permission for this repository.");
+  }
   const branch = branchName(opts.branch ?? repository?.default_branch ?? "main");
   let baseSha: string | null = null;
   let baseTree: string | undefined;

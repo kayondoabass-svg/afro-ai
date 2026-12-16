@@ -6,7 +6,7 @@ export interface ProjectFile {
   encoding?: "base64";
 }
 
-export const PROJECT_FILE_LIMITS = { count: 200, fileBytes: 1_000_000, totalBytes: 5_000_000, pathBytes: 240 };
+export const PROJECT_FILE_LIMITS = { count: 500, fileBytes: 2_000_000, totalBytes: 15_000_000, pathBytes: 240 };
 
 export class ProjectFileError extends Error {
   constructor(public status: number, reason: string, path = "[project]") {

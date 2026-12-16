@@ -79,7 +79,7 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
   return <Dialog open={open} onOpenChange={v => { if (!v && !busy) onClose(); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
       <DialogHeader><DialogTitle>{mode === "import" ? "Import GitHub project" : "Review GitHub export"}</DialogTitle>
-        <DialogDescription>Safe images and fonts are supported as binary assets alongside text files (up to 1 MB per file and 5 MB per project). Git LFS pointers are excluded; Git LFS objects are not imported or exported. Blocked paths are excluded. Importing does not run code.</DialogDescription>
+        <DialogDescription>Safe images and fonts are supported as binary assets alongside text files (up to 2 MB per file, 15 MB per project, and 500 files). Git LFS pointers are excluded; Git LFS objects are not imported or exported. Generated folders and blocked paths are excluded. Importing does not run code.</DialogDescription>
       </DialogHeader>
       {mode === "export" && <p role="note" className="rounded-md border border-primary/25 bg-primary/5 p-3 text-sm">{FULLSTACK_EXPORT_NOTICE}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

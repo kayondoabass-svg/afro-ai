@@ -204,4 +204,51 @@ describe("GitHub project transfers (mock APIs only)", () => {
     expect(githubErrorResponse({ status: 500, message: "token=secret", request: { headers: { authorization: "secret" } } }))
       .toEqual({ status: 502, error: "GitHub operation failed. Please retry." });
   });
+  it("skips generated directories, source maps, large lockfiles, and unsupported binaries before fetching blobs", async () => {
+    const entries = [
+      { path: "src/app.ts", sha: "keep", type: "blob", mode: "100644", size: 22 },
+      { path: ".next/server/app.js", sha: "next", type: "blob", mode: "100644", size: 5000 },
+      { path: "coverage/lcov.info", sha: "cov", type: "blob", mode: "100644", size: 5000 },
+      { path: "public/app.js.map", sha: "map", type: "blob", mode: "100644", size: 9000 },
+      { path: "package-lock.json", sha: "lock", type: "blob", mode: "100644", size: 750_000 },
+      { path: "assets/demo.mov", sha: "mov", type: "blob", mode: "100644", size: 800_000 },
+    ];
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockResolvedValue({ data: { encoding: "base64", content: Buffer.from(file.content).toString("base64") } });
+    const result = await importGithubProject({ userId: "u1", url: "https://github.com/real-owner/app" });
+    expect(result.files).toEqual([file]);
+    expect(result.excluded).toHaveLength(5);
+    expect(mock.api.git.getBlob).toHaveBeenCalledTimes(1);
+    expect(mock.api.git.getBlob).toHaveBeenCalledWith(expect.objectContaining({ file_sha: "keep" }));
+  });
+  it("does not count excluded or oversized files against the 15 MB project byte budget", async () => {
+    const bigExcluded = Buffer.alloc(1_900_000, 0).toString("base64");
+    const entries = Array.from({ length: 10 }, (_, idx) => ({
+      path: `bin/blob-${idx}.dat`, sha: `bin-${idx}`, type: "blob", mode: "100644", size: 1_900_000,
+    }));
+    entries.push({ path: "src/app.ts", sha: "keep", type: "blob", mode: "100644", size: 22 });
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockImplementation(async ({ file_sha }) => ({
+      data: { encoding: "base64", content: file_sha === "keep" ? Buffer.from(file.content).toString("base64") : bigExcluded },
+    }));
+    const result = await importGithubProject({ userId: "u1", url: "https://github.com/real-owner/app" });
+    expect(result.files).toEqual([file]);
+    expect(result.excluded).toHaveLength(10);
+  });
+  it("reports measured size and largest files when accepted files exceed 15 MB", async () => {
+    const chunk = Buffer.from("a".repeat(1_900_000)).toString("base64");
+    const entries = Array.from({ length: 9 }, (_, idx) => ({
+      path: `src/chunk-${idx}.txt`, sha: `c-${idx}`, type: "blob", mode: "100644", size: 1_900_000,
+    }));
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockResolvedValue({ data: { encoding: "base64", content: chunk } });
+    await expect(importGithubProject({ userId: "u1", url: "https://github.com/real-owner/app" }))
+      .rejects.toThrow(/15 MB transfer limit.*largest:.*src\/chunk-0\.txt/);
+  });
+  it("blocks export preview when GitHub reports push permission is false", async () => {
+    mock.api.repos.get.mockResolvedValue({
+      data: { owner: { login: "real-owner" }, default_branch: "main", permissions: { push: false } },
+    });
+    await expect(previewGithubExport(opts)).rejects.toMatchObject({ status: 403 });
+  });
 });
