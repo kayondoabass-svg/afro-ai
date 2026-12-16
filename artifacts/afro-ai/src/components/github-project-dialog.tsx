@@ -85,19 +85,26 @@ export function GithubProjectDialog({ open, mode, url = "", selectedImportMode =
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!conversationId && <p role="alert">Create or open a conversation first.</p>}
       {!connected && <Button variant="outline" onClick={() => {
+        const returnParams = new URLSearchParams(window.location.search);
+        returnParams.delete("github");
+        returnParams.delete("reason");
+        if (conversationId && !returnParams.get("conversationId") && !returnParams.get("conversation")) {
+          returnParams.set("conversationId", String(conversationId));
+        }
+        const returnQuery = returnParams.toString();
+        const returnTo = window.location.pathname + (returnQuery ? `?${returnQuery}` : "");
         try {
           window.sessionStorage.setItem("afro_github_import_return", JSON.stringify({
             conversationId,
             repoUrl: mode === "import" ? repoUrl.trim() : "",
             mode,
             importMode: selectedImportMode,
-            returnTo: window.location.pathname + window.location.search,
+            returnTo,
           }));
         } catch {
-          setError("This browser could not save the GitHub return state. Allow session storage and try again.");
-          return;
+          // Best-effort: returnTo still preserves conversationId in the URL.
         }
-        window.location.href = `/api/github/connect?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        window.location.href = `/api/github/connect?returnTo=${encodeURIComponent(returnTo)}`;
       }}>Connect GitHub with OAuth</Button>}
       {!imported && !result && <fieldset disabled={busy} className="space-y-3">
           {mode === "import" ? <><Label htmlFor="repo-url">Repository root URL (not /tree or /blob)</Label><Input id="repo-url" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository" />

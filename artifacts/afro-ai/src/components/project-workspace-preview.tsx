@@ -23,7 +23,7 @@ type PreviewData = {
 };
 
 export function ProjectWorkspacePreview({
-  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange,
+  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange, onOpenFiles,
 }: {
   conversationId: number | null;
   projectId: number | null;
@@ -32,6 +32,7 @@ export function ProjectWorkspacePreview({
   conversationHtml?: string | null;
   target: WorkspacePreviewTarget;
   onTargetChange: (target: WorkspacePreviewTarget) => void;
+  onOpenFiles?: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
@@ -50,7 +51,7 @@ export function ProjectWorkspacePreview({
   });
   const conversationFiles = useQuery<ConversationFile[]>({
     queryKey: ["/api/d1/project-files", conversationId],
-    enabled: !!conversationId && target?.kind === "website" && (!projectId || (website.isSuccess && !website.data?.hasContent)),
+    enabled: !!conversationId && !blocked && projectType !== "fullstack" && !conversationHtml && target?.kind === "website" && (!projectId || (website.isSuccess && !website.data?.hasContent)),
     queryFn: async () => {
       const response = await fetch(`/api/d1/project-files?conversationId=${conversationId}`, { credentials: "include" });
       if (!response.ok) throw new Error("Could not load imported project files");
@@ -104,12 +105,21 @@ export function ProjectWorkspacePreview({
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">This source-only full-stack project has no runtime preview. Its source files remain available for review and export.</p>
       </div>}
       {target?.kind === "website" && blocked && projectType !== "fullstack" && <div role="status" className="mx-auto mt-12 max-w-sm rounded-xl border border-amber-700/40 bg-amber-950/20 p-5 text-center"><AlertTriangle className="mx-auto h-5 w-5 text-amber-300" /><h3 className="mt-3 text-sm font-semibold text-zinc-100">Preview paused</h3><p className="mt-2 text-xs leading-relaxed text-zinc-400">Project metadata or setup must be verified before its website preview can be loaded.</p></div>}
-      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !conversationFiles.isPending && !importedHtml && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
+      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !conversationFiles.isPending && !importedHtml && (conversationFiles.data?.length ?? 0) === 0 && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
+      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !importedHtml && (conversationFiles.data?.length ?? 0) > 0 && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-zinc-700/70 bg-zinc-900/60 p-5 text-center" data-testid="imported-files-summary">
+        <Monitor className="mx-auto h-5 w-5 text-amber-300" />
+        <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported repository files ({conversationFiles.data!.length})</h3>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-400">This repository does not include a standalone root HTML page to preview directly. Browse or edit the imported source files in Project files &amp; review.</p>
+        {onOpenFiles && <Button className="mt-3" size="sm" variant="outline" onClick={onOpenFiles}>Open Project files &amp; review</Button>}
+      </div>}
       {target?.kind === "website" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && importedHtml && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-violet-700/40 bg-violet-950/20 p-5 text-center">
         <Monitor className="mx-auto h-5 w-5 text-violet-300" />
         <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported website source found</h3>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">Previewing runs this HTML in an isolated browser frame. Local files and build steps may not be available.</p>
-        <Button className="mt-3" size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>Preview {importedHtml.path}</Button>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Button size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>Preview {importedHtml.path}</Button>
+          {onOpenFiles && <Button size="sm" variant="outline" onClick={onOpenFiles}>Open Project files &amp; review</Button>}
+        </div>
       </div>}
       {target?.kind === "website" && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && conversationFiles.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200">
         Could not check imported files for an HTML page. Open Project files &amp; review and refresh the file list.
@@ -140,7 +150,7 @@ export function ProjectWorkspacePreview({
       {target?.kind === "proposal" && !conversationId && <PreviewEmpty text="This proposal is not available without its saved conversation." />}
       {target?.kind === "evidence" && !imageSrc && <PreviewEmpty text="No owned screenshot image is available for this activity." />}
     </div>
-    {target?.kind !== "website" && target && <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-800 px-3 py-2 text-[10px] text-zinc-500"><span className="truncate">{target.kind === "file" ? target.path : target.label}</span>{imageSrc ? <a href={imageSrc} download className="inline-flex shrink-0 items-center gap-1 text-zinc-300 hover:text-white"><Download className="h-3 w-3" />Download</a> : <span className="inline-flex shrink-0 items-center gap-1"><ArrowUpRight className="h-3 w-3" />Conversation-owned</span>}</footer>}
+    {target?.kind !== "website" && target && <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-800 px-3 py-2 text-[10px] text-zinc-500"><span className="truncate">{target.kind === "file" || target.kind === "imported-html" ? target.path : target.label}</span>{imageSrc ? <a href={imageSrc} download className="inline-flex shrink-0 items-center gap-1 text-zinc-300 hover:text-white"><Download className="h-3 w-3" />Download</a> : <span className="inline-flex shrink-0 items-center gap-1"><ArrowUpRight className="h-3 w-3" />Conversation-owned</span>}</footer>}
   </aside>;
 }
 

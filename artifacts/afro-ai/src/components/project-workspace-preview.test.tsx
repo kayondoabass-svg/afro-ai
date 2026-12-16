@@ -3,11 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectWorkspacePreview } from "./project-workspace-preview";
 
-function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string } = {}) {
+function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string; onOpenFiles?: () => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onTargetChange = vi.fn();
   const view = render(<QueryClientProvider client={client}>
-    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} />
+    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} onOpenFiles={options.onOpenFiles} />
   </QueryClientProvider>);
   return { ...view, onTargetChange };
 }
@@ -72,14 +72,39 @@ it("offers an explicit isolated preview for an imported index.html", async () =>
     ok: true,
     json: async () => [{ path: "index.html", content: "<main>Imported site</main>" }],
   })));
-  renderPreview({ projectId: null });
+  const { onTargetChange, unmount } = renderPreview({ projectId: null });
   const previewButton = await screen.findByRole("button", { name: "Preview index.html" });
   expect(document.querySelector("iframe")).toBeNull();
   fireEvent.click(previewButton);
+  expect(onTargetChange).toHaveBeenCalledWith({
+    kind: "imported-html",
+    path: "index.html",
+    content: "<main>Imported site</main>",
+  });
+  unmount();
+  renderPreview({
+    projectId: null,
+    target: { kind: "imported-html", path: "index.html", content: "<main>Imported site</main>" },
+  });
   const frame = screen.getByTitle("Imported HTML preview: index.html");
   expect(frame).toHaveAttribute("srcdoc", "<main>Imported site</main>");
   expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
   expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+});
+
+it("shows imported repository summary and opens Project files & review when no root HTML page exists", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({
+    ok: true,
+    json: async () => [
+      { path: "package.json", content: "{}" },
+      { path: "src/App.tsx", content: "export default function App() { return null; }" },
+    ],
+  })));
+  const onOpenFiles = vi.fn();
+  renderPreview({ projectId: null, onOpenFiles });
+  expect(await screen.findByText("Imported repository files (2)")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Open Project files & review" }));
+  expect(onOpenFiles).toHaveBeenCalledTimes(1);
 });
 
 it("does not bypass blocked project metadata using conversation HTML", () => {

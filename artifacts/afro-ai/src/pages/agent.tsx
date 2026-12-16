@@ -905,8 +905,8 @@ export default function AgentPage() {
         return;
       }
       if (conversationId) {
-        void openPublishFromLatest(true).then(opened => {
-          if (opened) setInput("");
+        void openPublishFromLatest(true).then(outcome => {
+          if (outcome === "opened" || outcome === "blocked") setInput("");
           else void sendMessage(text, []);
         });
         return;
@@ -914,8 +914,7 @@ export default function AgentPage() {
       // No saved conversation or website yet — let the AI handle it normally so it can build one.
     }
 
-    const asksToSeeProject = /\b(can\s+i\s+see|show\s+me|open|view)\b/i.test(text) &&
-      /\b(it|project|files?|source|repo|website|site|app)\b/i.test(text);
+    const asksToSeeProject = /^\s*(?:can\s+i\s+see|show\s+me|let\s+me\s+see|open|view)\s+(?:it|my\s+|the\s+|this\s+)?(?:it|project|files?|source|code|repo|repository|website|site|app|preview)\s*[?!.]*\s*$/i.test(text);
     if (!working && conversationId && pendingAttachments.length === 0 && asksToSeeProject) {
       const wantsFiles = /\b(files?|source|code)\b/i.test(text);
       setProjectPanelOpen(wantsFiles);
@@ -1297,10 +1296,10 @@ export default function AgentPage() {
 
   // ---------- Publish ----------
 
-  const openPublishFromLatest = async (quietIfNoSource = false): Promise<boolean> => {
+  const openPublishFromLatest = async (quietIfNoSource = false): Promise<"opened" | "blocked" | "empty"> => {
     if (staticControlsBlocked) {
       toast({ title: "Static publishing unavailable", description: isFullstack ? FULLSTACK_SOURCE_NOTICE : "Verify project metadata before publishing.", variant: "destructive" });
-      return false;
+      return "blocked";
     }
     if (conversationId) {
       try {
@@ -1317,11 +1316,11 @@ export default function AgentPage() {
             return ref && !/^(?:https?:|data:|blob:|\/\/|#)/i.test(ref);
           });
           if (localDependencies) throw new Error("This project has local asset dependencies. Use the source ZIP or GitHub export with your hosting provider; single-page publishing would omit those files.");
-          setPublishCode(entry.content); setPublishOpen(true); return true;
+          setPublishCode(entry.content); setPublishOpen(true); return "opened";
         }
       } catch (error: any) {
         toast({ title: "Source publishing blocked", description: error.message, variant: "destructive" });
-        return false;
+        return "blocked";
       }
     }
     // Find the most recent assistant message that contains a website
@@ -1332,15 +1331,15 @@ export default function AgentPage() {
       if (html) {
         setPublishCode(html);
         setPublishOpen(true);
-        return true;
+        return "opened";
       }
     }
-    if (quietIfNoSource) return false;
+    if (quietIfNoSource) return "empty";
     toast({
       title: t("chat.toastBuildFirst"),
       description: t("chat.toastBuildFirstDesc"),
     });
-    return false;
+    return "empty";
   };
 
   const openPublishFor = (content: string) => {
@@ -1582,7 +1581,7 @@ export default function AgentPage() {
             size="sm"
             aria-label={isProjectPublished ? "Republish" : t("chat.publish")}
             className="h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
-            onClick={openPublishFromLatest}
+            onClick={() => void openPublishFromLatest()}
             disabled={staticControlsBlocked}
             data-testid="button-publish"
           >
@@ -1803,7 +1802,7 @@ export default function AgentPage() {
         )}
       </div>
       <div id="workspace-preview-container" role="region" aria-label="Preview" className={`${workspaceMobileView === "preview" ? "flex" : "hidden"} min-h-0 flex-1 ${previewOpen ? "md:flex md:col-start-2 md:row-start-3 md:row-span-4" : "md:hidden"}`}>
-        <ProjectWorkspacePreview conversationId={conversationId} projectId={activeProjectId} projectType={isFullstack ? "fullstack" : activeProject?.type} blocked={projectBlocked} conversationHtml={latestAssistantHtml()} target={workspacePreviewTarget} onTargetChange={setWorkspacePreviewTarget} />
+        <ProjectWorkspacePreview conversationId={conversationId} projectId={activeProjectId} projectType={isFullstack ? "fullstack" : activeProject?.type} blocked={projectBlocked} conversationHtml={latestAssistantHtml()} target={workspacePreviewTarget} onTargetChange={setWorkspacePreviewTarget} onOpenFiles={() => setProjectPanelOpen(true)} />
       </div>
       {previewOpen && <div role="separator" aria-label="Resize chat and preview panes" aria-orientation="vertical"
         aria-valuemin={30} aria-valuemax={70} aria-valuenow={workspaceChatWidth} tabIndex={0}
@@ -2017,7 +2016,7 @@ function isFullstackPublishIntent(text: string): boolean {
 // ---------- Sub-components ----------
 
 function renderInline(text: string): React.ReactNode {
-  const regex = /(\*\*[^*\n]+\*\*|`[^`\n]+`|_(?=\S)[^_\n]*?\S_)/g;
+  const regex = /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![A-Za-z0-9_])_(?=\S)[^_\n]*?\S_(?![A-Za-z0-9_]))/g;
   const parts = text.split(regex);
   return parts.map((p, i) => {
     if (p.startsWith("**") && p.endsWith("**")) {

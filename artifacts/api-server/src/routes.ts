@@ -6056,22 +6056,23 @@ Authorization: Bearer YOUR_API_KEY</pre>
   });
 
   app.get("/api/github/callback", isAuthenticated, async (req: any, res) => {
+    const returnTo = github.safeReturnTo((req.session as any).githubOAuthReturnTo);
+    const sep = returnTo.includes("?") ? "&" : "?";
     try {
       const { code, state } = req.query as { code?: string; state?: string };
       const expected = (req.session as any).githubOAuthState;
       // Defense in depth: even though we sanitized on /connect, re-sanitize here
       // so a tampered session cookie can't produce an open redirect either.
-      const returnTo = github.safeReturnTo((req.session as any).githubOAuthReturnTo);
       delete (req.session as any).githubOAuthState;
       delete (req.session as any).githubOAuthReturnTo;
       if (!code || !state || state !== expected) {
-        return res.redirect(`${returnTo}?github=error&reason=${encodeURIComponent("Bad state")}`);
+        return res.redirect(`${returnTo}${sep}github=error&reason=${encodeURIComponent("Bad state")}`);
       }
       const { accessToken, scopes } = await github.exchangeCodeForToken(code, req);
       await github.saveUserToken(req.user.claims.sub, accessToken, scopes);
-      res.redirect(`${returnTo}?github=connected`);
+      res.redirect(`${returnTo}${sep}github=connected`);
     } catch (e: any) {
-      res.redirect(`/ai-chat?github=error&reason=${encodeURIComponent("GitHub authorization failed. Please reconnect.")}`);
+      res.redirect(`${returnTo}${sep}github=error&reason=${encodeURIComponent("GitHub authorization failed. Please reconnect.")}`);
     }
   });
 
