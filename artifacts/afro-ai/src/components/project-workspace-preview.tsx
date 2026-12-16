@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button";
 export type WorkspacePreviewTarget =
   | { kind: "website" }
   | { kind: "file"; path: string; content?: string; encoding?: string }
+  | { kind: "imported-html"; path: string; content: string }
   | { kind: "evidence"; id: string; label: string }
   | { kind: "proposal"; id: string; label: string }
   | null;
+
+type ConversationFile = { path: string; content?: string; encoding?: string };
 
 type PreviewData = {
   project: { id: number; name: string; type: string };
@@ -45,6 +48,21 @@ export function ProjectWorkspacePreview({
       return response.json();
     },
   });
+  const conversationFiles = useQuery<ConversationFile[]>({
+    queryKey: ["/api/d1/project-files", conversationId],
+    enabled: !projectId && !!conversationId && target?.kind === "website",
+    queryFn: async () => {
+      const response = await fetch(`/api/d1/project-files?conversationId=${conversationId}`, { credentials: "include" });
+      if (!response.ok) throw new Error("Could not load imported project files");
+      const data = await response.json();
+      return Array.isArray(data) ? data : data.files || [];
+    },
+  });
+  const importedHtml = conversationFiles.data?.find(file =>
+    file.path === "index.html" && file.encoding !== "base64" && typeof file.content === "string",
+  ) ?? conversationFiles.data?.find(file =>
+    !file.path.includes("/") && /\.html?$/i.test(file.path) && file.encoding !== "base64" && typeof file.content === "string",
+  );
 
   const imageSrc = target?.kind === "evidence" && conversationId
     ? `/api/conversations/${conversationId}/workbench/evidence/${encodeURIComponent(target.id)}/image`
@@ -53,6 +71,7 @@ export function ProjectWorkspacePreview({
       : null;
   const title = target?.kind === "website" ? website.data?.project?.name || "Website preview"
     : target?.kind === "file" ? target.path
+    : target?.kind === "imported-html" ? `Preview: ${target.path}`
     : target?.kind === "evidence" || target?.kind === "proposal" ? target.label : "Project preview";
   const previewHtml = projectId ? website.data?.htmlContent : conversationHtml;
   const hasPreview = projectId ? website.data?.hasContent : !!conversationHtml;
@@ -85,7 +104,16 @@ export function ProjectWorkspacePreview({
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">This source-only full-stack project has no runtime preview. Its source files remain available for review and export.</p>
       </div>}
       {target?.kind === "website" && blocked && projectType !== "fullstack" && <div role="status" className="mx-auto mt-12 max-w-sm rounded-xl border border-amber-700/40 bg-amber-950/20 p-5 text-center"><AlertTriangle className="mx-auto h-5 w-5 text-amber-300" /><h3 className="mt-3 text-sm font-semibold text-zinc-100">Preview paused</h3><p className="mt-2 text-xs leading-relaxed text-zinc-400">Project metadata or setup must be verified before its website preview can be loaded.</p></div>}
-      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !projectId && !conversationHtml && <PreviewEmpty text="Your website will appear here when a page is created in this conversation. You can also open an existing project." />}
+      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !projectId && !conversationHtml && !conversationFiles.isPending && !importedHtml && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
+      {target?.kind === "website" && !projectId && !conversationHtml && importedHtml && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-violet-700/40 bg-violet-950/20 p-5 text-center">
+        <Monitor className="mx-auto h-5 w-5 text-violet-300" />
+        <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported website source found</h3>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-400">Previewing runs this HTML in an isolated browser frame. Local files and build steps may not be available.</p>
+        <Button className="mt-3" size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>Preview {importedHtml.path}</Button>
+      </div>}
+      {target?.kind === "website" && !projectId && !conversationHtml && conversationFiles.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200">
+        Could not check imported files for an HTML page. Open Project files &amp; review and refresh the file list.
+      </div>}
       {target?.kind === "website" && projectType !== "fullstack" && !blocked && projectId && website.isPending && <div role="status" aria-label="Loading website preview" className="mx-auto mt-8 max-w-xl space-y-3"><div className="h-56 animate-pulse rounded-lg bg-zinc-800" /><div className="h-4 w-2/3 animate-pulse rounded bg-zinc-800" /><div className="h-4 w-1/2 animate-pulse rounded bg-zinc-800" /></div>}
       {target?.kind === "website" && !blocked && website.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200"><p>Website preview could not load. {website.error.message}</p><Button variant="outline" size="sm" className="mt-3 border-rose-900" onClick={() => void website.refetch()}>Retry preview</Button></div>}
       {target?.kind === "website" && projectType !== "fullstack" && !blocked && (website.data || (!projectId && conversationHtml)) && (hasPreview
@@ -93,6 +121,11 @@ export function ProjectWorkspacePreview({
           <iframe title={`Saved website preview${website.data?.project?.name ? `: ${website.data.project.name}` : ""}`} srcDoc={previewHtml || ""} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[420px] w-full border-0" />
         </div>
         : <PreviewEmpty text="No saved website content yet. Build a page in this conversation and it will appear here." />)}
+      {target?.kind === "imported-html" && <div data-testid="imported-html-preview-frame" className={`mx-auto h-full min-h-[420px] w-full overflow-hidden rounded-lg border border-zinc-700 bg-white shadow-xl ${viewport === "mobile" ? "max-w-[390px]" : "max-w-5xl"}`}>
+        {!blocked
+          ? <iframe title={`Imported HTML preview: ${target.path}`} srcDoc={target.content} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" className="h-full min-h-[420px] w-full border-0" />
+          : <PreviewEmpty text="Preview paused until project metadata is verified." />}
+      </div>}
       {imageSrc && !imageFailed && <div className="flex min-h-full items-start justify-center">
         <img src={imageSrc} alt={title || "Private project image"} className="max-h-full max-w-full rounded-md border border-zinc-700 bg-zinc-950 object-contain shadow-lg" onError={() => setImageFailed(true)} />
       </div>}

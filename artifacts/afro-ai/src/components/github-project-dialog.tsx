@@ -83,7 +83,19 @@ export function GithubProjectDialog({ open, mode, url = "", conversationId, onCl
       {mode === "export" && <p role="note" className="rounded-md border border-primary/25 bg-primary/5 p-3 text-sm">{FULLSTACK_EXPORT_NOTICE}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!conversationId && <p role="alert">Create or open a conversation first.</p>}
-      {!connected && <Button variant="outline" onClick={() => { window.location.href = `/api/github/connect?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>Connect GitHub with OAuth</Button>}
+      {!connected && <Button variant="outline" onClick={() => {
+        try {
+          window.sessionStorage.setItem("afro_github_import_return", JSON.stringify({
+            conversationId,
+            repoUrl: mode === "import" ? repoUrl.trim() : "",
+            mode,
+          }));
+        } catch {
+          setError("This browser could not save the GitHub return state. Allow session storage and try again.");
+          return;
+        }
+        window.location.href = `/api/github/connect?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      }}>Connect GitHub with OAuth</Button>}
       {!imported && !result && <fieldset disabled={busy} className="space-y-3">
          {mode === "import" ? <><Label htmlFor="repo-url">Repository root URL (not /tree or /blob)</Label><Input id="repo-url" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repository" />
           <Label htmlFor="import-mode">Existing project files</Label><select id="import-mode" className="w-full bg-background border rounded p-2" value={importMode} onChange={e => { setImportMode(e.target.value); setConfirmed(false); }}>
@@ -124,6 +136,7 @@ export function GithubProjectDialog({ open, mode, url = "", conversationId, onCl
         </>}
       </section>}
       {result && <p>Commit pushed. <a className="underline" href={result} target="_blank" rel="noopener noreferrer">View repository</a></p>}
+      {imported && <Button variant="outline" disabled={busy} onClick={onClose}>View imported files</Button>}
       <Button variant="outline" disabled={busy} onClick={onClose}>Close</Button>
     </DialogContent>
   </Dialog>;

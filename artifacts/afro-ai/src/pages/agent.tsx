@@ -252,7 +252,15 @@ export default function AgentPage() {
   const [githubExportOpen, setGithubExportOpen] = useState(false);
   const [githubImportOpen, setGithubImportOpen] = useState(false);
   const [githubImportUrl, setGithubImportUrl] = useState("");
-  useEffect(() => { setGithubExportOpen(false); setGithubImportOpen(false); }, [conversationId, activeProjectId, isFullstack]);
+  const oauthImportReturnRef = useRef(false);
+  useEffect(() => {
+    setGithubExportOpen(false);
+    if (oauthImportReturnRef.current) {
+      oauthImportReturnRef.current = false;
+      return;
+    }
+    setGithubImportOpen(false);
+  }, [conversationId, activeProjectId, isFullstack]);
   const [publishCode, setPublishCode] = useState("");
   const [versionPreviewHtml, setVersionPreviewHtml] = useState<string | null>(null);
   useEffect(() => { setVersionPreviewHtml(null); }, [conversationId, activeProjectId]);
@@ -895,7 +903,14 @@ export default function AgentPage() {
         setInput("");
         return;
       }
-      // No website yet — let the AI handle it normally so it can build one.
+      if (conversationId) {
+        void openPublishFromLatest(true).then(opened => {
+          if (opened) setInput("");
+          else void sendMessage(text, []);
+        });
+        return;
+      }
+      // No saved conversation or website yet — let the AI handle it normally so it can build one.
     }
 
     if (working) {
@@ -1078,6 +1093,47 @@ export default function AgentPage() {
     }
   };
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("github");
+    if (status !== "connected" && status !== "error") return;
+
+    let saved: { conversationId?: number; repoUrl?: string } | null = null;
+    try {
+      const raw = window.sessionStorage.getItem("afro_github_import_return");
+      if (raw) saved = JSON.parse(raw);
+      window.sessionStorage.removeItem("afro_github_import_return");
+    } catch {
+      window.sessionStorage.removeItem("afro_github_import_return");
+    }
+
+    params.delete("github");
+    const reason = params.get("reason");
+    params.delete("reason");
+    const query = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+
+    if (status === "error") {
+      toast({ title: "Could not connect to GitHub", description: reason || "Unknown error", variant: "destructive" });
+      return;
+    }
+
+    toast({ title: "GitHub connected", description: "Continue importing the repository you selected." });
+    const conversationToRestore = Number(saved?.conversationId);
+    const openImport = () => {
+      setGithubImportUrl(typeof saved?.repoUrl === "string" ? saved.repoUrl : "");
+      setGithubImportOpen(true);
+    };
+    if (Number.isSafeInteger(conversationToRestore) && conversationToRestore > 0 && conversationId !== conversationToRestore) {
+      oauthImportReturnRef.current = true;
+      void loadConversation(conversationToRestore).then(openImport);
+    } else {
+      openImport();
+    }
+    // OAuth callback handling is intentionally mount-only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const startNewChat = async () => {
     if (reviewBusy) {
       toast({ title: t("chat.working") });
@@ -1212,12 +1268,12 @@ export default function AgentPage() {
 
   // ---------- Publish ----------
 
-  const openPublishFromLatest = async () => {
+  const openPublishFromLatest = async (quietIfNoSource = false): Promise<boolean> => {
     if (staticControlsBlocked) {
       toast({ title: "Static publishing unavailable", description: isFullstack ? FULLSTACK_SOURCE_NOTICE : "Verify project metadata before publishing.", variant: "destructive" });
-      return;
+      return false;
     }
-    if (conversationId && projectAgent) {
+    if (conversationId) {
       try {
         const response = await fetch(`/api/d1/project-files?conversationId=${conversationId}`, { credentials: "include" });
         if (!response.ok) throw new Error("Could not load current project source.");
@@ -1232,11 +1288,11 @@ export default function AgentPage() {
             return ref && !/^(?:https?:|data:|blob:|\/\/|#)/i.test(ref);
           });
           if (localDependencies) throw new Error("This project has local asset dependencies. Use the source ZIP or GitHub export with your hosting provider; single-page publishing would omit those files.");
-          setPublishCode(entry.content); setPublishOpen(true); return;
+          setPublishCode(entry.content); setPublishOpen(true); return true;
         }
       } catch (error: any) {
         toast({ title: "Source publishing blocked", description: error.message, variant: "destructive" });
-        return;
+        return false;
       }
     }
     // Find the most recent assistant message that contains a website
@@ -1247,13 +1303,15 @@ export default function AgentPage() {
       if (html) {
         setPublishCode(html);
         setPublishOpen(true);
-        return;
+        return true;
       }
     }
+    if (quietIfNoSource) return false;
     toast({
       title: t("chat.toastBuildFirst"),
       description: t("chat.toastBuildFirstDesc"),
     });
+    return false;
   };
 
   const openPublishFor = (content: string) => {

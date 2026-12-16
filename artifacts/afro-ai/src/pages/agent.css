@@ -23,8 +23,9 @@
   .workspace-divider:hover,
   .workspace-divider:focus-visible { background: rgba(251, 191, 36, .25); }
 }
-.agent-scroll { min-height: 0; min-width: 0; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.agent-scroll { min-height: 0; min-width: 0; overscroll-behavior: contain; overflow-wrap: anywhere; scroll-padding-bottom: 6rem; }
 .agent-scroll pre { max-width: 100%; }
+.agent-scroll code { display: inline; word-break: normal; overflow-wrap: anywhere; vertical-align: baseline; }
 .agent-composer { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
 .agent-control:focus-visible, .agent-shell button:focus-visible, .agent-shell textarea:focus-visible {
   outline: 2px solid #dfb94e;
