@@ -160,10 +160,10 @@ export function ProjectWorkspacePreview({
             </div>
             <p className="mt-2 text-xs leading-relaxed text-zinc-400">
               {importedHtml && !detected.needsBuildStep
-                ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} ready. Previewing runs ${importedHtml.path} in an isolated browser frame, or you can edit and publish right away.`
+                ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} ready. Previewing runs ${importedHtml.path} in an isolated browser frame, or you can inspect files, ask Afro AI to read the README and edit the code, or publish.`
                 : importedHtml && detected.needsBuildStep
-                  ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} imported. This ${detected.label} normally uses a build step to run live, so previewing ${importedHtml.path} shows the raw HTML shell. Browse files or ask Afro AI to inspect and edit your code.`
-                  : `This ${detected.label} has ${filesList.length} file${filesList.length === 1 ? "" : "s"} and does not include a standalone root HTML page to preview directly. Browse files, ask Afro AI to explain or edit the code, or export your changes back to GitHub.`}
+                  ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} imported. This ${detected.label} normally uses a build step to run live, so previewing ${importedHtml.path} shows the raw HTML shell. Browse files or ask Afro AI to read the README and inspect or edit your code.`
+                  : `This ${detected.label} has ${filesList.length} file${filesList.length === 1 ? "" : "s"} and does not include a standalone root HTML page to preview directly. Browse files, ask Afro AI to read the README and explain or edit the code, or export your changes back to GitHub.`}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {importedHtml && (
@@ -182,7 +182,7 @@ export function ProjectWorkspacePreview({
                   size="sm"
                   variant="outline"
                   className="gap-1.5"
-                  onClick={() => onAskAi("Summarize my imported project structure, explain how it works, and suggest the best next improvements.")}
+                  onClick={() => onAskAi("Read the README and project files in this workspace, summarize what this app does and how it is structured, and suggest the best next improvements.")}
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                   Ask AI to explain &amp; edit

@@ -388,4 +388,21 @@ describe("main chat search route wiring", () => {
     expect(withAttachments).not.toContain("REDACTED:");
     expect(withAttachments).toContain("Use fewer attachments");
   });
+  it("injects imported workspace README and files into chat context and skips brand-name intake", async () => {
+    mocks.listFiles.mockResolvedValue([
+      { path: "README.md", name: "README.md", language: "markdown", content: "# The Options App\nFull-stack options tracker with React and Express." },
+      { path: "package.json", name: "package.json", language: "json", content: JSON.stringify({ name: "theoptionsapp", scripts: { dev: "vite" }, dependencies: { react: "^18.0.0" } }) },
+      { path: "client/src/App.tsx", name: "App.tsx", language: "typescript", content: "export default function App() { return null; }" },
+    ]);
+    mocks.inference.mockResolvedValue({ text: "The Options App is a React + Express full-stack options tracker.", model: "test" });
+    const res = response();
+    await handler()(req("Read the README and project files in this workspace, summarize what this app does and suggest improvements.", false), res);
+    expect(mocks.inference).toHaveBeenCalledTimes(1);
+    const systemMessage = mocks.inference.mock.calls[0][0].messages[0].content as string;
+    expect(systemMessage).toContain("ACTIVE WORKSPACE FILES");
+    expect(systemMessage).toContain("# The Options App");
+    expect(systemMessage).toContain('"name":"theoptionsapp"');
+    expect(systemMessage).toContain("client/src/App.tsx");
+    expect(mocks.rows.at(-1).content).toBe("The Options App is a React + Express full-stack options tracker.");
+  });
 });

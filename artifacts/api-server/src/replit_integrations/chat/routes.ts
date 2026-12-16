@@ -22,6 +22,7 @@ import { publicChatError } from "../../ai-chat-provider";
 import type { ChatSearchActivity } from "../../../shared/chat-search";
 import { buildAttachmentContext, isParseableAttachment } from "../../attachment-parse";
 import { listProjectFiles, saveProjectFiles } from "../../project-files";
+import { buildConversationWorkspaceContext } from "../../workspace-context";
 import { recordChatExecutionActivity } from "../../chat-execution-activity";
 import { runProjectTools } from "../../project-tools";
 import { captureForAgent } from "../../project-workbench/visual-audit";
@@ -2245,17 +2246,32 @@ export function registerChatRoutes(app: Express): void {
       }
       let customerProjectName: string | undefined;
       let persistedCustomerBrief = "";
+      let linkedProject: { userId: string; name?: string | null; description?: string | null } | undefined;
+      if (!isFounderRequest && conversation.projectId) {
+        linkedProject = await (await import("../../storage")).storage.getProject(conversation.projectId);
+        if (linkedProject && linkedProject.userId === userId) {
+          customerProjectName = linkedProject.name || undefined;
+        }
+      }
+      const workspaceContext = !isFounderRequest
+        ? await buildConversationWorkspaceContext({
+            userId,
+            conversationId,
+            projectName: customerProjectName,
+            listFiles: listProjectFiles,
+          })
+        : { fileCount: 0, readmeFound: false, systemPrompt: null };
       if (!isFounderRequest && isBuilderIntent) {
-        const linkedProject = conversation.projectId
-          ? await (await import("../../storage")).storage.getProject(conversation.projectId) : undefined;
-        const projectName = linkedProject && linkedProject.userId === userId ? linkedProject.name : undefined;
-        customerProjectName = projectName;
         const namingHistory = await chatStorage.getMessagesByConversation(conversationId);
         persistedCustomerBrief = redactPrivateCredentials(customerBriefContext(namingHistory, String(rawLanguage || "en")));
-        const question = customerIntake(namingHistory, userContent, lastGeneratedCode, {
-          projectName, projectDescription: linkedProject?.userId === userId ? linkedProject?.description : undefined,
-          experience: userProfile.experienceLevel, language: String(rawLanguage || "en"),
-        });
+        const question = workspaceContext.fileCount > 0
+          ? null
+          : customerIntake(namingHistory, userContent, lastGeneratedCode, {
+              projectName: customerProjectName,
+              projectDescription: linkedProject?.userId === userId ? linkedProject?.description : undefined,
+              experience: userProfile.experienceLevel,
+              language: String(rawLanguage || "en"),
+            });
         if (question) {
           await chatStorage.createMessage(conversationId, "assistant", question);
           res.write(`data: ${JSON.stringify({ content: question })}\n\n`);
@@ -2263,6 +2279,9 @@ export function registerChatRoutes(app: Express): void {
           res.end();
           return;
         }
+      }
+      if (workspaceContext.systemPrompt) {
+        contextPrompt += `\n\n=== ACTIVE WORKSPACE FILES ===\n${workspaceContext.systemPrompt}\n=== END ACTIVE WORKSPACE FILES ===`;
       }
 
       // === FIX 4: Inject RAG documentation for detected APIs ===

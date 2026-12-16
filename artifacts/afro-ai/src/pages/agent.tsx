@@ -1835,7 +1835,7 @@ export default function AgentPage() {
           onAskAi={(prompt) => {
             setInput(prompt);
             setWorkspaceMobileView("chat");
-            document.querySelector<HTMLTextAreaElement>("[data-testid='input-chat']")?.focus();
+            document.querySelector<HTMLTextAreaElement>("[data-testid='input-prompt']")?.focus();
           }}
           onPublish={!isFullstack && !staticControlsBlocked ? () => void openPublishFromLatest() : undefined}
           onExportGithub={!workspaceExportBlocked ? () => setGithubExportOpen(true) : undefined}
@@ -2012,6 +2012,7 @@ export default function AgentPage() {
           setPreviewOpen(true);
           setWorkspaceMobileView("preview");
           setProjectPanelOpen(false);
+          setSourceSyncError("");
           const count = data?.summary?.importedCount ?? data?.files?.length;
           const kindLabel = data?.summary?.projectKindLabel;
           const skipped = data?.summary?.excludedCount ?? data?.excluded?.length ?? 0;
