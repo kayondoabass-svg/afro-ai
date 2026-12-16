@@ -3,11 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectWorkspacePreview } from "./project-workspace-preview";
 
-function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string; onOpenFiles?: () => void } = {}) {
+function renderPreview(options: { projectType?: string; target?: any; projectId?: number | null; blocked?: boolean; conversationHtml?: string; onOpenFiles?: () => void; onAskAi?: (prompt: string) => void; onPublish?: () => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const onTargetChange = vi.fn();
   const view = render(<QueryClientProvider client={client}>
-    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} onOpenFiles={options.onOpenFiles} />
+    <ProjectWorkspacePreview conversationId={73} projectId={options.projectId === undefined ? 18 : options.projectId} projectType={options.projectType ?? "website"} blocked={options.blocked} conversationHtml={options.conversationHtml} target={options.target ?? { kind: "website" }} onTargetChange={onTargetChange} onOpenFiles={options.onOpenFiles} onAskAi={options.onAskAi} onPublish={options.onPublish} />
   </QueryClientProvider>);
   return { ...view, onTargetChange };
 }
@@ -92,19 +92,23 @@ it("offers an explicit isolated preview for an imported index.html", async () =>
   expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
 });
 
-it("shows imported repository summary and opens Project files & review when no root HTML page exists", async () => {
+it("shows imported repository summary, project type badge, and quick actions when no root HTML page exists", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => ({
     ok: true,
     json: async () => [
-      { path: "package.json", content: "{}" },
+      { path: "package.json", content: JSON.stringify({ dependencies: { react: "^18.0.0", vite: "^5.0.0" } }) },
       { path: "src/App.tsx", content: "export default function App() { return null; }" },
     ],
   })));
   const onOpenFiles = vi.fn();
-  renderPreview({ projectId: null, onOpenFiles });
+  const onAskAi = vi.fn();
+  renderPreview({ projectId: null, onOpenFiles, onAskAi });
   expect(await screen.findByText("Imported repository files (2)")).toBeInTheDocument();
+  expect(screen.getByText("React / Vite App")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open Project files & review" }));
   expect(onOpenFiles).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Ask AI to explain & edit" }));
+  expect(onAskAi).toHaveBeenCalledTimes(1);
 });
 
 it("does not bypass blocked project metadata using conversation HTML", () => {

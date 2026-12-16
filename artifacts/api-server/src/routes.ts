@@ -6014,16 +6014,36 @@ Authorization: Bearer YOUR_API_KEY</pre>
     return true;
   };
 
+  app.get("/api/github/repos", isAuthenticated, async (req: any, res) => {
+    try {
+      const repos = await github.listUserRepositories(req.user.claims.sub);
+      res.json({ repos });
+    } catch (error) { githubFailure(res, error); }
+  });
+
+  app.get("/api/github/repos/:owner/:repo/branches", isAuthenticated, async (req: any, res) => {
+    try {
+      const branches = await github.listRepositoryBranches(req.user.claims.sub, req.params.owner, req.params.repo);
+      res.json({ branches });
+    } catch (error) { githubFailure(res, error); }
+  });
+
   app.post("/api/github/import", isAuthenticated, async (req: any, res) => {
     try {
-      const { conversationId, url, branch, mode } = req.body || {};
+      const { conversationId, url, branch, subpath, sourceCodeOnly, mode } = req.body || {};
       if (mode !== "merge" && mode !== "replace") return res.status(400).json({ error: "mode must be merge or replace" });
       const userId = req.user.claims.sub;
       if (!checkGithubTransferLimit(userId)) {
         return res.status(429).json({ error: "Too many GitHub import or export requests. Please wait before trying again." });
       }
       await githubProjectFiles.assertProjectFileOwnership(userId, conversationId);
-      const result = await github.importGithubProject({ userId, url, branch });
+      const result = await github.importGithubProject({
+        userId,
+        url,
+        branch,
+        subpath: typeof subpath === "string" && subpath.trim() ? subpath.trim() : undefined,
+        sourceCodeOnly: Boolean(sourceCodeOnly),
+      });
       const files = await githubProjectFiles.saveProjectFiles(userId, conversationId, result.files, mode);
       res.json({ ...result, files });
     } catch (error) { githubFailure(res, error); }

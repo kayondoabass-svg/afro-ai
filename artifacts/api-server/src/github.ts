@@ -394,29 +394,140 @@ export function parseGithubRepository(input: unknown): { owner: string; repo: st
   return { owner: match[1], repo: repoName(match[2].replace(/\.git$/, "")) };
 }
 
+export function normalizeImportSubpath(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (typeof value !== "string") throw new GithubProjectError(400, "Subfolder must be a text path.");
+  const cleaned = value.trim().replace(/^\/+|\/+$/g, "");
+  if (!cleaned) return "";
+  if (cleaned.length > 240 || /[\\\x00-\x1f]/.test(cleaned) || cleaned.split("/").some(seg => !seg || seg === "." || seg === "..")) {
+    throw new GithubProjectError(400, "Invalid subfolder path.");
+  }
+  return cleaned;
+}
+
+export function parseGithubImportTarget(input: unknown): { owner: string; repo: string; branch?: string; subpath?: string } {
+  if (typeof input !== "string") throw new GithubProjectError(400, "A GitHub repository URL is required.");
+  let url: URL;
+  try { url = new URL(input.trim()); } catch { throw new GithubProjectError(400, "Invalid GitHub repository URL."); }
+  if (url.protocol !== "https:" || url.hostname !== "github.com" || url.port || url.username || url.password || url.search || url.hash) {
+    throw new GithubProjectError(400, "Use an https://github.com/owner/repository URL.");
+  }
+  const rootMatch = url.pathname.match(/^\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/?$/);
+  if (rootMatch) {
+    return { owner: rootMatch[1], repo: repoName(rootMatch[2].replace(/\.git$/, "")) };
+  }
+  const treeMatch = url.pathname.match(/^\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/tree\/([^/]+)(?:\/(.+))?\/?$/);
+  if (treeMatch) {
+    const owner = treeMatch[1];
+    const repo = repoName(treeMatch[2].replace(/\.git$/, ""));
+    const branch = branchName(decodeURIComponent(treeMatch[3]));
+    const subpath = treeMatch[4] ? normalizeImportSubpath(decodeURIComponent(treeMatch[4])) : "";
+    return { owner, repo, branch, ...(subpath ? { subpath } : {}) };
+  }
+  throw new GithubProjectError(400, "Use an https://github.com/owner/repository or /tree/branch/folder URL.");
+}
+
+export async function listUserRepositories(userId: string) {
+  const api = await githubClient(userId);
+  const { data } = await api.repos.listForAuthenticatedUser({
+    sort: "updated",
+    direction: "desc",
+    per_page: 50,
+    affiliation: "owner,collaborator,organization_member",
+  });
+  return (Array.isArray(data) ? data : []).map((r: any) => ({
+    fullName: String(r.full_name || `${r.owner?.login}/${r.name}`),
+    owner: String(r.owner?.login || ""),
+    name: String(r.name || ""),
+    url: `https://github.com/${r.owner?.login}/${r.name}`,
+    defaultBranch: String(r.default_branch || "main"),
+    private: Boolean(r.private),
+    updatedAt: r.updated_at ? String(r.updated_at) : null,
+    description: typeof r.description === "string" ? r.description.slice(0, 140) : "",
+  })).filter(r => r.owner && r.name);
+}
+
+export async function listRepositoryBranches(userId: string, ownerInput: unknown, repoInput: unknown) {
+  const owner = repoName(ownerInput);
+  const repo = repoName(repoInput);
+  const api = await githubClient(userId);
+  const { data } = await api.repos.listBranches({ owner, repo, per_page: 50 });
+  return (Array.isArray(data) ? data : []).map((b: any) => ({ name: String(b.name || "") })).filter(b => b.name);
+}
+
+export type ImportedProjectKind = "static-html" | "react-vite" | "nextjs" | "node-fullstack" | "python" | "generic";
+
+export function detectImportedProjectKind(files: Array<{ path: string; content?: string; encoding?: string }>): {
+  kind: ImportedProjectKind;
+  label: string;
+} {
+  const paths = new Set(files.map(f => f.path.toLowerCase()));
+  const pkgFile = files.find(f => f.path.toLowerCase() === "package.json" && f.encoding !== "base64");
+  let deps: Record<string, string> = {};
+  if (pkgFile?.content) {
+    try {
+      const parsed = JSON.parse(pkgFile.content);
+      deps = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) };
+    } catch {}
+  }
+  if (paths.has("next.config.js") || paths.has("next.config.mjs") || paths.has("next.config.ts") || "next" in deps) {
+    return { kind: "nextjs", label: "Next.js App" };
+  }
+  const hasServer = [...paths].some(p => p.startsWith("server/") || p.startsWith("api/")) || "express" in deps || "fastify" in deps || "hono" in deps;
+  const hasClient = [...paths].some(p => p.startsWith("client/") || p.startsWith("src/")) || "react" in deps || "vite" in deps;
+  if (hasServer && hasClient) {
+    return { kind: "node-fullstack", label: "Full-Stack App" };
+  }
+  if ([...paths].some(p => /^vite\.config\./.test(p)) || "vite" in deps || "react" in deps) {
+    return { kind: "react-vite", label: "React / Vite App" };
+  }
+  if (paths.has("requirements.txt") || paths.has("pyproject.toml") || [...paths].some(p => p.endsWith(".py"))) {
+    return { kind: "python", label: "Python Project" };
+  }
+  if (paths.has("index.html") || [...paths].some(p => !p.includes("/") && /\.html?$/i.test(p))) {
+    return { kind: "static-html", label: "Static Website" };
+  }
+  return { kind: "generic", label: "Multi-file Project" };
+}
+
 function languageFor(path: string): string {
   const ext = path.split(".").pop()?.toLowerCase() || "";
   return ({ ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript", html: "html", css: "css", json: "json", md: "markdown", py: "python", yml: "yaml", yaml: "yaml" } as Record<string, string>)[ext] || "plaintext";
 }
 
-export async function importGithubProject(opts: { userId: string; url: string; branch?: string }) {
-  const { owner, repo } = parseGithubRepository(opts.url);
+export async function importGithubProject(opts: {
+  userId: string;
+  url: string;
+  branch?: string;
+  subpath?: string;
+  sourceCodeOnly?: boolean;
+}) {
+  const parsed = parseGithubImportTarget(opts.url);
+  const { owner, repo } = parsed;
+  const subpath = normalizeImportSubpath(opts.subpath ?? parsed.subpath ?? "");
+  const sourceCodeOnly = Boolean(opts.sourceCodeOnly);
   const api = await githubClient(opts.userId);
   const { data: repository } = await api.repos.get({ owner, repo });
-  const branch = branchName(opts.branch ?? repository.default_branch);
+  const branch = branchName(opts.branch ?? parsed.branch ?? repository.default_branch);
   const { data: ref } = await api.git.getRef({ owner, repo, ref: `heads/${branch}` });
   const sha = ref.object.sha;
   const { data: commit } = await api.git.getCommit({ owner, repo, commit_sha: sha });
   const { data: tree } = await api.git.getTree({ owner, repo, tree_sha: commit.tree.sha, recursive: "1" });
-  if (tree.truncated || tree.tree.length > 5000) throw new GithubProjectError(413, "Repository tree is too large; import was not saved.");
+  if (tree.truncated || tree.tree.length > 5000) throw new GithubProjectError(413, "Repository tree is too large; try importing a specific subfolder (for example apps/web or src). Import was not saved.");
   const files: ProjectFile[] = [];
   const sizedFiles: Array<{ path: string; bytes: number }> = [];
   const excluded: Array<{ path: string; reason: string }> = [];
-  const eligibleTextEntries: any[] = [];
-  const eligibleBinaryEntries: any[] = [];
+  const eligibleTextEntries: Array<{ entry: any; localPath: string }> = [];
+  const eligibleBinaryEntries: Array<{ entry: any; localPath: string }> = [];
+  const subpathPrefix = subpath ? `${subpath}/` : "";
   for (const entry of tree.tree) {
     if (entry.type === "tree") continue;
-    const path = entry.path;
+    const rawPath = String(entry.path || "");
+    if (subpathPrefix) {
+      if (!rawPath.startsWith(subpathPrefix)) continue;
+    }
+    const path = subpathPrefix ? rawPath.slice(subpathPrefix.length) : rawPath;
+    if (!path) continue;
     let reason = "";
     if (entry.type === "commit" || entry.mode === "160000") reason = "Submodule is not imported";
     else if (entry.mode === "120000") reason = "Symbolic link is not imported";
@@ -424,27 +535,32 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     else if (IGNORED_DIRECTORY_RE.test(path)) reason = "Dependency or generated directory";
     else if (CHAT_PASTE_RE.test(path)) reason = "Chat paste attachment excluded";
     else if (UNSUPPORTED_BINARY_RE.test(path)) reason = "Unsupported binary or generated file";
+    else if (sourceCodeOnly && isBinaryProjectPath(path)) reason = "Skipped (Source code only mode)";
     else if (LOCKFILE_RE.test(path) && (entry.size ?? 0) > MAX_LOCKFILE_BYTES) reason = "Large lockfile excluded (> 500 KB)";
     else if ((entry.size ?? 0) > MAX_FILE_BYTES) reason = `File exceeds ${Math.round(MAX_FILE_BYTES / 1_000_000)} MB limit`;
     if (reason) { excluded.push({ path, reason }); continue; }
-    if (isBinaryProjectPath(path)) eligibleBinaryEntries.push(entry);
-    else eligibleTextEntries.push(entry);
+    if (isBinaryProjectPath(path)) eligibleBinaryEntries.push({ entry, localPath: path });
+    else eligibleTextEntries.push({ entry, localPath: path });
+  }
+  if (subpath && eligibleTextEntries.length === 0 && eligibleBinaryEntries.length === 0 && excluded.length === 0) {
+    throw new GithubProjectError(404, `Subfolder "${subpath}" was not found on branch ${branch}; import was not saved.`);
   }
   // Prioritize app binary assets (e.g. public/, src/) and smaller icons/fonts
   // before attached_assets/ screenshots so source code and key assets always fit.
   eligibleBinaryEntries.sort((a, b) => {
-    const aAttached = /(^|\/)attached_assets\//i.test(a.path) ? 1 : 0;
-    const bAttached = /(^|\/)attached_assets\//i.test(b.path) ? 1 : 0;
+    const aAttached = /(^|\/)attached_assets\//i.test(a.localPath) ? 1 : 0;
+    const bAttached = /(^|\/)attached_assets\//i.test(b.localPath) ? 1 : 0;
     if (aAttached !== bAttached) return aAttached - bAttached;
-    return (a.size ?? 0) - (b.size ?? 0);
+    return (a.entry.size ?? 0) - (b.entry.size ?? 0);
   });
 
   let total = 0;
-  for (const entry of [...eligibleTextEntries, ...eligibleBinaryEntries]) {
-    const path = entry.path;
+  let skippedForBudgetCount = 0;
+  for (const { entry, localPath: path } of [...eligibleTextEntries, ...eligibleBinaryEntries]) {
     const isBinary = isBinaryProjectPath(path);
     if (isBinary && (files.length + 1 > MAX_FILES || total + (entry.size ?? 0) > MAX_TOTAL_BYTES)) {
       excluded.push({ path, reason: `Skipped: ${Math.round(MAX_TOTAL_BYTES / 1_000_000)} MB project budget reached (source code preserved)` });
+      skippedForBudgetCount++;
       continue;
     }
     const { data: blob } = await api.git.getBlob({ owner, repo, file_sha: entry.sha });
@@ -494,6 +610,7 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     const nextTotal = total + buffer.length;
     if (isBinary && (nextCount > MAX_FILES || nextTotal > MAX_TOTAL_BYTES)) {
       excluded.push({ path, reason: `Skipped: ${Math.round(MAX_TOTAL_BYTES / 1_000_000)} MB project budget reached (source code preserved)` });
+      skippedForBudgetCount++;
       continue;
     }
     if (nextCount > MAX_FILES) {
@@ -509,8 +626,19 @@ export async function importGithubProject(opts: { userId: string; url: string; b
   }
   if (!files.length) throw new GithubProjectError(400, "Repository contains no supported, safe files.");
   validateProjectFiles(files);
+  const detected = detectImportedProjectKind(files);
   return {
-    files, repo: { owner, name: repo, branch, sha },
+    files,
+    repo: { owner, name: repo, branch, sha, ...(subpath ? { subpath } : {}) },
+    summary: {
+      importedCount: files.length,
+      excludedCount: excluded.length,
+      totalBytes: total,
+      projectKind: detected.kind,
+      projectKindLabel: detected.label,
+      skippedForBudgetCount,
+      sourceCodeOnly,
+    },
     excluded: excluded.map(entry => ({
       ...entry,
       path: /^[A-Za-z0-9_./@()+ -]{1,240}$/.test(entry.path) &&

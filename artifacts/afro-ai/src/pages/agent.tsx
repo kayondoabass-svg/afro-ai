@@ -1802,7 +1802,22 @@ export default function AgentPage() {
         )}
       </div>
       <div id="workspace-preview-container" role="region" aria-label="Preview" className={`${workspaceMobileView === "preview" ? "flex" : "hidden"} min-h-0 flex-1 ${previewOpen ? "md:flex md:col-start-2 md:row-start-3 md:row-span-4" : "md:hidden"}`}>
-        <ProjectWorkspacePreview conversationId={conversationId} projectId={activeProjectId} projectType={isFullstack ? "fullstack" : activeProject?.type} blocked={projectBlocked} conversationHtml={latestAssistantHtml()} target={workspacePreviewTarget} onTargetChange={setWorkspacePreviewTarget} onOpenFiles={() => setProjectPanelOpen(true)} />
+        <ProjectWorkspacePreview
+          conversationId={conversationId}
+          projectId={activeProjectId}
+          projectType={isFullstack ? "fullstack" : activeProject?.type}
+          blocked={projectBlocked}
+          conversationHtml={latestAssistantHtml()}
+          target={workspacePreviewTarget}
+          onTargetChange={setWorkspacePreviewTarget}
+          onOpenFiles={() => setProjectPanelOpen(true)}
+          onAskAi={(prompt) => {
+            setInput(prompt);
+            setWorkspaceMobileView("chat");
+            document.querySelector<HTMLTextAreaElement>("[data-testid='input-chat']")?.focus();
+          }}
+          onPublish={!isFullstack && !staticControlsBlocked ? () => void openPublishFromLatest() : undefined}
+        />
       </div>
       {previewOpen && <div role="separator" aria-label="Resize chat and preview panes" aria-orientation="vertical"
         aria-valuemin={30} aria-valuemax={70} aria-valuenow={workspaceChatWidth} tabIndex={0}

@@ -277,4 +277,33 @@ describe("GitHub project transfers (mock APIs only)", () => {
     expect(result.excluded.some(e => e.path === "attached_assets/IMG_0.png" && /15 MB project budget reached/.test(e.reason))).toBe(true);
     expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "img-0" }));
   });
+  it("normalizes /tree/branch/subfolder URLs, strips the subfolder prefix, and supports sourceCodeOnly mode", async () => {
+    const entries = [
+      { path: "README.md", sha: "root-readme", type: "blob", mode: "100644", size: 10 },
+      { path: "apps/web/package.json", sha: "pkg", type: "blob", mode: "100644", size: 42 },
+      { path: "apps/web/src/app.ts", sha: "app", type: "blob", mode: "100644", size: 22 },
+      { path: "apps/web/public/hero.png", sha: "hero", type: "blob", mode: "100644", size: 500_000 },
+    ];
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockImplementation(async ({ file_sha }) => ({
+      data: {
+        encoding: "base64",
+        content: file_sha === "pkg"
+          ? Buffer.from(JSON.stringify({ dependencies: { react: "^18.0.0", vite: "^5.0.0" } })).toString("base64")
+          : Buffer.from(file.content).toString("base64"),
+      },
+    }));
+    const result = await importGithubProject({
+      userId: "u1",
+      url: "https://github.com/real-owner/app/tree/feature/apps/web",
+      sourceCodeOnly: true,
+    });
+    expect(result.repo.branch).toBe("feature");
+    expect(result.repo.subpath).toBe("apps/web");
+    expect(result.files.map(f => f.path)).toEqual(["package.json", "src/app.ts"]);
+    expect(result.summary.projectKindLabel).toBe("React / Vite App");
+    expect(result.excluded).toContainEqual({ path: "public/hero.png", reason: "Skipped (Source code only mode)" });
+    expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "hero" }));
+    expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "root-readme" }));
+  });
 });

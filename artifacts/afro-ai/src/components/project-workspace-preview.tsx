@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowUpRight, Download, Image as ImageIcon, Monitor, RefreshCw, Smartphone } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, FolderOpen, Globe, Image as ImageIcon, Monitor, RefreshCw, Smartphone, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export type WorkspacePreviewTarget =
@@ -13,6 +13,39 @@ export type WorkspacePreviewTarget =
 
 type ConversationFile = { path: string; content?: string; encoding?: string };
 
+export function detectWorkspaceProjectKind(files: ConversationFile[]): {
+  label: string;
+  needsBuildStep: boolean;
+} {
+  const paths = new Set(files.map(f => f.path.toLowerCase()));
+  const pkg = files.find(f => f.path.toLowerCase() === "package.json" && f.encoding !== "base64");
+  let deps: Record<string, string> = {};
+  if (pkg?.content) {
+    try {
+      const parsed = JSON.parse(pkg.content);
+      deps = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) };
+    } catch {}
+  }
+  if (paths.has("next.config.js") || paths.has("next.config.mjs") || paths.has("next.config.ts") || "next" in deps) {
+    return { label: "Next.js App", needsBuildStep: true };
+  }
+  const hasServer = [...paths].some(p => p.startsWith("server/") || p.startsWith("api/")) || "express" in deps || "fastify" in deps || "hono" in deps;
+  const hasClient = [...paths].some(p => p.startsWith("client/") || p.startsWith("src/")) || "react" in deps || "vite" in deps;
+  if (hasServer && hasClient) {
+    return { label: "Full-Stack App", needsBuildStep: true };
+  }
+  if ([...paths].some(p => /^vite\.config\./.test(p)) || "vite" in deps || "react" in deps) {
+    return { label: "React / Vite App", needsBuildStep: true };
+  }
+  if (paths.has("requirements.txt") || paths.has("pyproject.toml") || [...paths].some(p => p.endsWith(".py"))) {
+    return { label: "Python Project", needsBuildStep: true };
+  }
+  if (paths.has("index.html") || [...paths].some(p => !p.includes("/") && /\.html?$/i.test(p))) {
+    return { label: "Static Website", needsBuildStep: false };
+  }
+  return { label: "Multi-file Project", needsBuildStep: true };
+}
+
 type PreviewData = {
   project: { id: number; name: string; type: string };
   hasContent: boolean;
@@ -23,7 +56,7 @@ type PreviewData = {
 };
 
 export function ProjectWorkspacePreview({
-  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange, onOpenFiles,
+  conversationId, projectId, projectType, blocked = false, conversationHtml, target, onTargetChange, onOpenFiles, onAskAi, onPublish,
 }: {
   conversationId: number | null;
   projectId: number | null;
@@ -33,6 +66,8 @@ export function ProjectWorkspacePreview({
   target: WorkspacePreviewTarget;
   onTargetChange: (target: WorkspacePreviewTarget) => void;
   onOpenFiles?: () => void;
+  onAskAi?: (prompt: string) => void;
+  onPublish?: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
@@ -106,21 +141,62 @@ export function ProjectWorkspacePreview({
       </div>}
       {target?.kind === "website" && blocked && projectType !== "fullstack" && <div role="status" className="mx-auto mt-12 max-w-sm rounded-xl border border-amber-700/40 bg-amber-950/20 p-5 text-center"><AlertTriangle className="mx-auto h-5 w-5 text-amber-300" /><h3 className="mt-3 text-sm font-semibold text-zinc-100">Preview paused</h3><p className="mt-2 text-xs leading-relaxed text-zinc-400">Project metadata or setup must be verified before its website preview can be loaded.</p></div>}
       {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !conversationFiles.isPending && !importedHtml && (conversationFiles.data?.length ?? 0) === 0 && !conversationFiles.isError && <PreviewEmpty text="No page is available yet. Open Project files & review and select an HTML file, or ask Afro AI to create a page first." />}
-      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && !importedHtml && (conversationFiles.data?.length ?? 0) > 0 && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-zinc-700/70 bg-zinc-900/60 p-5 text-center" data-testid="imported-files-summary">
-        <Monitor className="mx-auto h-5 w-5 text-amber-300" />
-        <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported repository files ({conversationFiles.data!.length})</h3>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-400">This repository does not include a standalone root HTML page to preview directly. Browse or edit the imported source files in Project files &amp; review.</p>
-        {onOpenFiles && <Button className="mt-3" size="sm" variant="outline" onClick={onOpenFiles}>Open Project files &amp; review</Button>}
-      </div>}
-      {target?.kind === "website" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && importedHtml && <div className="mx-auto mt-8 max-w-sm rounded-xl border border-violet-700/40 bg-violet-950/20 p-5 text-center">
-        <Monitor className="mx-auto h-5 w-5 text-violet-300" />
-        <h3 className="mt-3 text-sm font-semibold text-zinc-100">Imported website source found</h3>
-        <p className="mt-2 text-xs leading-relaxed text-zinc-400">Previewing runs this HTML in an isolated browser frame. Local files and build steps may not be available.</p>
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <Button size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>Preview {importedHtml.path}</Button>
-          {onOpenFiles && <Button size="sm" variant="outline" onClick={onOpenFiles}>Open Project files &amp; review</Button>}
-        </div>
-      </div>}
+      {target?.kind === "website" && projectType !== "fullstack" && !blocked && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && (conversationFiles.data?.length ?? 0) > 0 && (() => {
+        const filesList = conversationFiles.data!;
+        const detected = detectWorkspaceProjectKind(filesList);
+        return (
+          <div className="mx-auto mt-6 max-w-md rounded-xl border border-zinc-700/70 bg-zinc-900/70 p-5 text-left shadow-lg" data-testid="imported-files-summary">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Monitor className="h-4 w-4 text-amber-300" />
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  {importedHtml ? "Imported website source found" : `Imported repository files (${filesList.length})`}
+                </h3>
+              </div>
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+                {detected.label}
+              </span>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              {importedHtml && !detected.needsBuildStep
+                ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} ready. Previewing runs ${importedHtml.path} in an isolated browser frame, or you can edit and publish right away.`
+                : importedHtml && detected.needsBuildStep
+                  ? `${filesList.length} file${filesList.length === 1 ? "" : "s"} imported. This ${detected.label} normally uses a build step to run live, so previewing ${importedHtml.path} shows the raw HTML shell. Browse files or ask Afro AI to inspect and edit your code.`
+                  : `This ${detected.label} has ${filesList.length} file${filesList.length === 1 ? "" : "s"} and does not include a standalone root HTML page to preview directly. Browse files, ask Afro AI to explain or edit the code, or export your changes back to GitHub.`}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {importedHtml && (
+                <Button size="sm" onClick={() => onTargetChange({ kind: "imported-html", path: importedHtml.path, content: importedHtml.content! })}>
+                  Preview {importedHtml.path}
+                </Button>
+              )}
+              {onOpenFiles && (
+                <Button size="sm" variant={importedHtml ? "outline" : "default"} onClick={onOpenFiles} className="gap-1.5">
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Open Project files &amp; review
+                </Button>
+              )}
+              {onAskAi && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => onAskAi("Summarize my imported project structure, explain how it works, and suggest the best next improvements.")}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                  Ask AI to explain &amp; edit
+                </Button>
+              )}
+              {onPublish && importedHtml && (
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={onPublish}>
+                  <Globe className="h-3.5 w-3.5" />
+                  Publish
+                </Button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {target?.kind === "website" && !conversationHtml && (!projectId || (website.isSuccess && !website.data?.hasContent)) && conversationFiles.isError && <div role="alert" className="mx-auto mt-8 max-w-sm rounded-xl border border-rose-900/50 bg-rose-950/20 p-4 text-sm text-rose-200">
         Could not check imported files for an HTML page. Open Project files &amp; review and refresh the file list.
       </div>}

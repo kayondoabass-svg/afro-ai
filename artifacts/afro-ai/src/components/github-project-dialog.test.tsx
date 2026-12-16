@@ -16,24 +16,31 @@ describe("GitHub project workflow", () => {
     expect(githubRepositoryUrl("https://raw.githubusercontent.com/team/app/main/index.html")).toBeNull();
   });
 
-  it("does not enable import for a tree URL or a root-looking prefix", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() => reply({ connected: true }));
-    render(<GithubProjectDialog {...props} mode="import" url="https://github.com/team/app/tree/main" />);
-    fireEvent.click(screen.getByRole("checkbox"));
+  it("normalizes /tree/branch/subfolder links and still blocks /blob links", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => String(url).endsWith("/repos")
+      ? reply({ repos: [] })
+      : reply({ connected: true }));
+    render(<GithubProjectDialog {...props} mode="import" url="https://github.com/team/app/blob/main/index.ts" />);
+    const checkboxes = screen.getAllByRole("checkbox");
+    fireEvent.click(checkboxes[checkboxes.length - 1]);
     expect(screen.getByRole("button", { name: "Import project files" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/Repository root URL/), { target: { value: "https://github.com/team/app" } });
+    fireEvent.change(screen.getByLabelText(/GitHub repository URL/), { target: { value: "https://github.com/team/app/tree/dev/apps/web" } });
+    expect(screen.getByText(/Normalized link: team\/app · branch dev · folder apps\/web/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import project files" })).toBeEnabled();
   });
 
   it("imports server-scanned files only after confirmation and displays exclusions", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => String(url).endsWith("/status")
-      ? reply({ connected: true })
-      : reply({ files: [{ path: "src/app.ts" }], repo: { owner: "team", name: "app", branch: "dev" }, excluded: [{ path: "logo.png", reason: "Binary unsupported" }] }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      if (String(url).endsWith("/status")) return reply({ connected: true });
+      if (String(url).endsWith("/repos")) return reply({ repos: [] });
+      return reply({ files: [{ path: "src/app.ts" }], repo: { owner: "team", name: "app", branch: "dev" }, excluded: [{ path: "logo.png", reason: "Binary unsupported" }] });
+    });
     render(<GithubProjectDialog {...props} mode="import" url="https://github.com/team/app" />);
     const button = screen.getByRole("button", { name: "Import project files" });
     expect(button).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Branch/), { target: { value: "dev" } });
-    fireEvent.click(screen.getByRole("checkbox"));
+    const checkboxes = screen.getAllByRole("checkbox");
+    fireEvent.click(checkboxes[checkboxes.length - 1]);
     fireEvent.click(button);
     await screen.findByText("logo.png: Binary unsupported");
     expect(fetchMock).toHaveBeenCalledWith("/api/github/import", expect.objectContaining({ body: JSON.stringify({ conversationId: 12, url: "https://github.com/team/app", branch: "dev", mode: "merge" }) }));
@@ -42,16 +49,39 @@ describe("GitHub project workflow", () => {
   });
 
   it("labels safe binary assets separately and explains transfer limits and LFS exclusion", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation((url) => String(url).endsWith("/status")
-      ? reply({ connected: true })
-      : reply({ files: [{ path: "assets/logo.png", language: "binary", encoding: "base64", content: "AP8B" }, { path: "index.html", language: "html", content: "hi" }], repo: { owner: "team", name: "app", branch: "main" }, excluded: [{ path: "large.psd", reason: "Unsupported binary file" }] }));
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      if (String(url).endsWith("/status")) return reply({ connected: true });
+      if (String(url).endsWith("/repos")) return reply({ repos: [] });
+      return reply({ files: [{ path: "assets/logo.png", language: "binary", encoding: "base64", content: "AP8B" }, { path: "index.html", language: "html", content: "hi" }], repo: { owner: "team", name: "app", branch: "main" }, excluded: [{ path: "large.psd", reason: "Unsupported binary file" }] });
+    });
     render(<GithubProjectDialog {...props} mode="import" url="https://github.com/team/app" />);
     expect(screen.getByText(/2 MB per file, 15 MB per project, and 500 files/)).toHaveTextContent("Git LFS objects are not imported or exported");
-    fireEvent.click(screen.getByRole("checkbox"));
+    const checkboxes = screen.getAllByRole("checkbox");
+    fireEvent.click(checkboxes[checkboxes.length - 1]);
     fireEvent.click(screen.getByRole("button", { name: "Import project files" }));
     expect(await screen.findByText(/assets\/logo.png/)).toHaveTextContent("binary asset");
     expect(screen.getByText(/index.html/)).toHaveTextContent("(text)");
     expect(screen.getByText(/large.psd/)).toHaveTextContent("Unsupported binary file");
+  });
+
+  it("lets connected users pick a repo and branch and offers guided recovery on size errors", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      const u = String(url);
+      if (u.endsWith("/status")) return reply({ connected: true });
+      if (u.endsWith("/repos")) return reply({ repos: [{ fullName: "acme/web-app", owner: "acme", name: "web-app", url: "https://github.com/acme/web-app", defaultBranch: "main", private: true, description: "Client site" }] });
+      if (u.endsWith("/branches")) return reply({ branches: [{ name: "main" }, { name: "staging" }] });
+      return reply({ error: "Repository exceeds the 15 MB transfer limit" }, 413);
+    });
+    render(<GithubProjectDialog {...props} mode="import" />);
+    const repoBtn = await screen.findByText("acme/web-app");
+    fireEvent.click(repoBtn);
+    await screen.findByRole("option", { name: "staging" });
+    const checkboxes = screen.getAllByRole("checkbox");
+    fireEvent.click(checkboxes[checkboxes.length - 1]);
+    fireEvent.click(screen.getByRole("button", { name: "Import project files" }));
+    expect(await screen.findByText("Quick ways to import this repository:")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Source code only" }));
+    expect(screen.getByLabelText(/Source code only/)).toBeChecked();
   });
 
   it("defaults to private, reviews only changed paths, and binds push to reviewed SHA", async () => {
