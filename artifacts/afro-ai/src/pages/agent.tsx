@@ -254,11 +254,11 @@ export default function AgentPage() {
   const [githubImportUrl, setGithubImportUrl] = useState("");
   const oauthImportReturnRef = useRef(false);
   useEffect(() => {
-    setGithubExportOpen(false);
     if (oauthImportReturnRef.current) {
       oauthImportReturnRef.current = false;
       return;
     }
+    setGithubExportOpen(false);
     setGithubImportOpen(false);
   }, [conversationId, activeProjectId, isFullstack]);
   const [publishCode, setPublishCode] = useState("");
@@ -1098,7 +1098,7 @@ export default function AgentPage() {
     const status = params.get("github");
     if (status !== "connected" && status !== "error") return;
 
-    let saved: { conversationId?: number; repoUrl?: string } | null = null;
+    let saved: { conversationId?: number; repoUrl?: string; mode?: "import" | "export" } | null = null;
     try {
       const raw = window.sessionStorage.getItem("afro_github_import_return");
       if (raw) saved = JSON.parse(raw);
@@ -1121,8 +1121,13 @@ export default function AgentPage() {
     toast({ title: "GitHub connected", description: "Continue importing the repository you selected." });
     const conversationToRestore = Number(saved?.conversationId);
     const openImport = () => {
-      setGithubImportUrl(typeof saved?.repoUrl === "string" ? saved.repoUrl : "");
-      setGithubImportOpen(true);
+      if (saved?.mode === "export") {
+        setGithubImportOpen(false);
+        setGithubExportOpen(true);
+      } else {
+        setGithubImportUrl(typeof saved?.repoUrl === "string" ? saved.repoUrl : "");
+        setGithubImportOpen(true);
+      }
     };
     if (Number.isSafeInteger(conversationToRestore) && conversationToRestore > 0 && conversationId !== conversationToRestore) {
       oauthImportReturnRef.current = true;
@@ -1484,6 +1489,12 @@ export default function AgentPage() {
                 </div>
                 {openedProjectFile && <div className="text-xs">
                   <strong>{openedProjectFile.path}</strong>
+                  {/\.html?$/i.test(openedProjectFile.path) && openedProjectFile.encoding !== "base64" && typeof openedProjectFile.content === "string" && <Button size="sm" variant="outline" className="ml-2" onClick={() => {
+                    setWorkspacePreviewTarget({ kind: "imported-html", path: openedProjectFile.path, content: openedProjectFile.content! });
+                    setPreviewOpen(true);
+                    setWorkspaceMobileView("preview");
+                    setProjectPanelOpen(false);
+                  }}>Preview HTML</Button>}
                   <pre className="whitespace-pre-wrap break-all max-h-40 overflow-auto border border-zinc-800 p-2">{openedProjectFile.encoding === "base64" ? "Binary asset (not readable by project agent)" : openedProjectFile.content}</pre>
                 </div>}
                 {toolActivity.length > 0 && <section aria-label="Project tool activity" className="text-xs space-y-1">
@@ -1638,6 +1649,7 @@ export default function AgentPage() {
                   ["Undo previous version", handleUndo],
                   ["Redo version", handleRedo],
                   ["Project files & review", () => setProjectPanelOpen(true)],
+                  ["Import from GitHub", () => { setGithubImportUrl(""); setGithubImportOpen(true); }],
                   ["Classic builder", goToCode],
                   ["Open published site", goToWeb],
                   ["Shell", goToShell],
@@ -1677,7 +1689,7 @@ export default function AgentPage() {
       </div>
 
       {/* Messages */}
-      <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} className={`agent-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
+      <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} className={`agent-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
         {messages.length === 0 && !working && (
           <NewChatEntry name={user?.firstName} onSuggestion={value => {
             setInput(value);
@@ -1931,8 +1943,11 @@ export default function AgentPage() {
           if (conversationId) {
             qc.invalidateQueries({ queryKey: ["/api/d1/project-files", conversationId] });
           }
+          setWorkspacePreviewTarget({ kind: "website" });
+          setPreviewOpen(true);
+          setWorkspaceMobileView("preview");
           setProjectPanelOpen(true);
-          toast({ title: "GitHub repository imported", description: "Project files are ready in Project files & review." });
+          toast({ title: "GitHub repository imported", description: "Open Preview and choose Preview index.html to run an imported HTML page." });
         }}
         prepareExport={async () => {}}
         prepareImport={async () => {
