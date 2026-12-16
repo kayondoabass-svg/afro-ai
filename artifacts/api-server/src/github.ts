@@ -312,6 +312,7 @@ const MAX_LOCKFILE_BYTES = 500_000;
 const IGNORED_DIRECTORY_RE = /(^|\/)(?:\.git|node_modules|vendor|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|coverage|out|target|__pycache__|\.venv|venv|\.gradle|\.idea)(\/|$)/i;
 const UNSUPPORTED_BINARY_RE = /\.(?:pdf|zip|gz|tar|tgz|7z|rar|mp[34]|mov|avi|mkv|wav|flac|exe|dll|so|dylib|jar|apk|ipa|dmg|sqlite|db|wasm|psd|ai|sketch|bin|pyc|o|a|map)$/i;
 const LOCKFILE_RE = /(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/i;
+const CHAT_PASTE_RE = /(^|\/)attached_assets\/Pasted-.*\.txt$/i;
 
 function formatBytesMb(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -411,7 +412,8 @@ export async function importGithubProject(opts: { userId: string; url: string; b
   const files: ProjectFile[] = [];
   const sizedFiles: Array<{ path: string; bytes: number }> = [];
   const excluded: Array<{ path: string; reason: string }> = [];
-  let total = 0;
+  const eligibleTextEntries: any[] = [];
+  const eligibleBinaryEntries: any[] = [];
   for (const entry of tree.tree) {
     if (entry.type === "tree") continue;
     const path = entry.path;
@@ -420,10 +422,31 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     else if (entry.mode === "120000") reason = "Symbolic link is not imported";
     else if (entry.type !== "blob") reason = "Unsupported tree entry";
     else if (IGNORED_DIRECTORY_RE.test(path)) reason = "Dependency or generated directory";
+    else if (CHAT_PASTE_RE.test(path)) reason = "Chat paste attachment excluded";
     else if (UNSUPPORTED_BINARY_RE.test(path)) reason = "Unsupported binary or generated file";
     else if (LOCKFILE_RE.test(path) && (entry.size ?? 0) > MAX_LOCKFILE_BYTES) reason = "Large lockfile excluded (> 500 KB)";
     else if ((entry.size ?? 0) > MAX_FILE_BYTES) reason = `File exceeds ${Math.round(MAX_FILE_BYTES / 1_000_000)} MB limit`;
     if (reason) { excluded.push({ path, reason }); continue; }
+    if (isBinaryProjectPath(path)) eligibleBinaryEntries.push(entry);
+    else eligibleTextEntries.push(entry);
+  }
+  // Prioritize app binary assets (e.g. public/, src/) and smaller icons/fonts
+  // before attached_assets/ screenshots so source code and key assets always fit.
+  eligibleBinaryEntries.sort((a, b) => {
+    const aAttached = /(^|\/)attached_assets\//i.test(a.path) ? 1 : 0;
+    const bAttached = /(^|\/)attached_assets\//i.test(b.path) ? 1 : 0;
+    if (aAttached !== bAttached) return aAttached - bAttached;
+    return (a.size ?? 0) - (b.size ?? 0);
+  });
+
+  let total = 0;
+  for (const entry of [...eligibleTextEntries, ...eligibleBinaryEntries]) {
+    const path = entry.path;
+    const isBinary = isBinaryProjectPath(path);
+    if (isBinary && (files.length + 1 > MAX_FILES || total + (entry.size ?? 0) > MAX_TOTAL_BYTES)) {
+      excluded.push({ path, reason: `Skipped: ${Math.round(MAX_TOTAL_BYTES / 1_000_000)} MB project budget reached (source code preserved)` });
+      continue;
+    }
     const { data: blob } = await api.git.getBlob({ owner, repo, file_sha: entry.sha });
     if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new GithubProjectError(502, "Unsupported GitHub blob encoding; import was not saved.");
     if (blob.content.length > Math.ceil(MAX_FILE_BYTES / 3) * 4 + 1024) {
@@ -451,7 +474,7 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     }
     let content: string;
     let candidate: ProjectFile;
-    if (isBinaryProjectPath(path)) {
+    if (isBinary) {
       candidate = { path, name: path.split("/").pop()!, language: "binary", encoding: "base64", content: buffer.toString("base64") };
     } else {
       try { content = new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
@@ -469,6 +492,10 @@ export async function importGithubProject(opts: { userId: string; url: string; b
     }
     const nextCount = files.length + 1;
     const nextTotal = total + buffer.length;
+    if (isBinary && (nextCount > MAX_FILES || nextTotal > MAX_TOTAL_BYTES)) {
+      excluded.push({ path, reason: `Skipped: ${Math.round(MAX_TOTAL_BYTES / 1_000_000)} MB project budget reached (source code preserved)` });
+      continue;
+    }
     if (nextCount > MAX_FILES) {
       throw new GithubProjectError(413, `Repository exceeds ${MAX_FILES} supported files; import was not saved. Largest files: ${summarizeLargestPaths([...sizedFiles, { path, bytes: buffer.length }])}.`);
     }

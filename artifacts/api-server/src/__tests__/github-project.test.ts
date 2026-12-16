@@ -251,4 +251,30 @@ describe("GitHub project transfers (mock APIs only)", () => {
     });
     await expect(previewGithubExport(opts)).rejects.toMatchObject({ status: 403 });
   });
+  it("preserves all source code and gracefully skips excess attached_assets images when total would exceed 15 MB", async () => {
+    const textChunk = Buffer.from("x".repeat(1_800_000)).toString("base64");
+    const entries = [
+      ...Array.from({ length: 8 }, (_, idx) => ({
+        path: `src/module-${idx}.ts`, sha: `mod-${idx}`, type: "blob", mode: "100644", size: 1_800_000,
+      })),
+      { path: "attached_assets/IMG_0.png", sha: "img-0", type: "blob", mode: "100644", size: 900_000 },
+      { path: "public/logo.png", sha: "logo", type: "blob", mode: "100644", size: 70 },
+      { path: "src/app.ts", sha: "keep", type: "blob", mode: "100644", size: 22 },
+      { path: "attached_assets/Pasted-notes.txt", sha: "paste", type: "blob", mode: "100644", size: 50 },
+    ];
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockImplementation(async ({ file_sha }) => ({
+      data: {
+        encoding: "base64",
+        content: file_sha === "keep" ? Buffer.from(file.content).toString("base64")
+          : file_sha.startsWith("mod-") ? textChunk : png.content,
+      },
+    }));
+    const result = await importGithubProject({ userId: "u1", url: "https://github.com/real-owner/app" });
+    expect(result.files.map(f => f.path)).toContain("src/app.ts");
+    expect(result.files.map(f => f.path)).toContain("public/logo.png");
+    expect(result.excluded.some(e => e.path === "attached_assets/Pasted-notes.txt")).toBe(true);
+    expect(result.excluded.some(e => e.path === "attached_assets/IMG_0.png" && /15 MB project budget reached/.test(e.reason))).toBe(true);
+    expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "img-0" }));
+  });
 });
