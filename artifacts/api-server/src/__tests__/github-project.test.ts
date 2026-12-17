@@ -16,7 +16,7 @@ vi.mock("../db", () => ({ db: { select: () => ({ from: () => ({ where: async () 
 vi.mock("@octokit/rest", () => ({ Octokit: class { constructor(opts: unknown) { mock.auth(opts); return mock.api; } } }));
 
 import {
-  encryptToken, exportGithubProject, githubErrorResponse, importGithubProject,
+  createGithubTransferRateLimiter, encryptToken, exportGithubProject, githubErrorResponse, importGithubProject,
   parseGithubRepository, previewGithubExport, pushHtmlToRepo,
 } from "../github";
 
@@ -305,5 +305,43 @@ describe("GitHub project transfers (mock APIs only)", () => {
     expect(result.excluded).toContainEqual({ path: "public/hero.png", reason: "Skipped (Source code only mode)" });
     expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "hero" }));
     expect(mock.api.git.getBlob).not.toHaveBeenCalledWith(expect.objectContaining({ file_sha: "root-readme" }));
+  });
+  it("allows signed-in users without GitHub OAuth to import public repos and prompts OAuth for private repos", async () => {
+    mock.row = undefined;
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: [{ path: file.path, sha: "keep", type: "blob", mode: "100644", size: 22 }] } });
+    mock.api.git.getBlob.mockResolvedValue({ data: { encoding: "base64", content: Buffer.from(file.content).toString("base64") } });
+    const result = await importGithubProject({ userId: "u-no-oauth", url: "https://github.com/public-org/demo" });
+    expect(result.files).toEqual([file]);
+    expect(mock.auth).toHaveBeenCalledWith(undefined);
+
+    mock.api.repos.get.mockRejectedValueOnce({ status: 404 });
+    await expect(importGithubProject({ userId: "u-no-oauth", url: "https://github.com/private-org/secret" }))
+      .rejects.toMatchObject({ status: 401, message: expect.stringContaining("Connect your GitHub account") });
+  });
+  it("blocks both preview and export commit writes when push permission is false", async () => {
+    mock.api.repos.get.mockResolvedValue({
+      data: { owner: { login: "real-owner" }, default_branch: "main", permissions: { push: false } },
+    });
+    await expect(previewGithubExport(opts)).rejects.toMatchObject({ status: 403 });
+    await expect(exportGithubProject({ ...opts, expectedSha: base, message: "Push" })).rejects.toMatchObject({ status: 403 });
+    expect(mock.api.git.createBlob).not.toHaveBeenCalled();
+    expect(mock.api.git.updateRef).not.toHaveBeenCalled();
+  });
+  it("enforces per-user GitHub transfer rate limits and resets after the window expires", () => {
+    const check = createGithubTransferRateLimiter({ maxPerWindow: 2, windowMs: 1000 });
+    expect(check("user-a", 100)).toBe(true);
+    expect(check("user-a", 200)).toBe(true);
+    expect(check("user-a", 300)).toBe(false);
+    expect(check("user-b", 300)).toBe(true);
+    expect(check("user-a", 1200)).toBe(true);
+  });
+  it("reports measured count and largest files when accepted text files exceed the 500-file cap", async () => {
+    const entries = Array.from({ length: 501 }, (_, idx) => ({
+      path: `src/f-${idx}.ts`, sha: `s-${idx}`, type: "blob", mode: "100644", size: 20,
+    }));
+    mock.api.git.getTree.mockResolvedValue({ data: { tree: entries } });
+    mock.api.git.getBlob.mockResolvedValue({ data: { encoding: "base64", content: Buffer.from("export const x = 1;").toString("base64") } });
+    await expect(importGithubProject({ userId: "u1", url: "https://github.com/real-owner/app" }))
+      .rejects.toThrow(/500 supported files.*Largest files:/);
   });
 });

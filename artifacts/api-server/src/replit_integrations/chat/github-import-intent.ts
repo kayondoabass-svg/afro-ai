@@ -9,27 +9,28 @@ export interface GithubImportIntent {
 }
 
 export const GITHUB_CHAT_CAPABILITY_NOTE = [
-  "- GitHub import: Afro AI CAN pull and import files from a public or OAuth-connected GitHub repository root URL (https://github.com/owner/repo, not /tree or /blob) into the active project conversation.",
-  "- Import supports merge (overwrite matching paths) or replace (replace all project files), up to 2 MB per file, 15 MB per project, and 500 files, including supported image/font binaries. Generated directories, Git LFS pointers, and blocked paths are excluded.",
+  "- GitHub import: Afro AI CAN pull and import files from a public or OAuth-connected GitHub repository URL (https://github.com/owner/repo or https://github.com/owner/repo/tree/branch/subfolder) into the active project conversation.",
+  "- Import supports merge (overwrite matching paths) or replace (replace all project files), optional branch and subfolder targeting, Source code only mode, and up to 2 MB per file, 15 MB per project, and 500 files, including supported image/font binaries. Generated directories, large lockfiles, Git LFS pointers, and blocked paths are automatically excluded.",
   "- Importing loads files into the workspace for viewing, editing, and exporting back to GitHub; it does not automatically run imported code or deploy to a VPS.",
   "- Never tell a user Afro AI cannot pull or import a project from GitHub. Guide them to open and confirm the Import GitHub project dialog.",
 ].join("\n");
 
 /**
- * Extracts a strict GitHub repository root URL (https://github.com/owner/repo).
- * Rejects /tree, /blob, query params, fragments, and dot segments.
+ * Extracts a strict GitHub repository root URL (https://github.com/owner/repo)
+ * or branch/subfolder tree URL (https://github.com/owner/repo/tree/branch[/subfolder]).
+ * Rejects /blob, query params, fragments, and dot segments.
  */
 export function extractGithubRepoRootUrl(text: string): string | null {
   for (const match of text.match(/https:\/\/github\.com\/[^\s<>"']+/g) || []) {
     const candidate = match.replace(/[.,)!?]+$/, "");
     try {
       const url = new URL(candidate);
+      if (url.origin !== "https://github.com" || url.search || url.hash) continue;
+      const segments = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+      if (segments.some(seg => !seg || seg === "." || seg === "..")) continue;
       if (
-        url.origin === "https://github.com" &&
-        !url.search &&
-        !url.hash &&
-        /^\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\/?$/.test(url.pathname) &&
-        ![".", ".."].includes(url.pathname.split("/")[2])
+        /^\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\/?$/.test(url.pathname) ||
+        /^\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\/tree\/[^/]+(?:\/.+)?\/?$/.test(url.pathname)
       ) {
         return candidate.replace(/\/$/, "");
       }
@@ -93,7 +94,7 @@ export function buildGithubImportAssistantReply(repoUrl: string | null): string 
     "Yes — Afro AI can pull and import a GitHub repository directly into this project workspace.",
     "",
     "I've opened the **Import GitHub project** dialog for you:",
-    "1. Paste your repository root URL (for example `https://github.com/owner/repo`, not a `/tree` or `/blob` link).",
+    "1. Paste your repository URL (for example `https://github.com/owner/repo` or a `/tree/branch/subfolder` link).",
     "2. Click **Connect GitHub with OAuth** if the repository is private or not yet connected.",
     "3. Choose **Merge** or **Replace**, confirm, and click **Import project files**.",
     "",

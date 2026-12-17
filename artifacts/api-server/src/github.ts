@@ -309,7 +309,7 @@ const MAX_FILE_BYTES = PROJECT_FILE_LIMITS.fileBytes;
 const MAX_TOTAL_BYTES = PROJECT_FILE_LIMITS.totalBytes;
 const MAX_LOCKFILE_BYTES = 500_000;
 
-const IGNORED_DIRECTORY_RE = /(^|\/)(?:\.git|node_modules|vendor|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|coverage|out|target|__pycache__|\.venv|venv|\.gradle|\.idea)(\/|$)/i;
+const IGNORED_DIRECTORY_RE = /(^|\/)(?:\.git|node_modules|vendor|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|\.vite|\.parcel-cache|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.nyc_output|storybook-static|coverage|out|target|__pycache__|\.venv|venv|\.gradle|\.idea)(\/|$)/i;
 const UNSUPPORTED_BINARY_RE = /\.(?:pdf|zip|gz|tar|tgz|7z|rar|mp[34]|mov|avi|mkv|wav|flac|exe|dll|so|dylib|jar|apk|ipa|dmg|sqlite|db|wasm|psd|ai|sketch|bin|pyc|o|a|map)$/i;
 const LOCKFILE_RE = /(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/i;
 const CHAT_PASTE_RE = /(^|\/)attached_assets\/Pasted-.*\.txt$/i;
@@ -361,10 +361,39 @@ export function assertSafeGithubFiles(files: Array<{ path: string; content: stri
   }
 }
 
+export function createGithubTransferRateLimiter(opts: { maxPerWindow?: number; windowMs?: number; maxTrackedUsers?: number } = {}) {
+  const maxPerWindow = opts.maxPerWindow ?? 20;
+  const windowMs = opts.windowMs ?? 60 * 60 * 1000;
+  const maxTrackedUsers = opts.maxTrackedUsers ?? 2000;
+  const hits = new Map<string, number[]>();
+  return function checkGithubTransferLimit(userId: string, now = Date.now()): boolean {
+    const recent = (hits.get(userId) || []).filter(ts => now - ts < windowMs);
+    if (recent.length >= maxPerWindow) {
+      hits.set(userId, recent);
+      return false;
+    }
+    recent.push(now);
+    hits.set(userId, recent);
+    if (hits.size > maxTrackedUsers) {
+      for (const [key, timestamps] of hits) {
+        if (timestamps.every(ts => now - ts >= windowMs)) hits.delete(key);
+        if (hits.size <= maxTrackedUsers) break;
+      }
+    }
+    return true;
+  };
+}
+
 async function githubClient(userId: string) {
   const token = await getUserToken(userId);
   if (!token) throw new GithubProjectError(401, "GitHub account not connected.");
   return getOctokit(decryptToken(token.accessTokenEnc));
+}
+
+async function githubImportClient(userId: string): Promise<{ api: Octokit; authenticated: boolean }> {
+  const token = await getUserToken(userId);
+  if (token) return { api: getOctokit(decryptToken(token.accessTokenEnc)), authenticated: true };
+  return { api: new Octokit(), authenticated: false };
 }
 
 function repoName(value: unknown): string {
@@ -506,8 +535,16 @@ export async function importGithubProject(opts: {
   const { owner, repo } = parsed;
   const subpath = normalizeImportSubpath(opts.subpath ?? parsed.subpath ?? "");
   const sourceCodeOnly = Boolean(opts.sourceCodeOnly);
-  const api = await githubClient(opts.userId);
-  const { data: repository } = await api.repos.get({ owner, repo });
+  const { api, authenticated } = await githubImportClient(opts.userId);
+  let repository: any;
+  try {
+    repository = (await api.repos.get({ owner, repo })).data;
+  } catch (error: any) {
+    if (!authenticated && (error?.status === 404 || error?.status === 401 || error?.status === 403)) {
+      throw new GithubProjectError(401, "Could not read this repository without GitHub OAuth. Connect your GitHub account if the repository is private or rate-limited.");
+    }
+    throw error;
+  }
   const branch = branchName(opts.branch ?? parsed.branch ?? repository.default_branch);
   const { data: ref } = await api.git.getRef({ owner, repo, ref: `heads/${branch}` });
   const sha = ref.object.sha;

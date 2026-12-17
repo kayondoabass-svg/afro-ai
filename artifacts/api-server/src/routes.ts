@@ -5999,20 +5999,10 @@ Authorization: Bearer YOUR_API_KEY</pre>
     return res.status(failure.status).json({ error: failure.error });
   };
 
-  const githubTransferHits = new Map<string, number[]>();
-  const GITHUB_TRANSFER_WINDOW_MS = 60 * 60 * 1000;
-  const GITHUB_TRANSFER_MAX_PER_HOUR = 20;
-  const checkGithubTransferLimit = (userId: string): boolean => {
-    const now = Date.now();
-    const recent = (githubTransferHits.get(userId) || []).filter(ts => now - ts < GITHUB_TRANSFER_WINDOW_MS);
-    if (recent.length >= GITHUB_TRANSFER_MAX_PER_HOUR) {
-      githubTransferHits.set(userId, recent);
-      return false;
-    }
-    recent.push(now);
-    githubTransferHits.set(userId, recent);
-    return true;
-  };
+  const checkGithubTransferLimit = github.createGithubTransferRateLimiter({
+    maxPerWindow: 20,
+    windowMs: 60 * 60 * 1000,
+  });
 
   app.get("/api/github/repos", isAuthenticated, async (req: any, res) => {
     try {
