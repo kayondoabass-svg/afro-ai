@@ -80,4 +80,25 @@ describe("workspace-context", () => {
     expect(result).toEqual({ fileCount: 0, readmeFound: false, systemPrompt: null });
     warn.mockRestore();
   });
+
+  it("excludes .env, private keys/certs, node_modules, and .git from workspace context and includes Q&A priority", () => {
+    const summary = buildWorkspaceContextSummary([
+      { path: ".env", content: "DATABASE_URL=postgres://user:pass@host/db" },
+      { path: ".env.production", content: "SECRET=123456" },
+      { path: "certs/server.pem", content: "-----BEGIN PRIVATE KEY-----" },
+      { path: "keys/id_rsa", content: "private" },
+      { path: "node_modules/react/index.js", content: "module.exports = {}" },
+      { path: ".git/config", content: "[core]" },
+      { path: "README.md", content: "# Safe App\nThis is a safe readme." },
+      { path: "src/index.ts", content: "export const ok = true;" },
+    ]);
+
+    expect(summary.fileCount).toBe(2);
+    expect(summary.fileSample).toEqual(["README.md", "src/index.ts"]);
+    const prompt = formatWorkspaceSystemPrompt(summary);
+    expect(prompt).not.toContain(".env");
+    expect(prompt).not.toContain("server.pem");
+    expect(prompt).not.toContain("node_modules");
+    expect(prompt).toContain("WORKSPACE CONVERSATION PRIORITY:");
+  });
 });

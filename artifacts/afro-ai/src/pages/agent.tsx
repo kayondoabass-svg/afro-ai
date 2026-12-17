@@ -33,6 +33,7 @@ import { ProjectEvidencePanel } from "@/components/project-evidence-panel";
 import { ProjectVisualAuditChat } from "@/components/project-visual-audit-chat";
 import { ChatRequestActivity, type ChatRequestStatus } from "@/components/chat-request-activity";
 import { ProjectWorkspacePreview, type WorkspacePreviewTarget } from "@/components/project-workspace-preview";
+import { renderSafeInlineMarkdown, ReplyFeedbackButtons } from "@/lib/chat-markdown-inline";
 import { GithubProjectDialog } from "@/components/github-project-dialog";
 import type { Project } from "@shared/schema";
 import { FULLSTACK_SOURCE_NOTICE, FULLSTACK_EXPORT_NOTICE, isSetupBlocked } from "@/lib/fullstack-project";
@@ -1762,7 +1763,7 @@ export default function AgentPage() {
             ...messages.map(msg => ({
               id: msg.id, timestamp: msg.timestamp,
               node: <AgentSearchContext.Provider value={msg.searchActivity ? [msg.searchActivity] : []}>
-                {msg.role === "web-search" ? msg.searchActivity ? <ChatSearchCard activity={msg.searchActivity} /> : null : <MessageBlock msg={msg} previewBlocked={staticControlsBlocked} onPublish={staticControlsBlocked ? undefined : openPublishFor} onSwitchMode={working ? undefined : (promptText, targetIntent) => { void sendMessage(promptText, [], "chat", false, targetIntent); }} />}
+                {msg.role === "web-search" ? msg.searchActivity ? <ChatSearchCard activity={msg.searchActivity} /> : null : <MessageBlock msg={msg} conversationId={conversationId} previewBlocked={staticControlsBlocked} onPublish={staticControlsBlocked ? undefined : openPublishFor} onSwitchMode={working ? undefined : (promptText, targetIntent) => { void sendMessage(promptText, [], "chat", false, targetIntent); }} />}
               </AgentSearchContext.Provider>,
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
@@ -2066,19 +2067,11 @@ function isFullstackPublishIntent(text: string): boolean {
 // ---------- Sub-components ----------
 
 function renderInline(text: string): React.ReactNode {
-  const regex = /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![A-Za-z0-9_])_(?=\S)[^_\n]*?\S_(?![A-Za-z0-9_]))/g;
-  const parts = text.split(regex);
-  return parts.map((p, i) => {
-    if (p.startsWith("**") && p.endsWith("**")) {
-      return <strong key={i} className="text-zinc-100 font-semibold">{p.slice(2, -2)}</strong>;
-    }
-    if (p.startsWith("`") && p.endsWith("`")) {
-      return <code key={i} className="inline px-1 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[0.8em] font-mono text-violet-300">{p.slice(1, -1)}</code>;
-    }
-    if (p.startsWith("_") && p.endsWith("_")) {
-      return <em key={i} className="italic text-zinc-300">{p.slice(1, -1)}</em>;
-    }
-    return p;
+  return renderSafeInlineMarkdown(text, {
+    strongClassName: "text-zinc-100 font-semibold",
+    codeClassName: "inline px-1 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[0.8em] font-mono text-violet-300",
+    emClassName: "italic text-zinc-300",
+    linkClassName: "underline underline-offset-2 font-medium text-amber-300 break-all hover:text-amber-200",
   });
 }
 
@@ -2113,7 +2106,7 @@ function MarkdownText({ text, className, previewBlocked = false, onPublish }: { 
   );
 }
 
-function MessageBlock({ msg, onPublish, onSwitchMode, previewBlocked = false }: { msg: AgentMessage; onPublish?: (content: string) => void; onSwitchMode?: (promptText: string, targetIntent: string) => void; previewBlocked?: boolean }) {
+function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, previewBlocked = false }: { msg: AgentMessage; conversationId?: number | null; onPublish?: (content: string) => void; onSwitchMode?: (promptText: string, targetIntent: string) => void; previewBlocked?: boolean }) {
   const { t } = useLanguage();
   if (msg.role === "user") {
     return (
@@ -2163,6 +2156,12 @@ function MessageBlock({ msg, onPublish, onSwitchMode, previewBlocked = false }: 
       <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <DocumentExportBar content={msg.content} label={msg.intentLabel} />
+      )}
+      {conversationId && msg.content.trim().length > 0 && (
+        <ReplyFeedbackButtons
+          conversationId={conversationId}
+          messageId={/^db-(\d+)$/.test(msg.id) ? Number(msg.id.slice(3)) : undefined}
+        />
       )}
     </div>
   );

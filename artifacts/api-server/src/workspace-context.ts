@@ -18,6 +18,8 @@ export interface WorkspaceContextSummary {
 const ROOT_README_RE = /^readme(?:\.(?:md|mdx|txt))?$/i;
 const NESTED_README_RE = /^(?:client|server|app|apps\/[^/]+|packages\/[^/]+)\/readme(?:\.(?:md|mdx|txt))?$/i;
 const ALT_MANIFEST_RE = /^(?:pyproject\.toml|pubspec\.yaml|cargo\.toml|go\.mod|composer\.json)$/i;
+const IGNORED_WORKSPACE_DIR_RE = /(?:^|\/)(?:node_modules|\.git|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|coverage|__pycache__|\.venv|venv)(?:\/|$)/i;
+const SENSITIVE_WORKSPACE_FILE_RE = /(?:^|\/)(?:\.env(?:\.[^/]+)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|credentials(?:\.[^/]+)?|secrets?(?:\.[^/]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|service[-_]?account.*\.json)$|\.(?:pem|key|p12|pfx|keystore)$/i;
 
 const MAX_README_CHARS = 4000;
 const MAX_ALT_MANIFEST_CHARS = 800;
@@ -32,7 +34,8 @@ export function buildWorkspaceContextSummary(
       path: f.path.replace(/^\/+/, ""),
       content: f.encoding === "base64" ? "" : typeof f.content === "string" ? f.content : "",
       isBinary: f.encoding === "base64",
-    }));
+    }))
+    .filter((f) => !IGNORED_WORKSPACE_DIR_RE.test(f.path) && !SENSITIVE_WORKSPACE_FILE_RE.test(f.path));
 
   const folderSet = new Set<string>();
   for (const file of normalized) {
@@ -135,6 +138,15 @@ export function formatWorkspaceSystemPrompt(
   } else {
     lines.push("No README file was found among the imported workspace files.");
   }
+
+  lines.push(
+    [
+      "WORKSPACE CONVERSATION PRIORITY:",
+      "- If the user asks about the README, architecture, files, features, bugs, or setup, answer directly using the workspace summary above. Do NOT generate a replacement single-file HTML website, do NOT output [BUILD PLAN], and do NOT ask for a business name or coding experience level.",
+      "- If the user asks to edit a specific file directly, tell them they can open it in Project files & review or turn on Project tools to apply reviewed edits.",
+      "- Only follow single-file HTML builder instructions if the user explicitly asks to build a brand-new standalone HTML page from scratch.",
+    ].join("\n"),
+  );
 
   return lines.join("\n\n");
 }

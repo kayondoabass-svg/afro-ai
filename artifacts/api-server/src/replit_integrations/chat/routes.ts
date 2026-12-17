@@ -23,6 +23,23 @@ import type { ChatSearchActivity } from "../../../shared/chat-search";
 import { buildAttachmentContext, isParseableAttachment } from "../../attachment-parse";
 import { listProjectFiles, saveProjectFiles } from "../../project-files";
 import { buildConversationWorkspaceContext } from "../../workspace-context";
+import {
+  ensureChatAnalyticsTable,
+  isQuestionOrHelpTurn,
+  recordChatSignal,
+  summarizeMonthlyChatAnalytics,
+} from "../../chat-analytics";
+
+function extractTextFromChatContent(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .filter((p: any) => p?.type === "text" && typeof p.text === "string")
+      .map((p: any) => p.text)
+      .join("\n");
+  }
+  return "";
+}
 import { recordChatExecutionActivity } from "../../chat-execution-activity";
 import { runProjectTools } from "../../project-tools";
 import { captureForAgent } from "../../project-workbench/visual-audit";
@@ -1683,8 +1700,8 @@ export function registerChatRoutes(app: Express): void {
       if (!conversation || !userId || conversation.userId !== userId) {
         return res.status(404).json({ error: "Conversation not found" });
       }
+      const { storage } = await import("../../storage");
       if (conversation.projectId) {
-        const { storage } = await import("../../storage");
         const project = await storage.getProject(conversation.projectId);
         if (project?.type === "template-site") {
           return res.status(409).json({ error: "Open this project's manual editor to review a structured AI suggestion. Its saved source has not been changed.", code: "STRUCTURED_EDITOR_REQUIRED" });
@@ -1786,12 +1803,14 @@ export function registerChatRoutes(app: Express): void {
               const limit = dbUser.paygLimit ?? 1000;
               const spent = dbUser.paygSpent ?? 0;
               if (balance <= 0) {
+                await recordChatSignal({ userId: dbUser.id, conversationId, mode: requestedMode, kind: "quota_or_budget_blocked", detail: "payg_empty" });
                 res.setHeader("Content-Type", "text/event-stream");
                 res.write(`data: ${JSON.stringify({ type: "error", message: "Your PAYG credits are empty. Top up to continue generating." })}\n\n`);
                 res.end();
                 return;
               }
               if (spent >= limit) {
+                await recordChatSignal({ userId: dbUser.id, conversationId, mode: requestedMode, kind: "quota_or_budget_blocked", detail: "payg_limit_reached" });
                 res.setHeader("Content-Type", "text/event-stream");
                 res.write(`data: ${JSON.stringify({ type: "error", message: `You've reached your spending limit of $${(limit / 100).toFixed(2)}. Increase your limit or top up more credits.` })}\n\n`);
                 res.end();
@@ -1817,6 +1836,13 @@ export function registerChatRoutes(app: Express): void {
           authenticatedEmail
         );
       } catch (error) {
+        await recordChatSignal({
+          userId,
+          conversationId,
+          mode: requestedMode,
+          kind: "quota_or_budget_blocked",
+          detail: error instanceof ProjectFileError ? error.message : "reserve_job_failed",
+        });
         return res.status(error instanceof ProjectFileError ? error.status : 503).json({
           error: error instanceof ProjectFileError
             ? formatUserFacingChatError(error.message, { hasAttachments: Boolean(attachments?.length) })
@@ -1977,8 +2003,12 @@ export function registerChatRoutes(app: Express): void {
       }
 
       // Explicit opt-in keeps legacy single-HTML/split-file generation unchanged.
-      // Selected-file mode never enters HTML extraction, web fetching, or attachment processing.
-      if (req.body.projectMode === true || req.body.selectedFilePath !== undefined) {
+      // Selected-file mode only runs when an actual selectedFilePath is provided;
+      // if projectMode is true with no file open, fall through cleanly to main chat
+      // with workspace context injected so general repo questions work smoothly.
+      const hasSelectedFile =
+        typeof req.body.selectedFilePath === "string" && req.body.selectedFilePath.trim().length > 0;
+      if (hasSelectedFile) {
         res.setHeader("Content-Type", "text/event-stream");
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
@@ -2028,15 +2058,22 @@ export function registerChatRoutes(app: Express): void {
           await chatStorage.createMessage(conversationId, "user", userContent);
           await chatStorage.createMessage(conversationId, "assistant", safeSummary);
           res.write(`data: ${JSON.stringify({ content: safeSummary })}\n\n`);
-          const { storage } = await import("../../storage");
           await storage.createUsageLog({
             userId, conversationId, model: result.model, tokensUsed: result.completionTokens, kind: "chat",
             costCents: paygUserId === userId ? PAYG_COST_PER_GENERATION_CENTS : 0,
+          });
+          await recordChatSignal({
+            userId, conversationId, mode: requestedMode, kind: "project_mode_completed",
+            model: result.model, promptExcerpt: userContent,
           });
         } catch (cause: any) {
           if (requestBudget && [400, 401, 403, 404, 429].includes(Number(cause?.status))) {
             await recordJobRejection(requestBudget).catch(() => {});
           }
+          await recordChatSignal({
+            userId, conversationId, mode: requestedMode, kind: "project_edit_failed",
+            detail: cause instanceof Error ? cause.message.slice(0, 120) : "unknown",
+          });
           // Never echo model text, source, credentials, or provider/storage errors.
           const error = saved
             ? "File saved, but chat history or usage recording failed. Reload files before retrying."
@@ -2121,6 +2158,12 @@ export function registerChatRoutes(app: Express): void {
       const emitSearch = (activity: ChatSearchActivity) => {
         if (!res.destroyed) res.write(`data: ${JSON.stringify(activity)}\n\n`);
       };
+      const emitStatus = (message: string) => {
+        if (!res.destroyed && !res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: "status", message })}\n\n`);
+        }
+      };
+      emitStatus("Thinking...");
       const priorMessages = messages.slice(0, -1)
         .map(m => ({ ...m, content: redactPrivateCredentials(m.content) }));
       let searchContext = "";
@@ -2248,10 +2291,13 @@ export function registerChatRoutes(app: Express): void {
       let persistedCustomerBrief = "";
       let linkedProject: { userId: string; name?: string | null; description?: string | null } | undefined;
       if (!isFounderRequest && conversation.projectId) {
-        linkedProject = await (await import("../../storage")).storage.getProject(conversation.projectId);
+        linkedProject = await storage.getProject(conversation.projectId);
         if (linkedProject && linkedProject.userId === userId) {
           customerProjectName = linkedProject.name || undefined;
         }
+      }
+      if (!isFounderRequest && conversation.projectId) {
+        emitStatus("Reading project files...");
       }
       const workspaceContext = !isFounderRequest
         ? await buildConversationWorkspaceContext({
@@ -2262,17 +2308,24 @@ export function registerChatRoutes(app: Express): void {
           })
         : { fileCount: 0, readmeFound: false, systemPrompt: null };
       if (!isFounderRequest && isBuilderIntent) {
-        const namingHistory = await chatStorage.getMessagesByConversation(conversationId);
-        persistedCustomerBrief = redactPrivateCredentials(customerBriefContext(namingHistory, String(rawLanguage || "en")));
+        // Reuse `messages` already loaded above to avoid a duplicate DB round-trip.
+        persistedCustomerBrief = redactPrivateCredentials(customerBriefContext(messages, String(rawLanguage || "en")));
         const question = workspaceContext.fileCount > 0
           ? null
-          : customerIntake(namingHistory, userContent, lastGeneratedCode, {
+          : customerIntake(messages, userContent, lastGeneratedCode, {
               projectName: customerProjectName,
               projectDescription: linkedProject?.userId === userId ? linkedProject?.description : undefined,
               experience: userProfile.experienceLevel,
               language: String(rawLanguage || "en"),
             });
         if (question) {
+          await recordChatSignal({
+            userId,
+            conversationId,
+            mode: requestedMode,
+            kind: "needs_name_clarification",
+            promptExcerpt: userContent,
+          });
           await chatStorage.createMessage(conversationId, "assistant", question);
           res.write(`data: ${JSON.stringify({ content: question })}\n\n`);
           res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
@@ -2291,15 +2344,32 @@ export function registerChatRoutes(app: Express): void {
       }
 
       // === Semantic RAG: ground the build in the user's own knowledge base ===
+      let kbChunkCount = 0;
+      let kbTopScore: number | null = null;
+      let kbDocumentIds: number[] = [];
       try {
         const ragUserId = userId;
         if (ragUserId && userContent) {
           const { retrieveKnowledge, formatKnowledgeContext } = await import("../../knowledge");
           const kbChunks = await retrieveKnowledge(ragUserId, userContent, 5);
+          if (Array.isArray(kbChunks) && kbChunks.length > 0) {
+            kbChunkCount = kbChunks.length;
+            kbTopScore = Math.round(kbChunks[0].score * 1000) / 1000;
+            kbDocumentIds = Array.from(new Set(kbChunks.map(c => c.documentId)));
+          }
           contextPrompt += formatKnowledgeContext(kbChunks);
         }
       } catch (e) {
         console.error("[chat] knowledge retrieval failed", e);
+      }
+      if (!isFounderRequest && kbChunkCount === 0 && !ragContext && isQuestionOrHelpTurn(userContent)) {
+        await recordChatSignal({
+          userId,
+          conversationId,
+          mode: requestedMode,
+          kind: "kb_miss",
+          promptExcerpt: userContent,
+        });
       }
 
       if (userProfile.name || userProfile.email) {
@@ -2411,6 +2481,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         const activity = await recordChatExecutionActivity(userId, conversationId, requestBudget!.id, tool, status, title, paths);
         if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify({ type: "project-tool", ...activity, summary: activity.message || activity.title })}\n\n`);
       };
+      emitStatus("Drafting reply...");
       const streamResult = await completeWithAutomaticSearch({
         messages: [systemMessage, ...modelChatMessages],
         tier: userPlan,
@@ -2434,7 +2505,11 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       if (requestAbort.signal.aborted) return;
 
       let fullResponse = safeAssistantText(streamResult.fullText);
-      if (!isFounderRequest && isBuilderIntent && hasForbiddenCustomerBrand(fullResponse, chatMessages.filter(m => m.role === "user").map(m => typeof m.content === "string" ? m.content : "").join("\n"))) {
+      const userCorpus = chatMessages
+        .filter(m => m.role === "user")
+        .map(m => extractTextFromChatContent(m.content))
+        .join("\n");
+      if (!isFounderRequest && isBuilderIntent && hasForbiddenCustomerBrand(fullResponse, userCorpus)) {
         // Reject before streaming/saving a bad generated website or version.
         fullResponse = customerNameQuestion(String(rawLanguage || "en"));
       }
@@ -2462,6 +2537,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       // We log the outcome so we can see WHY a save was skipped via stdout + Sentry.
       let versionSaveResult: { saved: boolean; reason: string; versionId?: number; label?: string } =
         { saved: false, reason: "no-html-detected" };
+      let savedVersionNum = 0;
       let websiteVersionAttempted = false;
       try {
         const extracted = validatedWebsiteHtml;
@@ -2469,7 +2545,6 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
 
         if (!blockWebsiteSave && extracted && extracted.length > 50 && (isFounderRequest || !buildTurn.plan)) {
           await websiteActivity("generate_website", "succeeded", "Generated website code");
-          const { storage } = await import("../../storage");
           const existingVersions = await storage.getAppVersions(conversationId);
           const versionNum = existingVersions.length + 1;
           websiteVersionAttempted = true;
@@ -2479,6 +2554,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
             htmlContent: extracted,
             label: `Version ${versionNum}`,
           });
+          savedVersionNum = versionNum;
           await websiteActivity("save_website_version", "succeeded", "Saved website snapshot");
           try {
             const pageTitle = extracted.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]*>/g, "").trim();
@@ -2528,7 +2604,9 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       // we can debug from DevTools without server log access.
       res.write(`data: ${JSON.stringify({ type: "version-saved", ...versionSaveResult })}\n\n`);
       if (versionSaveResult.saved) {
-        const nextStep = "\n\nSaved. Select **Publish** in the top bar when you're ready to go live.";
+        const nextStep = savedVersionNum <= 1
+          ? "\n\nVersion 1 is saved. Select **Publish** in the top bar when you're ready to go live, or use **Preview**, **Code**, and **Copy**."
+          : `\n\nSaved as Version ${savedVersionNum}.`;
         fullResponse += nextStep;
         res.write(`data: ${JSON.stringify({ content: nextStep })}\n\n`);
       }
@@ -2538,7 +2616,6 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       try {
         const authUser = (req as any).user;
         if (authUser?.claims?.sub) {
-          const { storage } = await import("../../storage");
           await storage.createUsageLog({
             userId: authUser.claims.sub,
             conversationId,
@@ -2552,6 +2629,22 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
       } catch (usageErr) {
         console.error("Error logging usage:", usageErr);
       }
+
+      await recordChatSignal({
+        userId,
+        conversationId,
+        mode: requestedMode,
+        kind: "completed",
+        model: streamResult.model,
+        promptExcerpt: userContent,
+        metadata: {
+          versionSaved: versionSaveResult.saved,
+          kbChunkCount,
+          kbTopScore,
+          kbDocumentIds,
+          workspaceFileCount: workspaceContext.fileCount,
+        },
+      });
 
       try {
         if (messages.length <= 1) {
@@ -2572,6 +2665,16 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         ? formatUserFacingChatError(error.message, { hasAttachments })
         : formatUserFacingChatError(publicChatError(error), { hasAttachments });
       const failedConversationId = requestBudget ? Number(requestBudget.conversation) : Number(req.params.id);
+      const caughtUserId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      if (caughtUserId && Number.isSafeInteger(failedConversationId)) {
+        await recordChatSignal({
+          userId: caughtUserId,
+          conversationId: failedConversationId,
+          mode: String(req.body?.mode || "").toLowerCase() === "founder" ? "founder" : "builder",
+          kind: "provider_error",
+          detail: error instanceof Error ? `${error.name}: ${error.message}` : "unknown",
+        });
+      }
       if (res.headersSent && !usableResult && Number.isFinite(failedConversationId)) {
         await chatStorage.createMessage(failedConversationId, "assistant", `I couldn't complete that request: ${userErrorMessage}`).catch(() => {});
       }
@@ -2603,6 +2706,71 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           console.error("[chat] reservation or failure usage needs reconciliation", error instanceof Error ? error.name : "unknown");
         }
       }
+    }
+  });
+
+  app.post("/api/conversations/:id/feedback", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id as string);
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      const conversation = Number.isSafeInteger(conversationId) && conversationId > 0
+        ? await chatStorage.getConversation(conversationId)
+        : undefined;
+      if (!conversation || !userId || conversation.userId !== userId) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+      const rating = req.body?.rating;
+      if (rating !== "up" && rating !== "down") {
+        return res.status(400).json({ error: "rating must be 'up' or 'down'" });
+      }
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 500) : undefined;
+      const messageId =
+        Number.isSafeInteger(Number(req.body?.messageId)) && Number(req.body?.messageId) > 0
+          ? Number(req.body?.messageId)
+          : undefined;
+      await recordChatSignal({
+        userId,
+        conversationId,
+        mode: "builder",
+        kind: rating === "up" ? "user_feedback_up" : "user_feedback_down",
+        detail: reason,
+        metadata: messageId ? { messageId } : undefined,
+      });
+      res.json({ ok: true });
+    } catch (error) {
+      console.error("Error saving chat feedback:", error);
+      res.status(500).json({ error: "Could not save feedback" });
+    }
+  });
+
+  app.get("/api/admin/chat-analytics", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const claimEmail = String((req as any).user?.claims?.email || "").toLowerCase();
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      if (!userId || !isFounderEmail(claimEmail)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const [dbUser] = await db.select().from(users).where(eq(users.id, userId));
+      if (!dbUser || !isFounderEmail(String(dbUser.email || "").toLowerCase())) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const month = String(req.query.month || new Date().toISOString().slice(0, 7));
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return res.status(400).json({ error: "month must be YYYY-MM" });
+      }
+      const start = new Date(`${month}-01T00:00:00.000Z`);
+      const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+      await ensureChatAnalyticsTable();
+      const { chatAnalyticsEvents } = await import("@shared/schema");
+      const { and, gte, lt } = await import("drizzle-orm");
+      const rows = await db
+        .select()
+        .from(chatAnalyticsEvents)
+        .where(and(gte(chatAnalyticsEvents.createdAt, start), lt(chatAnalyticsEvents.createdAt, end)));
+      res.json(summarizeMonthlyChatAnalytics(rows, month));
+    } catch (error) {
+      console.error("Error generating chat analytics:", error);
+      res.status(500).json({ error: "Could not load chat analytics" });
     }
   });
 }

@@ -8,14 +8,16 @@ import {
 import { productSelfKnowledge } from "../../product-self-knowledge";
 
 describe("GitHub chat import intent & capability guidance", () => {
-  it("extracts strict repository root URLs and rejects /tree, /blob, and query links", () => {
+  it("extracts repository root and /tree URLs while rejecting /blob and query links", () => {
     expect(extractGithubRepoRootUrl("pull https://github.com/octocat/hello-world.")).toBe(
       "https://github.com/octocat/hello-world",
     );
     expect(extractGithubRepoRootUrl("https://github.com/octocat/hello-world/")).toBe(
       "https://github.com/octocat/hello-world",
     );
-    expect(extractGithubRepoRootUrl("https://github.com/octocat/hello-world/tree/main")).toBeNull();
+    expect(extractGithubRepoRootUrl("https://github.com/octocat/hello-world/tree/main")).toBe(
+      "https://github.com/octocat/hello-world/tree/main",
+    );
     expect(extractGithubRepoRootUrl("https://github.com/octocat/hello-world/blob/main/README.md")).toBeNull();
     expect(extractGithubRepoRootUrl("https://github.com/octocat/hello-world?tab=readme")).toBeNull();
   });

@@ -405,4 +405,59 @@ describe("main chat search route wiring", () => {
     expect(systemMessage).toContain("client/src/App.tsx");
     expect(mocks.rows.at(-1).content).toBe("The Options App is a React + Express full-stack options tracker.");
   });
+  it("falls through to main chat with workspace context when projectMode is true with no selectedFilePath", async () => {
+    mocks.listFiles.mockResolvedValue([
+      { path: "README.md", name: "README.md", language: "markdown", content: "# Demo Repo\nExplains the app." },
+    ]);
+    mocks.inference.mockResolvedValue({ text: "This repo is Demo Repo.", model: "test" });
+    const request: any = req("Can you read its readme files so that you know?", false);
+    request.body.projectMode = true;
+    const res = response();
+    await handler()(request, res);
+    expect(mocks.inference).toHaveBeenCalledTimes(1);
+    expect(res.write.mock.calls.join("")).toContain('"type":"status","message":"Thinking..."');
+    expect(mocks.rows.at(-1).content).toBe("This repo is Demo Repo.");
+  });
+  it("preserves user brand name inside multimodal attachment messages during brand validation", async () => {
+    vi.spyOn(metering, "modelInputBound").mockReturnValue(1000);
+    mocks.rows = [{ id: 1, role: "assistant", content: "```html\n<html><body>Old page</body></html>\n```" }];
+    mocks.inference.mockResolvedValue({ text: "<html><head><title>AfroMusic</title></head><body><h1>AfroMusic</h1></body></html>", model: "test" });
+    const request: any = req("Update our website for our app named AfroMusic using this logo", false);
+    request.body.attachments = [{ mimetype: "image/png", originalName: "logo.png", dataUrl: "data:image/png;base64,eA==" }];
+    const res = response();
+    await handler()(request, res);
+    expect(mocks.rows.at(-1).content).toContain("AfroMusic");
+    expect(mocks.rows.at(-1).content).not.toContain("What name would you like to use");
+  });
+  it("validates ownership and rating on POST /api/conversations/:id/feedback and blocks non-founders on /api/admin/chat-analytics", async () => {
+    const captured: Record<string, any> = {};
+    const app = {
+      get: (path: string, ...handlers: any[]) => { captured[`GET ${path}`] = handlers.at(-1); },
+      post: (path: string, ...handlers: any[]) => { captured[`POST ${path}`] = handlers.at(-1); },
+      delete: vi.fn(),
+      use: vi.fn(),
+    };
+    registerChatRoutes(app as any);
+    const feedbackHandler = captured["POST /api/conversations/:id/feedback"];
+    const analyticsHandler = captured["GET /api/admin/chat-analytics"];
+    expect(feedbackHandler).toBeTypeOf("function");
+    expect(analyticsHandler).toBeTypeOf("function");
+
+    const badRatingRes = response();
+    await feedbackHandler({ params: { id: "12" }, user: { claims: { sub: "owner" } }, body: { rating: "maybe" } }, badRatingRes);
+    expect(badRatingRes.status).toHaveBeenCalledWith(400);
+
+    mocks.getConversation.mockResolvedValueOnce({ id: 12, userId: "other-user" });
+    const wrongOwnerRes = response();
+    await feedbackHandler({ params: { id: "12" }, user: { claims: { sub: "owner" } }, body: { rating: "up" } }, wrongOwnerRes);
+    expect(wrongOwnerRes.status).toHaveBeenCalledWith(404);
+
+    const okRes = response();
+    await feedbackHandler({ params: { id: "12" }, user: { claims: { sub: "owner" } }, body: { rating: "down", reason: "Too generic" } }, okRes);
+    expect(okRes.json).toHaveBeenCalledWith({ ok: true });
+
+    const nonFounderRes = response();
+    await analyticsHandler({ user: { claims: { sub: "owner", email: "customer@example.com" } }, query: { month: "2026-12" } }, nonFounderRes);
+    expect(nonFounderRes.status).toHaveBeenCalledWith(404);
+  });
 });

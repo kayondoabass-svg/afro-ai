@@ -9,14 +9,14 @@ import { validateProjectFiles, ProjectFileError, PROJECT_FILE_LIMITS, projectFil
 // `import { Octokit } from "@octokit/rest"` becomes a `require()` at runtime
 // and crashes with ERR_REQUIRE_ESM. Load it lazily via dynamic import, which
 // Node treats as a real ESM import even from a CJS bundle.
-type OctokitCtor = new (opts: { auth: string }) => any;
+type OctokitCtor = new (opts?: { auth?: string }) => any;
 let _OctokitCached: OctokitCtor | null = null;
-async function getOctokit(auth: string): Promise<any> {
+async function getOctokit(auth?: string): Promise<any> {
   if (!_OctokitCached) {
     const mod = await import("@octokit/rest");
     _OctokitCached = mod.Octokit as unknown as OctokitCtor;
   }
-  return new _OctokitCached({ auth });
+  return new _OctokitCached(auth ? { auth } : undefined);
 }
 
 const CLIENT_ID = process.env.GITHUB_OAUTH_CLIENT_ID || "";
@@ -390,10 +390,10 @@ async function githubClient(userId: string) {
   return getOctokit(decryptToken(token.accessTokenEnc));
 }
 
-async function githubImportClient(userId: string): Promise<{ api: Octokit; authenticated: boolean }> {
+async function githubImportClient(userId: string): Promise<{ api: any; authenticated: boolean }> {
   const token = await getUserToken(userId);
-  if (token) return { api: getOctokit(decryptToken(token.accessTokenEnc)), authenticated: true };
-  return { api: new Octokit(), authenticated: false };
+  if (token) return { api: await getOctokit(decryptToken(token.accessTokenEnc)), authenticated: true };
+  return { api: await getOctokit(), authenticated: false };
 }
 
 function repoName(value: unknown): string {

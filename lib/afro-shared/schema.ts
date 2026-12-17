@@ -1095,3 +1095,21 @@ export const knowledgeChunks = pgTable("knowledge_chunks", {
 }));
 export type KnowledgeChunk = typeof knowledgeChunks.$inferSelect;
 export type InsertKnowledgeChunk = typeof knowledgeChunks.$inferInsert;
+
+export const chatAnalyticsEvents = pgTable("chat_analytics_events", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  conversationId: integer("conversation_id").notNull(),
+  mode: text("mode").notNull(), // "builder" | "founder"
+  kind: text("kind").notNull(),
+  model: text("model"),
+  detail: text("detail"),
+  promptExcerpt: text("prompt_excerpt"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (t) => ({
+  createdAtIdx: index("chat_analytics_events_created_at_idx").on(t.createdAt),
+  kindIdx: index("chat_analytics_events_kind_idx").on(t.kind),
+}));
+export type ChatAnalyticsEvent = typeof chatAnalyticsEvents.$inferSelect;
+export type InsertChatAnalyticsEvent = typeof chatAnalyticsEvents.$inferInsert;

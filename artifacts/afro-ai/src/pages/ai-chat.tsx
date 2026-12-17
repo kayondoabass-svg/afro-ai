@@ -5,6 +5,7 @@ import { FileTreeSidebar, saveProjectFiles, isBinaryProjectFile, type ProjectFil
 import { GithubProjectDialog, githubRepositoryUrl } from "@/components/github-project-dialog";
 import { VibePanel, parseVibeMarkers } from "@/components/vibe-chips";
 import { NextStepsCard } from "@/components/next-steps-card";
+import { renderSafeInlineMarkdown, ReplyFeedbackButtons, resolveProjectRequest } from "@/lib/chat-markdown-inline";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -1580,19 +1581,12 @@ function MarkdownText({ text }: { text: string }) {
 }
 
 function renderInline(text: string): React.ReactNode[] {
-  const parts: React.ReactNode[] = [];
-  const re = /(\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`)/g;
-  let last = 0, m;
-  let key = 0;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    if (m[2]) parts.push(<strong key={key++} className="font-semibold">{m[2]}</strong>);
-    else if (m[3]) parts.push(<em key={key++} className="italic">{m[3]}</em>);
-    else if (m[4]) parts.push(<code key={key++} className="bg-muted/60 rounded px-1 py-0.5 text-xs font-mono">{m[4]}</code>);
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return parts;
+  return renderSafeInlineMarkdown(text, {
+    strongClassName: "font-semibold",
+    emClassName: "italic",
+    codeClassName: "bg-muted/60 rounded px-1 py-0.5 text-xs font-mono",
+    linkClassName: "underline underline-offset-2 font-medium text-primary break-all hover:opacity-80",
+  });
 }
 
 export default function AIChatPage() {
@@ -1603,6 +1597,7 @@ export default function AIChatPage() {
   const [activeConversation, setActiveConversation] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [streamingContent, setStreamingContent] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [searchActivity, setSearchActivity] = useState<ChatSearchActivity | null>(null);
   const streamAbort = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -2561,12 +2556,12 @@ export default function AIChatPage() {
       }
     }
     if (projectMode && !openedFile) {
-      const isGeneralQuestion = /^\s*(?:what|why|how|where|explain|show|list|summarize|review|tell me|can you)\b/i.test(messageText.trim());
-      if (!isGeneralQuestion) {
+      const routing = resolveProjectRequest(projectMode, undefined, messageText);
+      if (!routing.allowed) {
         setShowFileTree(true);
         toast({
           title: "Pick a file to edit",
-          description: "Select a file from the sidebar on the left for targeted edits, or ask a general question about the project.",
+          description: routing.hint || "Select a file from the sidebar on the left for targeted edits, or ask a general question about the project.",
         });
         return false;
       }
@@ -2576,9 +2571,11 @@ export default function AIChatPage() {
   const sendDirectMessage = async (text: string) => {
     if (!activeConversation || isStreaming) return;
     if (!(await readyForProjectChat(text))) return;
+    const routing = resolveProjectRequest(projectMode, openedFile?.path, text);
     setAutoPublishStatus("idle");
     setIsStreaming(true);
     setStreamingContent("");
+    setStatusMessage("");
     setSearchActivity(null);
     const controller = new AbortController();
     streamAbort.current = controller;
@@ -2601,7 +2598,7 @@ export default function AIChatPage() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         signal: controller.signal,
-         body: JSON.stringify({ content: text, language, projectMode, selectedFilePath: projectMode ? openedFile?.path : undefined }),
+         body: JSON.stringify({ content: text, language, projectMode: routing.projectMode, selectedFilePath: routing.selectedFilePath }),
       });
       if (!response.ok) {
         const errText = await response.text();
@@ -2627,6 +2624,12 @@ export default function AIChatPage() {
             const activity = parseSearchActivity(data);
             if (activity) setSearchActivity(activity);
             handleProjectFilesEvent(data);
+            if (data.type === "status" && typeof data.message === "string") {
+              setStatusMessage(data.message);
+            }
+            if (data.type === "model-fallback") {
+              setStatusMessage("Switching to backup model to finish your reply...");
+            }
             if (data.type === "github-import") {
               setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
               setProjectGithubMode("import");
@@ -2656,6 +2659,7 @@ export default function AIChatPage() {
       setStreamingContent("");
     } finally {
       setIsStreaming(false);
+      setStatusMessage("");
       setSearchActivity(null);
       queryClient.invalidateQueries({ queryKey: ["/api/conversations", activeConversation] });
     }
@@ -2682,11 +2686,13 @@ export default function AIChatPage() {
     const userMessage = targetedSel
       ? `[TARGETED EDIT — change ONLY this element, leave the rest of the app untouched]\nSelector: ${targetedSel.selector}\nElement: <${targetedSel.tagName}>\nCurrent text: ${targetedSel.textPreview || "(no text)"}\nCurrent HTML snippet: ${targetedSel.outerHtmlPreview}\n\nUser request: ${baseMessage}`
       : baseMessage;
+    const routing = resolveProjectRequest(projectMode, openedFile?.path, userMessage);
     setInput("");
     setPendingAttachments([]);
     setSelectedElement(null);
     setIsStreaming(true);
     setStreamingContent("");
+    setStatusMessage("");
     setSearchActivity(null);
     const controller = new AbortController();
     streamAbort.current = controller;
@@ -2719,8 +2725,8 @@ export default function AIChatPage() {
         signal: controller.signal,
         body: JSON.stringify({
           content: userMessage,
-           projectMode,
-          selectedFilePath: projectMode ? openedFile?.path : undefined,
+           projectMode: routing.projectMode,
+          selectedFilePath: routing.selectedFilePath,
           attachments: currentAttachments.length > 0 ? currentAttachments : undefined,
           language,
         }),
@@ -2760,6 +2766,12 @@ export default function AIChatPage() {
               setStreamingContent(fullResponse);
             }
             handleProjectFilesEvent(data);
+            if (data.type === "status" && typeof data.message === "string") {
+              setStatusMessage(data.message);
+            }
+            if (data.type === "model-fallback") {
+              setStatusMessage("Switching to backup model to finish your reply...");
+            }
             if (data.type === "github-import") {
               setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
               setProjectGithubMode("import");
@@ -2794,6 +2806,7 @@ export default function AIChatPage() {
       setStreamingContent("");
     } finally {
       setIsStreaming(false);
+      setStatusMessage("");
       setSearchActivity(null);
       queryClient.invalidateQueries({ queryKey: ["/api/conversations", activeConversation] });
     }
@@ -3191,6 +3204,9 @@ export default function AIChatPage() {
                           <div className="text-sm leading-relaxed">
                             {renderMessageContent(msg.content, msg.role)}
                           </div>
+                          {msg.role === "assistant" && activeConversation && (
+                            <ReplyFeedbackButtons conversationId={activeConversation} messageId={msg.id} />
+                          )}
                         </div>
                       </div>
                     ))
@@ -3267,7 +3283,7 @@ export default function AIChatPage() {
                       </Avatar>
                       <div className="flex items-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                        <span className="text-sm text-muted-foreground">{t("chat.thinking")}</span>
+                        <span className="text-sm text-muted-foreground">{statusMessage || t("chat.thinking")}</span>
                       </div>
                     </div>
                   )}
