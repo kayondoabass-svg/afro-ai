@@ -1939,7 +1939,7 @@ export function registerChatRoutes(app: Express): void {
             onModelFallback: (from, to) => {
               console.warn(`[chat-fallback] project-agent tier=${userPlan} from=${from} to=${to}`);
               void recordChatSignal({
-                userId: dbUser.id,
+                userId,
                 conversationId,
                 mode: requestedMode,
                 kind: "model_fallback",
