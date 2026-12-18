@@ -38,7 +38,7 @@ describe("Workers/D1 starter", () => {
     const files = fullstackStarterFiles();
     const paths = files.map(f => f.path);
     expect(paths).toEqual(expect.arrayContaining([
-      "package.json", "wrangler.toml", ".env.example", ".gitignore", "README.md",
+      "package.json", "wrangler.toml", ".env.example", ".gitignore", "README.md", "SECURITY.md",
       "client/index.html", "client/src/App.tsx", "server/index.ts",
       "server/db.ts", "migrations/0001_initial.sql", "tests/api.test.ts",
     ]));

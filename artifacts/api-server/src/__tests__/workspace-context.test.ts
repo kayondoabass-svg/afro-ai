@@ -101,4 +101,22 @@ describe("workspace-context", () => {
     expect(prompt).not.toContain("node_modules");
     expect(prompt).toContain("WORKSPACE CONVERSATION PRIORITY:");
   });
+
+  it("extracts and injects SECURITY.md alongside README.md with credential redaction", () => {
+    const summary = buildWorkspaceContextSummary([
+      { path: "README.md", content: "# Savannah Coffee\nSpecialty coffee shop online ordering app." },
+      { path: "SECURITY.md", content: "# Security Policy — Savannah Coffee\n- Never commit secrets like sk-proj-1234567890abcdefghijklmnop.\n- Avoid innerHTML." },
+      { path: "index.html", content: "<!doctype html><html><body><h1>Savannah Coffee</h1></body></html>" },
+    ]);
+
+    expect(summary.readmePath).toBe("README.md");
+    expect(summary.securityPath).toBe("SECURITY.md");
+    expect(summary.securityExcerpt).toContain("# Security Policy — Savannah Coffee");
+    expect(summary.securityExcerpt).not.toContain("sk-proj-1234567890abcdefghijklmnop");
+
+    const prompt = formatWorkspaceSystemPrompt(summary, "Savannah Coffee");
+    expect(prompt).toContain("README (README.md excerpt):");
+    expect(prompt).toContain("SECURITY (SECURITY.md excerpt):");
+    expect(prompt).toContain("Follow the project's SECURITY guidelines above");
+  });
 });

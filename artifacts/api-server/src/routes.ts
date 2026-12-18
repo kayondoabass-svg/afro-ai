@@ -6034,7 +6034,22 @@ Authorization: Bearer YOUR_API_KEY</pre>
         subpath: typeof subpath === "string" && subpath.trim() ? subpath.trim() : undefined,
         sourceCodeOnly: Boolean(sourceCodeOnly),
       });
-      const files = await githubProjectFiles.saveProjectFiles(userId, conversationId, result.files, mode);
+      let files = await githubProjectFiles.saveProjectFiles(userId, conversationId, result.files, mode);
+      if (typeof githubProjectFiles.seedMissingProjectFiles === "function") {
+        try {
+          const { buildProjectBaselineDocs } = await import("./project-docs");
+          const repoName = (result as any)?.repo || (result as any)?.name || undefined;
+          const importedPaths = files.map((f: any) => f.path).filter(Boolean);
+          const baselineDocs = buildProjectBaselineDocs({
+            projectName: repoName,
+            projectType: importedPaths.some((p: string) => /(?:^|\/)package\.json$/i.test(p)) ? "fullstack" : "website",
+            files: importedPaths,
+          });
+          files = await githubProjectFiles.seedMissingProjectFiles(userId, conversationId, baselineDocs);
+        } catch (docErr) {
+          console.warn("[github-import] baseline README/SECURITY seed skipped:", docErr instanceof Error ? docErr.message : docErr);
+        }
+      }
       res.json({ ...result, files });
     } catch (error) { githubFailure(res, error); }
   });

@@ -12,16 +12,21 @@ export interface WorkspaceContextSummary {
   fileSample: string[];
   readmePath: string | null;
   readmeExcerpt: string | null;
+  securityPath: string | null;
+  securityExcerpt: string | null;
   packageSummary: string | null;
 }
 
 const ROOT_README_RE = /^readme(?:\.(?:md|mdx|txt))?$/i;
 const NESTED_README_RE = /^(?:client|server|app|apps\/[^/]+|packages\/[^/]+)\/readme(?:\.(?:md|mdx|txt))?$/i;
+const ROOT_SECURITY_RE = /^(?:security(?:\.(?:md|mdx|txt))?|\.well-known\/security\.txt)$/i;
+const NESTED_SECURITY_RE = /^(?:docs|\.github)\/security(?:\.(?:md|mdx|txt))?$/i;
 const ALT_MANIFEST_RE = /^(?:pyproject\.toml|pubspec\.yaml|cargo\.toml|go\.mod|composer\.json)$/i;
 const IGNORED_WORKSPACE_DIR_RE = /(?:^|\/)(?:node_modules|\.git|dist|build|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|coverage|__pycache__|\.venv|venv)(?:\/|$)/i;
 const SENSITIVE_WORKSPACE_FILE_RE = /(?:^|\/)(?:\.env(?:\.[^/]+)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|credentials(?:\.[^/]+)?|secrets?(?:\.[^/]+)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|service[-_]?account.*\.json)$|\.(?:pem|key|p12|pfx|keystore)$/i;
 
 const MAX_README_CHARS = 4000;
+const MAX_SECURITY_CHARS = 2500;
 const MAX_ALT_MANIFEST_CHARS = 800;
 const MAX_FILE_LIST_ITEMS = 80;
 
@@ -55,6 +60,15 @@ export function buildWorkspaceContextSummary(
 
   const readmeExcerpt = readmeFile && readmeFile.content.trim().length > 0
     ? redactPrivateCredentials(readmeFile.content.slice(0, MAX_README_CHARS).trim())
+    : null;
+
+  const securityFile =
+    textFiles.find((f) => ROOT_SECURITY_RE.test(f.path)) ??
+    textFiles.find((f) => NESTED_SECURITY_RE.test(f.path)) ??
+    textFiles.find((f) => /(?:^|\/)security(?:\.(?:md|mdx|txt))?$/i.test(f.path));
+
+  const securityExcerpt = securityFile && securityFile.content.trim().length > 0
+    ? redactPrivateCredentials(securityFile.content.slice(0, MAX_SECURITY_CHARS).trim())
     : null;
 
   let packageSummary: string | null = null;
@@ -102,6 +116,8 @@ export function buildWorkspaceContextSummary(
       .slice(0, MAX_FILE_LIST_ITEMS),
     readmePath: readmeFile?.path ?? null,
     readmeExcerpt,
+    securityPath: securityFile?.path ?? null,
+    securityExcerpt,
     packageSummary,
   };
 }
@@ -139,10 +155,17 @@ export function formatWorkspaceSystemPrompt(
     lines.push("No README file was found among the imported workspace files.");
   }
 
+  if (summary.securityExcerpt) {
+    lines.push(
+      `SECURITY (${summary.securityPath ?? "SECURITY.md"} excerpt):\n"""\n${summary.securityExcerpt}\n"""`,
+    );
+  }
+
   lines.push(
     [
       "WORKSPACE CONVERSATION PRIORITY:",
-      "- If the user asks about the README, architecture, files, features, bugs, or setup, answer directly using the workspace summary above. Do NOT generate a replacement single-file HTML website, do NOT output [BUILD PLAN], and do NOT ask for a business name or coding experience level.",
+      "- If the user asks anything about their app or project — what it does, its README, security policy, architecture, files, features, bugs, or setup — answer directly using the workspace summary, README, and SECURITY excerpts above. Do NOT generate a replacement single-file HTML website, do NOT output [BUILD PLAN], and do NOT ask for a business name or coding experience level.",
+      "- Follow the project's SECURITY guidelines above whenever advising on or generating edits for this project.",
       "- If the user asks to edit a specific file directly, tell them they can open it in Project files & review or turn on Project tools to apply reviewed edits.",
       "- Only follow single-file HTML builder instructions if the user explicitly asks to build a brand-new standalone HTML page from scratch.",
     ].join("\n"),

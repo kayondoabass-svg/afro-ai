@@ -1,7 +1,9 @@
 import { validateProjectFiles, type ProjectFile } from "./project-file-policy";
+import { buildProjectSecurityDoc } from "./project-docs";
 
 /** Deterministic source-only starter; no credentials, paid API calls or provisioning. */
 export function fullstackStarterFiles(): ProjectFile[] {
+  const securityDoc = buildProjectSecurityDoc({ projectType: "fullstack" });
   const files: Record<string, string> = {
     "package.json": JSON.stringify({
       name: "afro-fullstack-app", version: "1.0.0", private: true, type: "module",
@@ -73,8 +75,9 @@ Afro AI has saved these source files only. No Worker, D1 database, live backend,
 Run \`npm run db:remote\`, then \`npm run deploy\` from your own environment. Cloudflare usage and billing apply. Afro AI does not execute these commands at project creation.
 
 ## Security and data
-The example exposes only health and a fixed read-only service-message query. It has no login or public write API. Add authentication, authorization, request validation and rate limits before adding sensitive data or writes. Use Wrangler secrets for backend secrets; never paste private keys in chat or expose them to client code. The D1 database holds your app data, separately from Afro AI's source-file storage.
+The example exposes only health and a fixed read-only service-message query. It has no login or public write API. Add authentication, authorization, request validation and rate limits before adding sensitive data or writes. Use Wrangler secrets for backend secrets; never paste private keys in chat or expose them to client code. The D1 database holds your app data, separately from Afro AI's source-file storage. See \`SECURITY.md\` for this project's security checklist.
 `,
+    "SECURITY.md": securityDoc.content,
     "client/index.html": `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>My full-stack app</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>`,
     "client/src/main.tsx": `import React from "react";
 import { createRoot } from "react-dom/client";

@@ -21,7 +21,8 @@ import { projectImageData } from "../../website-assets/service";
 import { publicChatError } from "../../ai-chat-provider";
 import type { ChatSearchActivity } from "../../../shared/chat-search";
 import { buildAttachmentContext, isParseableAttachment } from "../../attachment-parse";
-import { listProjectFiles, saveProjectFiles } from "../../project-files";
+import { listProjectFiles, saveProjectFiles, seedMissingProjectFiles } from "../../project-files";
+import { buildProjectBaselineDocs } from "../../project-docs";
 import { buildConversationWorkspaceContext } from "../../workspace-context";
 import {
   ensureChatAnalyticsTable,
@@ -2587,9 +2588,11 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           });
           savedVersionNum = versionNum;
           await websiteActivity("save_website_version", "succeeded", "Saved website snapshot");
+          let resolvedProjectTitle = customerProjectName;
           try {
             const pageTitle = extracted.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]*>/g, "").trim();
             const linked = await ensureConversationProject(userId, conversationId, pageTitle);
+            resolvedProjectTitle = linked.project.name || pageTitle || customerProjectName;
             res.write(`data: ${JSON.stringify({ type: "project-saved", saved: true, projectId: linked.project.id })}\n\n`);
           } catch {
             res.write(`data: ${JSON.stringify({ type: "project-saved", saved: false })}\n\n`);
@@ -2602,6 +2605,22 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
               await saveProjectFiles(userId, conversationId, [
                 { name: "index.html", path: "index.html", language: "html", content: extracted },
               ], "merge");
+              // Non-destructively ensure README.md and SECURITY.md exist so Afro AI
+              // remembers what this project is about and its security rules on future turns.
+              if (typeof seedMissingProjectFiles === "function") {
+                try {
+                  const baselineDocs = buildProjectBaselineDocs({
+                    projectName: resolvedProjectTitle,
+                    description: linkedProject?.description,
+                    projectType: "website",
+                    prompt: userContent,
+                    html: extracted,
+                  });
+                  await seedMissingProjectFiles(userId, conversationId, baselineDocs);
+                } catch (docError) {
+                  console.warn("[project-docs] baseline README/SECURITY seed failed (non-fatal):", docError instanceof Error ? docError.message : docError);
+                }
+              }
               await websiteActivity("save_project_files", "succeeded", "Saved index.html", ["index.html"]);
               res.write(`data: ${JSON.stringify({ type: "files-saved", saved: true, paths: ["index.html"] })}\n\n`);
             } catch (fileError) {

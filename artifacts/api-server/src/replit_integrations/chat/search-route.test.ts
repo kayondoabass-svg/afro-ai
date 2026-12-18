@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   inference: vi.fn(),
   stream: vi.fn(),
   saveFiles: vi.fn(),
+  seedFiles: vi.fn(),
   listFiles: vi.fn(),
   getUser: vi.fn(),
   archiveActivity: vi.fn(),
@@ -71,7 +72,7 @@ vi.mock("../../web-search", () => ({ searchWeb: mocks.search, webSearchConfigure
 vi.mock("../../search-policy", () => ({ searchAccountWeb: (_id: string, q: string, s: AbortSignal) => mocks.search(q, s) }));
 vi.mock("../../url-scrape", () => ({ extractUrls: () => [], buildLiveWebContext: vi.fn() }));
 vi.mock("../../attachment-parse", () => ({ isParseableAttachment: () => false, buildAttachmentContext: vi.fn() }));
-vi.mock("../../project-files", () => ({ listProjectFiles: mocks.listFiles, saveProjectFiles: mocks.saveFiles }));
+vi.mock("../../project-files", () => ({ listProjectFiles: mocks.listFiles, saveProjectFiles: mocks.saveFiles, seedMissingProjectFiles: mocks.seedFiles }));
 vi.mock("../../project-workbench/activity-history", async importOriginal => ({
   ...await importOriginal<typeof import("../../project-workbench/activity-history")>(),
   archiveActivities: mocks.archiveActivity,
@@ -268,6 +269,10 @@ describe("main chat search route wiring", () => {
     expect(mocks.saveFiles).toHaveBeenCalledWith("owner", 12, [
       expect.objectContaining({ path: "index.html", language: "html" }),
     ], "merge");
+    expect(mocks.seedFiles).toHaveBeenCalledWith("owner", 12, expect.arrayContaining([
+      expect.objectContaining({ path: "README.md", language: "markdown" }),
+      expect.objectContaining({ path: "SECURITY.md", language: "markdown" }),
+    ]));
     const { validateProjectFiles } = await import("../../project-file-policy");
     expect(() => validateProjectFiles(mocks.saveFiles.mock.calls.at(-1)![2])).not.toThrow();
     expect(res.write.mock.calls.join("")).toContain('"type":"files-saved","saved":true');
@@ -459,5 +464,24 @@ describe("main chat search route wiring", () => {
     const nonFounderRes = response();
     await analyticsHandler({ user: { claims: { sub: "owner", email: "customer@example.com" } }, query: { month: "2026-12" } }, nonFounderRes);
     expect(nonFounderRes.status).toHaveBeenCalledWith(404);
+  });
+  it("answers client questions about their own app directly from saved README.md and SECURITY.md", async () => {
+    mocks.listFiles.mockResolvedValue([
+      { path: "index.html", name: "index.html", language: "html", content: "<!doctype html><html><head><title>Nile Fresh Market</title></head><body><h1>Nile Fresh Market</h1></body></html>" },
+      { path: "README.md", name: "README.md", language: "markdown", content: "# Nile Fresh Market\nOnline organic grocery delivery in Kampala." },
+      { path: "SECURITY.md", name: "SECURITY.md", language: "markdown", content: "# Security Policy — Nile Fresh Market\n- Never hardcode API keys." },
+    ]);
+    mocks.inference.mockResolvedValue({
+      text: "Nile Fresh Market is an online organic grocery delivery app in Kampala, and its SECURITY.md requires keeping API keys out of source files.",
+      model: "test",
+    });
+    const res = response();
+    await handler()(req("What is my app about and what security rules does it have?", false), res);
+    const systemPrompt = mocks.inference.mock.calls[0][0].messages[0].content;
+    expect(systemPrompt).toContain("# Nile Fresh Market");
+    expect(systemPrompt).toContain("Online organic grocery delivery in Kampala.");
+    expect(systemPrompt).toContain("# Security Policy — Nile Fresh Market");
+    expect(mocks.saveFiles).not.toHaveBeenCalled();
+    expect(res.write.mock.calls.join("")).toContain('"intent":"WORKSPACE_QA"');
   });
 });

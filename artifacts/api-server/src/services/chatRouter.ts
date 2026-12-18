@@ -119,7 +119,7 @@ const EXPLICIT_APP_WEBSITE_RE =
   /\b(website|web ?app|webapp|pwa|landing page|form builder|ussd|codebase|ide project|html page|react app|mobile app|online store|e-?commerce site|portfolio site|portfolio website|dashboard app|html5 game)\b/i;
 
 const WORKSPACE_QA_RE =
-  /\b(?:readme|repo|repository|files?|structure|folder|architecture|what does this (?:app|repo|project)|explain this (?:app|repo|project)|read (?:the )?(?:readme|files?)|summarize (?:the )?(?:readme|repo|project))\b/i;
+  /\b(?:readme|security(?:\.md|\s+policy|\s+rules|\s+guidelines)?|repo|repository|files?|structure|folder|architecture|what (?:does|is) (?:this|my) (?:app|site|website|repo|project)(?: about| do| for)?|tell me about (?:this|my) (?:app|site|website|repo|project)|how does (?:this|my) (?:app|site|website|repo|project) work|what features does (?:this|my) (?:app|site|website|repo|project) have|explain (?:this|my) (?:app|site|website|repo|project)|read (?:the )?(?:readme|security|files?)|summarize (?:the |this |my )?(?:readme|app|site|website|repo|project))\b/i;
 
 const WORKSPACE_EDIT_VERBS_RE =
   /\b(?:edit|modify|rewrite|replace|patch|fix|build|create|generate|redesign|add|remove|delete|update|change|refactor|deploy|publish)\b/i;
