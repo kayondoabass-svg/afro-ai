@@ -11,7 +11,7 @@ import fs from "fs";
 import path from "path";
 import { isAuthenticated, FOUNDER_EMAIL } from "../auth/replitAuth";
 import { aiQuotaGuard } from "../quota";
-import { aiChatComplete, aiChatCompleteStream } from "../../ai-chat-provider";
+import { aiChatCompleteStream } from "../../ai-chat-provider";
 import { currentBuildTurn } from "./build-response-policy";
 import { buildLiveWebContext, extractUrls } from "../../url-scrape";
 import { searchEvidence } from "./search";
@@ -2292,8 +2292,8 @@ export function registerChatRoutes(app: Express): void {
         (req.body as any).attachments.some((a: any) => typeof a?.mimetype === "string" && a.mimetype.startsWith("image/"));
 
       let routedIntent: ClassifyIntentResult = {
-        intent: "GENERAL_CHAT",
-        label: "General Chat",
+        intent: "APP_OR_WEBSITE",
+        label: "App Builder",
         confidence: "high",
         source: "rule",
       };
@@ -2302,7 +2302,7 @@ export function registerChatRoutes(app: Express): void {
         routedIntent = await classifyIntent({
           prompt: userContent,
           forcedIntent: req.body?.forcedIntent,
-          defaultFallback: "GENERAL_CHAT",
+          defaultFallback: "APP_OR_WEBSITE",
           activeContext: {
             currentRoute: typeof rawActive.currentRoute === "string" ? rawActive.currentRoute : null,
             activeProjectId: conversation.projectId ?? (typeof rawActive.activeProjectId === "number" ? rawActive.activeProjectId : null),
@@ -2311,24 +2311,18 @@ export function registerChatRoutes(app: Express): void {
             hasImageAttachment,
             lastIntent: typeof rawActive.lastIntent === "string" ? (rawActive.lastIntent as ChatIntent) : null,
           },
-          callClassifierLLM: async (classifierPrompt) => {
-            const resObj = await aiChatComplete({
-              messages: [{ role: "user", content: classifierPrompt }],
-              tier: "starter",
-              temperature: 0,
-              maxTokens: 60,
-              responseFormat: { type: "json_object" },
-              signal: requestAbort.signal,
-            });
-            return resObj.text;
-          },
         });
         if (!res.destroyed && !res.writableEnded) {
           res.write(`data: ${JSON.stringify({ type: "intent", intent: routedIntent.intent, label: routedIntent.label, confidence: routedIntent.confidence, source: routedIntent.source })}\n\n`);
         }
       }
       const isBuilderIntent = isFounderRequest || routedIntent.intent === "APP_OR_WEBSITE";
-      const blockWebsiteSave = !isFounderRequest && !isBuilderIntent;
+      const blockWebsiteSave =
+        !isFounderRequest &&
+        (routedIntent.intent === "DOCUMENT_GEN" ||
+          routedIntent.intent === "IMAGE_GEN" ||
+          routedIntent.intent === "VIDEO_GEN" ||
+          routedIntent.intent === "WORKSPACE_QA");
 
       let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
       if (!isFounderRequest && !isBuilderIntent) {

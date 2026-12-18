@@ -314,13 +314,11 @@ export async function classifyIntent(opts: {
     }
   }
 
-  // Stage 3: Deterministic fallback — never guess App Builder HTML on vague/ambiguous prompts.
+  // Stage 3: Deterministic fallback — default to GENERAL_CHAT unless caller explicitly sets defaultFallback.
   const fallback: ChatIntent =
     activeContext.hasWorkspaceFiles && prompt.includes("?")
       ? "WORKSPACE_QA"
-      : defaultFallback && defaultFallback !== "APP_OR_WEBSITE"
-        ? defaultFallback
-        : "GENERAL_CHAT";
+      : defaultFallback ?? "GENERAL_CHAT";
 
   return {
     intent: fallback,
