@@ -7,6 +7,7 @@ import { InstallPwaButton } from "@/components/install-pwa-button";
 import { SocialLinks } from "@/components/social-links";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLanguage } from "@/hooks/use-language";
+import { AFRO_AI_FAQS } from "@/data/faq";
 import {
   Smartphone,
   Globe,
@@ -34,6 +35,8 @@ import afroLogo from "@assets/IMG_5719_1771852498362.png";
 
 export default function LandingPage() {
   const { t } = useLanguage();
+  const [openFaqId, setOpenFaqId] = useState<string | null>(AFRO_AI_FAQS[0]?.id ?? null);
+  const featuredFaqs = AFRO_AI_FAQS.filter((item) => item.featured);
 
   const params = new URLSearchParams(window.location.search);
   const initialError = params.get("error");
@@ -560,6 +563,66 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <section id="faq" className="py-20 border-t border-border/40 bg-background">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="text-center space-y-3">
+            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
+              FAQ
+            </Badge>
+            <h2 className="font-serif text-3xl md:text-4xl font-bold tracking-tight">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">
+              Quick answers about building with Afro AI, publishing custom domains, payments, and code ownership.
+            </p>
+          </div>
+
+          <div className="space-y-3" data-testid="landing-faq-list">
+            {featuredFaqs.map((item) => {
+              const isOpen = openFaqId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-border/70 bg-card/50 overflow-hidden transition-colors hover:border-primary/40"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left"
+                    data-testid={`landing-faq-toggle-${item.id}`}
+                  >
+                    <span className="font-semibold text-base sm:text-lg leading-snug">
+                      {item.question}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                        isOpen ? "rotate-180 text-primary" : ""
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-5 text-sm sm:text-base text-muted-foreground leading-relaxed border-t border-border/40">
+                      <p className="pt-3">{item.answer}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-center">
+            <a href="/faq">
+              <Button variant="outline" size="lg" data-testid="button-view-all-faqs">
+                View all FAQs
+                <ArrowRight className="w-4 h-4 ml-1.5" />
+              </Button>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section id="about" className="py-24 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-background via-primary/5 to-background" />
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
@@ -657,6 +720,7 @@ export default function LandingPage() {
               <h4 className="font-semibold text-sm">{t("footer.company")}</h4>
               <div className="space-y-2 text-sm text-muted-foreground">
                 <a href="/about" className="block hover:text-primary transition-colors" data-testid="link-footer-about">{t("footer.aboutUs")}</a>
+                <a href="/faq" className="block hover:text-primary transition-colors" data-testid="link-footer-faq">FAQ</a>
                 <a href="/blog" className="block hover:text-primary transition-colors" data-testid="link-footer-blog">{t("footer.blog")}</a>
                 <a href="/contact" className="block hover:text-primary transition-colors" data-testid="link-footer-contact">{t("footer.contact")}</a>
                 <a href="mailto:Support@afroaigroup.com" className="block hover:text-primary transition-colors" data-testid="link-footer-support">{t("footer.support")}</a>

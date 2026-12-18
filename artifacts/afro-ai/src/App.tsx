@@ -41,6 +41,7 @@ const KeyoStudioAdminPage = lazy(() => import("@/pages/keyo-studio-admin"));
 const TeamManagementPage = lazy(() => import("@/pages/team-management"));
 const ReferralsPage = lazy(() => import("@/pages/referrals"));
 const AboutPage = lazy(() => import("@/pages/about"));
+const FaqPage = lazy(() => import("@/pages/faq"));
 const ContactPage = lazy(() => import("@/pages/contact"));
 const PrivacyPage = lazy(() => import("@/pages/privacy"));
 const TermsPage = lazy(() => import("@/pages/terms"));
@@ -212,6 +213,7 @@ function AuthenticatedLayout() {
                 <Route path="/articles/:slug" component={ArticlePage} />
                 <Route path="/articles" component={ArticlesPage} />
                 <Route path="/about" component={AboutPage} />
+                <Route path="/faq" component={FaqPage} />
                 <Route path="/contact" component={ContactPage} />
                 <Route path="/privacy" component={PrivacyPage} />
                 <Route path="/terms" component={TermsPage} />
@@ -240,6 +242,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/marketplace": "Marketplace — Afro AI | Community Templates & Components",
   "/blog": "Blog — Afro AI | African Tech News & Tutorials",
   "/about": "About — Afro AI | Built by KEYO TECHNOLOGIES",
+  "/faq": "FAQ — Afro AI | Frequently Asked Questions",
   "/contact": "Contact — Afro AI",
   "/affiliate": "Affiliate Program — Afro AI | Earn 10% Commission",
   "/programme-portal": "Programme Workspace — Afro AI",
@@ -593,6 +596,7 @@ function AppRouter() {
           <Route path="/forgot-password" component={ForgotPasswordPage} />
           <Route path="/reset-password" component={ResetPasswordPage} />
           <Route path="/about" component={AboutPage} />
+          <Route path="/faq" component={FaqPage} />
           <Route path="/contact" component={ContactPage} />
           <Route path="/privacy" component={PrivacyPage} />
           <Route path="/terms" component={TermsPage} />
