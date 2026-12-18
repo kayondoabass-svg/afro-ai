@@ -115,9 +115,22 @@ export function enhancePublicHtml(html: string, pathname: string) {
   }
   return html.replace("</head>", `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
 }
+export const SECURITY_TXT_BODY = [
+  "# Afro AI / KEYO TECHNOLOGIES Security Disclosure Policy (RFC 9116)",
+  "Contact: mailto:Support@afroaigroup.com",
+  "Contact: https://afroaigroup.com/contact",
+  "Expires: 2027-12-31T23:59:59.000Z",
+  "Preferred-Languages: en",
+  `Canonical: ${base}/.well-known/security.txt`,
+  `Policy: ${base}/privacy`,
+  "",
+].join("\n");
+
 export function registerPublicAuthDocs(app: Express) {
   app.get("/api/mcp/docs", (_req, res) => res.type("text/plain").send(MCP_PUBLIC_GUIDE));
   app.get("/openapi.json", (_req, res) => res.json(authOpenApi()));
-  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(`# Afro AI / Afro Auth\n\n> ${intro}\n\n## Public developer resources\n- [Authentication](${base}/afro-auth)\n- [Developer guide](${base}/docs/auth)\n- [Plain-text guide](${base}/docs/auth.md)\n- [OpenAPI](${base}/openapi.json)\n- [API versioning](${base}/docs/api/versioning)\n- [API version catalog](${base}/api/versions)\n- [About](${base}/about)\n- [MCP setup and safety guide](/api/mcp/docs)\n- [MCP resource discovery](/.well-known/oauth-protected-resource/api/mcp)\n\nMCP supports Afro Auth, chatbots and USSD only, with scoped OAuth and separate owner approval for changes and purchases. Compatibility and payment verification limitations are in the MCP guide.\n\nRead limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.\n`));
+  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(`# Afro AI / Afro Auth\n\n> ${intro}\n\n## Public developer resources\n- [Authentication](${base}/afro-auth)\n- [Developer guide](${base}/docs/auth)\n- [Plain-text guide](${base}/docs/auth.md)\n- [OpenAPI](${base}/openapi.json)\n- [API versioning](${base}/docs/api/versioning)\n- [API version catalog](${base}/api/versions)\n- [About](${base}/about)\n- [FAQ](${base}/faq)\n- [Security disclosure](${base}/.well-known/security.txt)\n- [MCP setup and safety guide](/api/mcp/docs)\n- [MCP resource discovery](/.well-known/oauth-protected-resource/api/mcp)\n\nMCP supports Afro Auth, chatbots and USSD only, with scoped OAuth and separate owner approval for changes and purchases. Compatibility and payment verification limitations are in the MCP guide.\n\nRead limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.\n`));
   app.get("/docs/auth.md", (_req, res) => res.type("text/markdown").send(`# Afro Auth\n\n${intro}\n\n${sections.map(([h,p])=>`## ${h}\n\n${p}`).join("\n\n")}\n\nOpenAPI: ${base}/openapi.json\n`));
+  app.get("/.well-known/security.txt", (_req, res) => res.type("text/plain; charset=utf-8").send(SECURITY_TXT_BODY));
+  app.get("/security.txt", (_req, res) => res.type("text/plain; charset=utf-8").send(SECURITY_TXT_BODY));
 }

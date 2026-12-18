@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { authOpenApi, enhancePublicHtml, publicAuthMarkup } from "../public-auth-docs";
+import { describe, it, expect, vi } from "vitest";
+import { authOpenApi, enhancePublicHtml, publicAuthMarkup, registerPublicAuthDocs, SECURITY_TXT_BODY } from "../public-auth-docs";
 
 const shell = '<html><head><title>Old title</title><meta name="description" content="Old"><link rel="canonical" href="https://old.example"><script type="application/ld+json">{"name":"Old"}</script></head><body><div id="root"></div><script src="/app.js"></script></body></html>';
 describe("public authentication discovery", () => {
@@ -42,5 +42,22 @@ describe("public authentication discovery", () => {
     expect(api.paths["/cf-auth/v1/sessions/verify"].post.security).toEqual([{ secretKey: [] }]);
     expect(api.paths["/cf-auth/t/{slug}/signup"].post.requestBody.content["application/json"].schema.properties.password.minLength).toBe(12);
     expect(api.paths["/cf-auth/github/start"].get.parameters.map((p: any) => p.name)).toContain("code_challenge");
+  });
+  it("registers RFC 9116 security.txt routes at /.well-known/security.txt and /security.txt", () => {
+    const handlers = new Map<string, (req: any, res: any) => void>();
+    const fakeApp = { get: (path: string, fn: any) => handlers.set(path, fn) } as any;
+    registerPublicAuthDocs(fakeApp);
+    for (const path of ["/.well-known/security.txt", "/security.txt"]) {
+      const handler = handlers.get(path);
+      expect(handler).toBeTypeOf("function");
+      const send = vi.fn();
+      const type = vi.fn(() => ({ send }));
+      handler!({}, { type });
+      expect(type).toHaveBeenCalledWith("text/plain; charset=utf-8");
+      expect(send).toHaveBeenCalledWith(SECURITY_TXT_BODY);
+    }
+    expect(SECURITY_TXT_BODY).toContain("Contact: mailto:Support@afroaigroup.com");
+    expect(SECURITY_TXT_BODY).toContain("Canonical: https://afroaigroup.com/.well-known/security.txt");
+    expect(SECURITY_TXT_BODY).toContain("Expires:");
   });
 });
