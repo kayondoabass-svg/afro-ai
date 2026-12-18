@@ -84,12 +84,13 @@ describe("active /chat Agent search", () => {
     expect(screen.queryByRole("list", { name: "Live project operations" })).not.toBeInTheDocument();
     act(() => resolveResponse(new Response(new ReadableStream<Uint8Array>({ start(controller) { stream = controller; } }))));
     expect(await screen.findByRole("status", { name: "Chat request activity: Waiting for response" })).toBeVisible();
-    act(() => stream.enqueue(new TextEncoder().encode('data: {"type":"text","content":"Hello."}\n\n')));
+    act(() => stream.enqueue(new TextEncoder().encode('data: {"type":"intent","intent":"GENERAL_CHAT","label":"General Chat","confidence":"high","source":"rule"}\n\ndata: {"type":"text","content":"Hello."}\n\n')));
     expect(await screen.findByRole("status", { name: "Chat request activity: Receiving response" })).toBeVisible();
     act(() => stream.close());
-    expect(await screen.findByRole("status", { name: "Chat request activity: Reply received" })).toBeVisible();
-    expect(screen.getByRole("status", { name: "Chat request activity: Reply received" })
-      .closest('[data-testid="chat-visual-evidence"]')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Chat request activity: Receiving response" })).not.toBeInTheDocument());
+    expect(screen.queryByText("Reply received")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("intent-pill-GENERAL_CHAT")).not.toBeInTheDocument();
+    expect(screen.queryByText("Switch to App Builder")).not.toBeInTheDocument();
     expect(screen.queryByTestId("request-activity-spinner")).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Live project operations" })).not.toBeInTheDocument();
   });

@@ -11,7 +11,7 @@ import fs from "fs";
 import path from "path";
 import { isAuthenticated, FOUNDER_EMAIL } from "../auth/replitAuth";
 import { aiQuotaGuard } from "../quota";
-import { aiChatCompleteStream } from "../../ai-chat-provider";
+import { aiChatComplete, aiChatCompleteStream } from "../../ai-chat-provider";
 import { currentBuildTurn } from "./build-response-policy";
 import { buildLiveWebContext, extractUrls } from "../../url-scrape";
 import { searchEvidence } from "./search";
@@ -1936,7 +1936,19 @@ export function registerChatRoutes(app: Express): void {
             takeScreenshot: req.body?.visualAuditConsent === true
               ? () => captureForAgent(userId, String(conversationId), sourceFingerprint(files), controller.signal)
               : undefined,
-            onModelFallback: (from, to) => event({ type: "model-fallback", from, to }),
+            onModelFallback: (from, to) => {
+              console.warn(`[chat-fallback] project-agent tier=${userPlan} from=${from} to=${to}`);
+              void recordChatSignal({
+                userId: dbUser.id,
+                conversationId,
+                mode: requestedMode,
+                kind: "model_fallback",
+                model: to,
+                detail: `Fallback from ${from} to ${to}`,
+                metadata: { from, to, tier: userPlan, path: "project-agent" },
+              });
+              event({ type: "model-fallback", from, to });
+            },
             onUsage: usage => {
               toolTokens += usage.tokens; toolModel = usage.model;
               roundUsage.push(usage);
@@ -2254,39 +2266,6 @@ export function registerChatRoutes(app: Express): void {
         claimEmail === FOUNDER_EMAIL_LITERAL &&
         dbEmail === FOUNDER_EMAIL_LITERAL;
 
-      let routedIntent: ClassifyIntentResult = {
-        intent: "APP_OR_WEBSITE",
-        label: "App Builder",
-        source: "rule",
-      };
-      if (!isFounderRequest) {
-        const rawActive = req.body?.activeContext && typeof req.body.activeContext === "object" ? req.body.activeContext : {};
-        routedIntent = await classifyIntent({
-          prompt: userContent,
-          forcedIntent: req.body?.forcedIntent,
-          defaultFallback: "APP_OR_WEBSITE",
-          activeContext: {
-            currentRoute: typeof rawActive.currentRoute === "string" ? rawActive.currentRoute : null,
-            activeProjectId: conversation.projectId ?? (typeof rawActive.activeProjectId === "number" ? rawActive.activeProjectId : null),
-            hasGeneratedCode: Boolean(lastGeneratedCode || rawActive.hasGeneratedCode),
-            lastIntent: typeof rawActive.lastIntent === "string" ? (rawActive.lastIntent as ChatIntent) : null,
-          },
-        });
-        if (!res.destroyed && !res.writableEnded) {
-          res.write(`data: ${JSON.stringify({ type: "intent", intent: routedIntent.intent, label: routedIntent.label, source: routedIntent.source })}\n\n`);
-        }
-      }
-      const isBuilderIntent = isFounderRequest || routedIntent.intent === "APP_OR_WEBSITE";
-      const blockWebsiteSave =
-        !isFounderRequest &&
-        (routedIntent.intent === "DOCUMENT_GEN" ||
-          routedIntent.intent === "IMAGE_GEN" ||
-          routedIntent.intent === "VIDEO_GEN");
-
-      let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
-      if (!isFounderRequest && !isBuilderIntent) {
-        contextPrompt = buildCapabilitySystemPrompt(routedIntent.intent as Exclude<ChatIntent, "APP_OR_WEBSITE">);
-      }
       let customerProjectName: string | undefined;
       let persistedCustomerBrief = "";
       let linkedProject: { userId: string; name?: string | null; description?: string | null } | undefined;
@@ -2307,6 +2286,54 @@ export function registerChatRoutes(app: Express): void {
             listFiles: listProjectFiles,
           })
         : { fileCount: 0, readmeFound: false, systemPrompt: null };
+
+      const hasImageAttachment =
+        Array.isArray((req.body as any)?.attachments) &&
+        (req.body as any).attachments.some((a: any) => typeof a?.mimetype === "string" && a.mimetype.startsWith("image/"));
+
+      let routedIntent: ClassifyIntentResult = {
+        intent: "GENERAL_CHAT",
+        label: "General Chat",
+        confidence: "high",
+        source: "rule",
+      };
+      if (!isFounderRequest) {
+        const rawActive = req.body?.activeContext && typeof req.body.activeContext === "object" ? req.body.activeContext : {};
+        routedIntent = await classifyIntent({
+          prompt: userContent,
+          forcedIntent: req.body?.forcedIntent,
+          defaultFallback: "GENERAL_CHAT",
+          activeContext: {
+            currentRoute: typeof rawActive.currentRoute === "string" ? rawActive.currentRoute : null,
+            activeProjectId: conversation.projectId ?? (typeof rawActive.activeProjectId === "number" ? rawActive.activeProjectId : null),
+            hasGeneratedCode: Boolean(lastGeneratedCode || rawActive.hasGeneratedCode),
+            hasWorkspaceFiles: workspaceContext.fileCount > 0,
+            hasImageAttachment,
+            lastIntent: typeof rawActive.lastIntent === "string" ? (rawActive.lastIntent as ChatIntent) : null,
+          },
+          callClassifierLLM: async (classifierPrompt) => {
+            const resObj = await aiChatComplete({
+              messages: [{ role: "user", content: classifierPrompt }],
+              tier: "starter",
+              temperature: 0,
+              maxTokens: 60,
+              responseFormat: { type: "json_object" },
+              signal: requestAbort.signal,
+            });
+            return resObj.text;
+          },
+        });
+        if (!res.destroyed && !res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: "intent", intent: routedIntent.intent, label: routedIntent.label, confidence: routedIntent.confidence, source: routedIntent.source })}\n\n`);
+        }
+      }
+      const isBuilderIntent = isFounderRequest || routedIntent.intent === "APP_OR_WEBSITE";
+      const blockWebsiteSave = !isFounderRequest && !isBuilderIntent;
+
+      let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
+      if (!isFounderRequest && !isBuilderIntent) {
+        contextPrompt = buildCapabilitySystemPrompt(routedIntent.intent as Exclude<ChatIntent, "APP_OR_WEBSITE">);
+      }
       if (!isFounderRequest && isBuilderIntent) {
         // Reuse `messages` already loaded above to avoid a duplicate DB round-trip.
         persistedCustomerBrief = redactPrivateCredentials(customerBriefContext(messages, String(rawLanguage || "en")));
@@ -2486,6 +2513,16 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         messages: [systemMessage, ...modelChatMessages],
         tier: userPlan,
         onModelFallback: (from, to) => {
+          console.warn(`[chat-fallback] chat tier=${userPlan} from=${from} to=${to}`);
+          void recordChatSignal({
+            userId,
+            conversationId,
+            mode: requestedMode,
+            kind: "model_fallback",
+            model: to,
+            detail: `Fallback from ${from} to ${to}`,
+            metadata: { from, to, tier: userPlan, intent: routedIntent.intent },
+          });
           if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify({ type: "model-fallback", from, to })}\n\n`);
         },
         buildTurn: isFounderRequest || !isBuilderIntent ? undefined : buildTurn,
@@ -2643,6 +2680,9 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           kbTopScore,
           kbDocumentIds,
           workspaceFileCount: workspaceContext.fileCount,
+          intent: routedIntent.intent,
+          intentConfidence: routedIntent.confidence,
+          intentSource: routedIntent.source,
         },
       });
 

@@ -1749,7 +1749,7 @@ export default function AgentPage() {
           {working && searchActivity && <ChatSearchCard activity={searchActivity} />}
           {working && streamingContent && <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={value => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div>}
         </AgentSearchContext.Provider>}
-        {providerNotice && <p role="status" className="rounded border border-amber-700/50 bg-amber-950/20 p-3 text-sm text-amber-200">{providerNotice}</p>}
+        {providerNotice && <p role="status" className="rounded-lg border border-zinc-800/80 bg-zinc-900/50 px-3 py-1.5 text-xs text-zinc-400">{providerNotice}</p>}
         {conversationId && <ProjectVisualAuditChat
           key={conversationId}
           compactTools
@@ -1768,7 +1768,7 @@ export default function AgentPage() {
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
             ...(working && streamingContent ? [{ id: "live-response", timestamp: Date.now() + 1, node: <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={(value) => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div> }] : []),
-            ...(requestActivity ? [{
+            ...(requestActivity && requestActivity.status !== "received" ? [{
               id: `request-status-${requestActivity.status}`,
               timestamp: Date.now() + 2,
               node: (
@@ -1933,47 +1933,51 @@ export default function AgentPage() {
             <p className="mt-3 text-xs text-zinc-500">Regular chat keeps working even if services are unavailable. Services mode only turns on when you choose it.</p>
           </SheetContent>
         </Sheet>
-        {servicesMode && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-teal-400/25 bg-teal-400/5 px-2.5 py-1.5 text-xs text-teal-200" role="status" data-testid="banner-services-mode">
-          <span>Services mode · text only · you approve every action</span>
-          <button type="button" onClick={() => setServicesMode(false)} disabled={working} className="shrink-0 underline underline-offset-2 disabled:opacity-50" data-testid="button-exit-services-banner">Exit</button>
-        </div>}
-        {projectAgent && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5 text-xs text-amber-200">
-          <span>Project agent · text only · review before saving</span>
-          <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">{isFullstack ? "Open files" : "Turn off"}</button>
-        </div>}
-        <Textarea
-          disabled={projectBlocked}
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.metaKey) { e.preventDefault(); handleSend(); } }}
-          placeholder={t("chat.inputPlaceholder")}
-          aria-label="Message to Afro AI"
-          className="bg-transparent border-0 text-sm text-zinc-200 placeholder:text-zinc-500 resize-none min-h-[40px] max-h-32 px-1 py-1 focus-visible:ring-0 focus-visible:ring-offset-0"
-          rows={1}
-          data-testid="input-prompt"
-        />
+        <div className="mx-auto w-full max-w-3xl">
+          {servicesMode && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-teal-400/25 bg-teal-400/5 px-2.5 py-1.5 text-xs text-teal-200" role="status" data-testid="banner-services-mode">
+            <span>Services mode · text only · you approve every action</span>
+            <button type="button" onClick={() => setServicesMode(false)} disabled={working} className="shrink-0 underline underline-offset-2 disabled:opacity-50" data-testid="button-exit-services-banner">Exit</button>
+          </div>}
+          {projectAgent && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5 text-xs text-amber-200">
+            <span>Project agent · text only · review before saving</span>
+            <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">{isFullstack ? "Open files" : "Turn off"}</button>
+          </div>}
+          <div className="agent-composer-shell flex flex-col rounded-2xl border border-zinc-700/75 bg-zinc-900/90 focus-within:border-amber-400/75 transition-colors">
+            <Textarea
+              disabled={projectBlocked}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.metaKey) { e.preventDefault(); handleSend(); } }}
+              placeholder={t("chat.inputPlaceholder")}
+              aria-label="Message to Afro AI"
+              className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm text-zinc-100 placeholder:text-zinc-400 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-36"
+              rows={1}
+              data-testid="input-prompt"
+            />
 
-        <div className="flex items-end justify-between gap-2 mt-2 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent || servicesMode} className="agent-tooltip h-9 px-2 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Attach file" data-testid="button-attach">
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline ml-1">Attach</span>
-            </Button>
-            <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Connect services (MCP)" onClick={() => setServicesPanelOpen(v => !v)} className={`h-9 px-2 hover:bg-zinc-800 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
-              <Briefcase className="w-4 h-4" />
-              <span className="hidden sm:inline ml-1">MCP</span>
-            </Button>
+            <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-1 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent || servicesMode} className="agent-tooltip h-8 shrink-0 rounded-lg px-2.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/80" data-hint="Attach file" data-testid="button-attach">
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline ml-1">Attach</span>
+                </Button>
+                <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Connect services (MCP)" onClick={() => setServicesPanelOpen(v => !v)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs hover:bg-zinc-800/80 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
+                  <Briefcase className="w-4 h-4" />
+                  <span className="hidden sm:inline ml-1">MCP</span>
+                </Button>
+              </div>
+
+              {working ? (
+                <Button size="icon" aria-label={t("chat.stopGeneration")} title={t("chat.stopGeneration")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950" data-hint="Stop generation" onClick={stopAgent} data-testid="button-stop">
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                </Button>
+              ) : (
+                <Button size="icon" aria-label={t("chat.sendMessage")} title={t("chat.sendMessage")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:bg-zinc-800 disabled:text-zinc-400" data-hint="Send message" onClick={handleSend} disabled={projectBlocked || (!input.trim() && pendingAttachments.length === 0)} data-testid="button-send">
+                  <ArrowUp className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
           </div>
-
-          {working ? (
-            <Button size="icon" aria-label={t("chat.stopGeneration")} title={t("chat.stopGeneration")} className="agent-tooltip h-10 w-10 shrink-0 rounded-lg bg-violet-600 hover:bg-violet-500 text-white" data-hint="Stop generation" onClick={stopAgent} data-testid="button-stop">
-              <Square className="w-3.5 h-3.5 fill-white" />
-            </Button>
-          ) : (
-            <Button size="icon" aria-label={t("chat.sendMessage")} title={t("chat.sendMessage")} className="agent-tooltip h-10 w-10 shrink-0 rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:bg-zinc-800 disabled:text-zinc-500" data-hint="Send message" onClick={handleSend} disabled={projectBlocked || (!input.trim() && pendingAttachments.length === 0)} data-testid="button-send">
-              <ArrowUp className="w-4 h-4" />
-            </Button>
-          )}
         </div>
       </div>
 
@@ -2131,11 +2135,15 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
   }
 
   // Publishing lives in the workspace header as the single primary action.
+  const showDebugIntent =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).get("debug") === "1" ||
+      window.localStorage?.getItem("afroai:debug") === "1");
   const alternateIntent = msg.intent === "APP_OR_WEBSITE" ? "DOCUMENT_GEN" : "APP_OR_WEBSITE";
   const alternateLabel = msg.intent === "APP_OR_WEBSITE" ? "Switch to Document" : "Switch to App Builder";
   return (
     <div className="space-y-2" data-testid={`message-assistant-${msg.id}`}>
-      {msg.intent && (
+      {showDebugIntent && msg.intent && (
         <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid={`intent-pill-${msg.intent}`}>
           <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-900/90 px-2.5 py-0.5 font-medium text-amber-200">
             {msg.intentLabel || msg.intent}

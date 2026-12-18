@@ -3386,7 +3386,8 @@ export default function AIChatPage() {
                       ))}
                     </div>
                   )}
-                  <div className="flex gap-2">
+                  {showSecretWarning && SecretWarningBanner}
+                  <div className="flex flex-col rounded-2xl border border-border/75 bg-card/85 focus-within:border-primary/70 transition-colors">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -3405,59 +3406,63 @@ export default function AIChatPage() {
                       onChange={handleScanFileSelect}
                       data-testid="input-scan-upload"
                     />
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isStreaming || isUploading}
-                      data-testid="button-attach-file"
-                      aria-label="Attach a file"
-                      title="Attach photo, video, or screenshot"
-                    >
-                      {isUploading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Paperclip className="w-4 h-4" />
-                      )}
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => scanFileInputRef.current?.click()}
-                      disabled={isStreaming || analyzingImage}
-                      data-testid="button-scan-image"
-                      title="Upload an image for analysis (not reverse image search)"
-                      aria-label="Upload image for analysis"
-                      className="text-primary"
-                    >
-                      {analyzingImage ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <ScanSearch className="w-4 h-4" />
-                      )}
-                    </Button>
-                    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                      {showSecretWarning && SecretWarningBanner}
-                      <Textarea
-                        ref={textareaRef}
-                        value={input}
-                        onChange={(e) => handleInputChange(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        placeholder={t("chat.placeholder")}
-                        disabled={isStreaming}
-                        className="resize-none min-h-[44px] max-h-[120px]"
-                        rows={1}
-                        data-testid="input-chat-message"
-                      />
+                    <Textarea
+                      ref={textareaRef}
+                      value={input}
+                      onChange={(e) => handleInputChange(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder={t("chat.placeholder")}
+                      disabled={isStreaming}
+                      className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-[120px]"
+                      rows={1}
+                      data-testid="input-chat-message"
+                    />
+                    <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-1 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isStreaming || isUploading}
+                          data-testid="button-attach-file"
+                          aria-label="Attach a file"
+                          title="Attach photo, video, or screenshot"
+                          className="h-8 w-8 shrink-0 rounded-lg"
+                        >
+                          {isUploading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Paperclip className="w-4 h-4" />
+                          )}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => scanFileInputRef.current?.click()}
+                          disabled={isStreaming || analyzingImage}
+                          data-testid="button-scan-image"
+                          title="Upload an image for analysis (not reverse image search)"
+                          aria-label="Upload image for analysis"
+                          className="h-8 w-8 shrink-0 rounded-lg text-primary"
+                        >
+                          {analyzingImage ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <ScanSearch className="w-4 h-4" />
+                          )}
+                        </Button>
+                      </div>
+                      <Button
+                        size="icon"
+                        onClick={handleSend}
+                        disabled={(!input.trim() && pendingAttachments.length === 0) || isStreaming}
+                        data-testid="button-send-message"
+                        aria-label="Send message"
+                        className="h-9 w-9 shrink-0 rounded-xl"
+                      >
+                        <Send className="w-4 h-4" />
+                      </Button>
                     </div>
-                    <Button
-                      onClick={handleSend}
-                      disabled={(!input.trim() && pendingAttachments.length === 0) || isStreaming}
-                      data-testid="button-send-message"
-                      aria-label="Send message"
-                    >
-                      <Send className="w-4 h-4" />
-                    </Button>
                   </div>
                 </div>
               </div>

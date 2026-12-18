@@ -31,6 +31,9 @@
   outline: 2px solid #dfb94e;
   outline-offset: 2px;
 }
+.agent-composer-shell textarea:focus-visible {
+  outline: none;
+}
 .agent-tooltip { position: relative; }
 .agent-tooltip::before {
   content: attr(data-hint);

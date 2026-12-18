@@ -7,6 +7,7 @@ export type ChatSignalKind =
   | "project_mode_completed"
   | "needs_name_clarification"
   | "kb_miss"
+  | "model_fallback"
   | "provider_error"
   | "project_edit_failed"
   | "quota_or_budget_blocked"

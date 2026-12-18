@@ -3,12 +3,17 @@ export type ChatIntent =
   | "IMAGE_GEN"
   | "VIDEO_GEN"
   | "APP_OR_WEBSITE"
+  | "WORKSPACE_QA"
   | "GENERAL_CHAT";
+
+export type IntentConfidence = "high" | "medium" | "low";
 
 export interface ChatActiveContext {
   currentRoute?: string | null;
   activeProjectId?: number | null;
   hasGeneratedCode?: boolean;
+  hasWorkspaceFiles?: boolean;
+  hasImageAttachment?: boolean;
   lastIntent?: ChatIntent | null;
 }
 
@@ -24,9 +29,9 @@ export const CHAT_CAPABILITIES: Record<ChatIntent, ChatCapabilitySpec> = {
     id: "DOCUMENT_GEN",
     label: "Document",
     description:
-      "Creates structured written documents: CVs/resumes, cover letters, business plans, proposals, Word/DOCX reports, PowerPoint/PPTX slide outlines, or Excel/XLSX/CSV tables.",
+      "Creates structured written documents: CVs/resumes, cover letters, emails, business plans, proposals, Word/DOCX reports, PowerPoint/PPTX slide outlines, or Excel/XLSX/CSV tables.",
     doNotUseFor:
-      "Do NOT build a web app, HTML page, or IDE project when the user asks for a CV, resume, letter, PPT, slides, Excel, spreadsheet, or Word doc.",
+      "Do NOT build a web app, HTML page, or IDE project when the user asks for an email, CV, resume, letter, PPT, slides, Excel, spreadsheet, or Word doc.",
   },
   IMAGE_GEN: {
     id: "IMAGE_GEN",
@@ -46,14 +51,21 @@ export const CHAT_CAPABILITIES: Record<ChatIntent, ChatCapabilitySpec> = {
     description:
       "Builds or modifies websites, web apps, landing pages, PWAs, forms, blocks, USSD flows, dashboards, games, or code projects.",
     doNotUseFor:
-      "Do NOT use for standalone CVs, cover letters, PPT decks, Excel sheets, or Word docs unless the user explicitly asks to build a website or web app.",
+      "Do NOT use for greetings, vague business ideas, standalone emails/CVs/docs, or read-only workspace questions.",
+  },
+  WORKSPACE_QA: {
+    id: "WORKSPACE_QA",
+    label: "Workspace Q&A",
+    description:
+      "Answers questions about an imported repository, README, project structure, or existing files without editing code or generating HTML.",
+    doNotUseFor: "Do NOT output <!DOCTYPE html>, full website code, or [BUILD PLAN] when the user only asked to read or explain files.",
   },
   GENERAL_CHAT: {
     id: "GENERAL_CHAT",
     label: "General Chat",
     description:
-      "Answers questions, explains concepts, brainstorms, gives advice, and chats normally without launching app builders or creating projects.",
-    doNotUseFor: "Do NOT create web projects or force HTML output for simple questions or general conversation.",
+      "Answers greetings, general questions, Afro AI help, brainstorming, and open-ended business ideas conversationally without launching app builders.",
+    doNotUseFor: "Do NOT create web projects or force HTML output for greetings, simple questions, or ambiguous prompts.",
   },
 };
 
@@ -64,6 +76,7 @@ export function isValidChatIntent(value: unknown): value is ChatIntent {
       value === "IMAGE_GEN" ||
       value === "VIDEO_GEN" ||
       value === "APP_OR_WEBSITE" ||
+      value === "WORKSPACE_QA" ||
       value === "GENERAL_CHAT")
   );
 }
@@ -75,7 +88,7 @@ export function formatIntentBadgeLabel(intent: ChatIntent, prompt: string): stri
   if (intent === "DOCUMENT_GEN") {
     const text = (prompt || "").toLowerCase();
     if (/\b(cv|resume|curriculum vitae)\b/i.test(text)) return "Document · CV";
-    if (/\b(cover letter|application letter|motivation letter)\b/i.test(text)) return "Document · Letter";
+    if (/\b(cover letter|application letter|motivation letter|email)\b/i.test(text)) return "Document · Letter";
     if (/\b(ppt|pptx|powerpoint|slide deck|slides|presentation)\b/i.test(text)) return "Document · Slides";
     if (/\b(excel|xlsx|spreadsheet|csv)\b/i.test(text)) return "Document · Sheet";
     if (/\b(word|docx|proposal|business plan|report|contract|essay)\b/i.test(text)) return "Document · Doc";
@@ -84,11 +97,17 @@ export function formatIntentBadgeLabel(intent: ChatIntent, prompt: string): stri
   return CHAT_CAPABILITIES[intent].label;
 }
 
+const PURE_CHITCHAT_RE =
+  /^\s*(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|yo|sup|how\s+are\s+you|ok|okay|cool|great|awesome|bye|goodbye)(?:\s+(?:there|afro\s*ai|friend|again))?[!.\s?]*$/i;
+
 const EXPLICIT_TURN_INTO_WEB_RE =
   /\b(turn (?:this|it|my cv|my resume|the cv|the resume|this document) into (?:a |an )?(?:website|web ?app|portfolio|site|landing page|html|app)|make (?:a |an )?(?:cv |resume |personal )?(?:portfolio )?(?:website|web ?app|site|landing page)|build (?:me )?(?:a |an )?(?:cv |resume |personal )?(?:portfolio |website|web ?app|app|platform|generator|builder|site|landing page|dashboard|game|store|shop|ecommerce|saas)|create (?:a |an )?(?:website|web ?app|webapp|site|landing page|app|pwa|dashboard|game|portfolio website|html page))\b/i;
 
 const EXPLICIT_DOCUMENT_RE =
   /\b(cv|resume|curriculum vitae|cover letter|application letter|motivation letter|resignation letter|recommendation letter|reference letter|ppt|pptx|powerpoint|slide deck|slides|excel|xlsx|spreadsheet|csv|word doc|docx|business plan|business proposal|project proposal|formal letter|essay|speech|minutes of meeting|memo)\b/i;
+
+const EXPLICIT_DOC_WRITE_RE =
+  /\b(?:write|draft|compose)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\w+\s+){0,3}(?:email|apology|letter|proposal|pitch|post|caption|contract|policy|report|tweet|sms|message)\b/i;
 
 const EXPLICIT_VIDEO_RE =
   /\b(generate|create|make|render|produce)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:short\s+)?(video|animation|reel|clip|mp4|promo video|motion video)\b/i;
@@ -98,6 +117,12 @@ const EXPLICIT_IMAGE_RE =
 
 const EXPLICIT_APP_WEBSITE_RE =
   /\b(website|web ?app|webapp|pwa|landing page|form builder|ussd|codebase|ide project|html page|react app|mobile app|online store|e-?commerce site|portfolio site|portfolio website|dashboard app|html5 game)\b/i;
+
+const WORKSPACE_QA_RE =
+  /\b(?:readme|repo|repository|files?|structure|folder|architecture|what does this (?:app|repo|project)|explain this (?:app|repo|project)|read (?:the )?(?:readme|files?)|summarize (?:the )?(?:readme|repo|project))\b/i;
+
+const WORKSPACE_EDIT_VERBS_RE =
+  /\b(?:edit|modify|rewrite|replace|patch|fix|build|create|generate|redesign|add|remove|delete|update|change|refactor|deploy|publish)\b/i;
 
 const GREETING_OR_QA_RE =
   /^(?:hi|hello|hey|good (?:morning|afternoon|evening)|thanks|thank you|how are you|what is|who is|why does|why is|explain|tell me about|help me understand|compare|what are the differences|how does keyo|how do i use keyo)\b/i;
@@ -113,32 +138,47 @@ export function quickRuleClassify(
   const text = (prompt || "").trim();
   if (!text) return "GENERAL_CHAT";
 
+  // 0. Pure greetings / chitchat ALWAYS stay conversational — even inside an
+  // active website or imported-repo chat — so "hello" never flips modes.
+  if (PURE_CHITCHAT_RE.test(text) && !activeContext.hasImageAttachment) {
+    return "GENERAL_CHAT";
+  }
+
   // 1. Explicit "turn this CV into a portfolio website" or "build a website/app" ALWAYS wins.
   if (EXPLICIT_TURN_INTO_WEB_RE.test(text)) {
     return "APP_OR_WEBSITE";
   }
 
-  // 2. Standalone document requests (CV, resume, cover letter, PPT, Excel, Word, etc.)
-  if (EXPLICIT_DOCUMENT_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
+  // 2. Standalone document / email / writing requests
+  if ((EXPLICIT_DOCUMENT_RE.test(text) || EXPLICIT_DOC_WRITE_RE.test(text)) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
     return "DOCUMENT_GEN";
   }
 
-  // 3. Explicit video generation requests
+  // 3. Read-only workspace / README / repo Q&A
+  if (
+    (activeContext.hasWorkspaceFiles || Boolean(activeContext.activeProjectId)) &&
+    WORKSPACE_QA_RE.test(text) &&
+    !WORKSPACE_EDIT_VERBS_RE.test(text)
+  ) {
+    return "WORKSPACE_QA";
+  }
+
+  // 4. Explicit video generation requests
   if (EXPLICIT_VIDEO_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
     return "VIDEO_GEN";
   }
 
-  // 4. Explicit image generation requests
+  // 5. Explicit image generation requests
   if (EXPLICIT_IMAGE_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
     return "IMAGE_GEN";
   }
 
-  // 5. Explicit website / web app / game / USSD / PWA requests
+  // 6. Explicit website / web app / game / USSD / PWA requests
   if (EXPLICIT_APP_WEBSITE_RE.test(text)) {
     return "APP_OR_WEBSITE";
   }
 
-  // 6. Follow-up continuity: if the previous turn was a document (e.g. CV), keep
+  // 7. Follow-up continuity: if the previous turn was a document (e.g. CV), keep
   // iterative edits ("make the summary shorter", "add my teaching experience") in DOCUMENT_GEN.
   if (
     activeContext.lastIntent === "DOCUMENT_GEN" &&
@@ -150,7 +190,7 @@ export function quickRuleClassify(
     return "DOCUMENT_GEN";
   }
 
-  // 7. Follow-up continuity: if the user is inside an active website/code project
+  // 8. Follow-up continuity: if the user is inside an active website/code project
   // and asks to edit/fix/add/style/deploy it, keep it in APP_OR_WEBSITE.
   if (
     (activeContext.hasGeneratedCode || Boolean(activeContext.activeProjectId)) &&
@@ -161,7 +201,7 @@ export function quickRuleClassify(
     return "APP_OR_WEBSITE";
   }
 
-  // 8. Pure greetings or general Q&A on a fresh chat (no active project)
+  // 9. General Q&A on a fresh chat (no active project)
   if (!activeContext.hasGeneratedCode && !activeContext.activeProjectId && GREETING_OR_QA_RE.test(text)) {
     return "GENERAL_CHAT";
   }
@@ -172,7 +212,32 @@ export function quickRuleClassify(
 export interface ClassifyIntentResult {
   intent: ChatIntent;
   label: string;
+  confidence: IntentConfidence;
   source: "forced" | "rule" | "llm" | "fallback";
+}
+
+function parseStrictClassifierOutput(rawOutput: string): { intent: ChatIntent; confidence: IntentConfidence } | null {
+  const trimmed = (rawOutput || "").trim();
+  if (!trimmed) return null;
+
+  // Strip optional markdown code fences if a model wraps JSON in ```json ... ```
+  const unfenced = trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
+  try {
+    const parsed = JSON.parse(unfenced);
+    if (parsed && typeof parsed === "object" && isValidChatIntent((parsed as any).intent)) {
+      const conf = (parsed as any).confidence;
+      const confidence: IntentConfidence = conf === "high" || conf === "medium" || conf === "low" ? conf : "medium";
+      return { intent: (parsed as any).intent, confidence };
+    }
+  } catch {
+    // Allow legacy plain-token responses in unit tests/older callers
+    const token = unfenced.toUpperCase().replace(/[^A-Z_]/g, "");
+    if (isValidChatIntent(token)) {
+      return { intent: token, confidence: "medium" };
+    }
+  }
+  return null;
 }
 
 export async function classifyIntent(opts: {
@@ -188,6 +253,7 @@ export async function classifyIntent(opts: {
     return {
       intent: forcedIntent,
       label: formatIntentBadgeLabel(forcedIntent, prompt),
+      confidence: "high",
       source: "forced",
     };
   }
@@ -197,6 +263,7 @@ export async function classifyIntent(opts: {
     return {
       intent: ruleMatch,
       label: formatIntentBadgeLabel(ruleMatch, prompt),
+      confidence: "high",
       source: "rule",
     };
   }
@@ -208,42 +275,57 @@ export async function classifyIntent(opts: {
 
     const classifierPrompt = [
       "You are the intent router for Afro AI. Classify the user's message into EXACTLY ONE category ID below.",
-      "Return ONLY the category ID (one token, no punctuation, no explanation).",
+      'Reply ONLY with valid JSON matching this schema: {"intent":"CATEGORY_ID","confidence":"high|medium|low"}',
+      "If the message is open-ended, vague, or conversational (e.g. describing a business without explicitly asking to build an app/site), choose GENERAL_CHAT.",
       "",
       "Categories:",
       registrySummary,
       "",
       `Active context: ${JSON.stringify({
         hasProject: Boolean(activeContext.activeProjectId || activeContext.hasGeneratedCode),
+        hasWorkspaceFiles: Boolean(activeContext.hasWorkspaceFiles),
         lastIntent: activeContext.lastIntent || null,
       })}`,
-      `User message: ${prompt.slice(0, 1000)}`,
+      `User message: ${JSON.stringify(prompt.slice(0, 800))}`,
     ].join("\n");
 
     try {
-      const raw = (await callClassifierLLM(classifierPrompt)).trim().toUpperCase().replace(/[^A-Z_]/g, "");
-      if (isValidChatIntent(raw)) {
+      const raw = await callClassifierLLM(classifierPrompt);
+      const parsed = parseStrictClassifierOutput(raw);
+      if (parsed) {
+        // Never guess App Builder HTML on low confidence — fall back to conversational clarification.
+        if (parsed.intent === "APP_OR_WEBSITE" && parsed.confidence === "low") {
+          return {
+            intent: "GENERAL_CHAT",
+            label: formatIntentBadgeLabel("GENERAL_CHAT", prompt),
+            confidence: "low",
+            source: "fallback",
+          };
+        }
         return {
-          intent: raw,
-          label: formatIntentBadgeLabel(raw, prompt),
+          intent: parsed.intent,
+          label: formatIntentBadgeLabel(parsed.intent, prompt),
+          confidence: parsed.confidence,
           source: "llm",
         };
       }
     } catch {
-      // Fall through to deterministic fallback below.
+      // Fall through safely to deterministic fallback below.
     }
   }
 
+  // Stage 3: Deterministic fallback — never guess App Builder HTML on vague/ambiguous prompts.
   const fallback: ChatIntent =
-    activeContext.hasGeneratedCode || activeContext.activeProjectId
-      ? "APP_OR_WEBSITE"
-      : activeContext.lastIntent === "DOCUMENT_GEN"
-        ? "DOCUMENT_GEN"
-        : defaultFallback ?? "GENERAL_CHAT";
+    activeContext.hasWorkspaceFiles && prompt.includes("?")
+      ? "WORKSPACE_QA"
+      : defaultFallback && defaultFallback !== "APP_OR_WEBSITE"
+        ? defaultFallback
+        : "GENERAL_CHAT";
 
   return {
     intent: fallback,
     label: formatIntentBadgeLabel(fallback, prompt),
+    confidence: "low",
     source: "fallback",
   };
 }
@@ -260,16 +342,25 @@ export function buildCapabilitySystemPrompt(intent: Exclude<ChatIntent, "APP_OR_
     case "DOCUMENT_GEN":
       return `${base}
 
-MODE: DOCUMENT GENERATOR (CV / Resume / Letter / Slides / Spreadsheet / Report).
+MODE: DOCUMENT GENERATOR (Email / CV / Resume / Letter / Slides / Spreadsheet / Report).
 STRICT RULES:
 - NEVER build a website, web app, or coding project for this request.
 - NEVER output <!DOCTYPE html>, <html>, <style>, or [BUILD PLAN] tags.
-- Deliver a complete, polished, ready-to-use Markdown document directly in chat so the user can copy, paste, or edit it immediately.
+- Deliver a complete, polished, ready-to-use Markdown or plain-text document directly in chat so the user can copy, paste, or edit it immediately.
 - For a CV / resume: include clear sections (Full Name & Contact Header, Professional Summary, Work / Teaching Experience with measurable achievements, Education, Certifications, Key Skills, Languages, and References). Use clean placeholders like [Phone Number] or [Email] only where the user did not supply details — never invent fake personal details.
 - For slides / PPT: provide a clean slide-by-slide outline (Slide Title, 3-5 crisp bullet points, and Speaker Notes).
 - For spreadsheets / Excel / CSV: provide a clean Markdown table plus formulas or CSV block if helpful.
-- For letters / proposals / business plans / reports: use professional structure, headings, and clear action items.
-- At the end, you may add one brief sentence offering: "If you'd like to turn this into a live portfolio website or web app later, click **Switch to App Builder** or let me know."`;
+- For emails / letters / proposals / business plans / reports: use clear, natural structure and ready-to-send wording.
+- At the end, if relevant, you may briefly offer: "If you'd like to turn this into a live website or web app later, just let me know."`;
+
+    case "WORKSPACE_QA":
+      return `${base}
+
+MODE: WORKSPACE Q&A (Read-only project / repository explanation).
+STRICT RULES:
+- Answer questions about the active workspace files, README, architecture, or existing code clearly and concisely in plain language.
+- NEVER output <!DOCTYPE html>, full HTML website pages, or [BUILD PLAN] tags.
+- Do not modify files or start a new website build unless the user explicitly asks you to edit or build.`;
 
     case "IMAGE_GEN":
       return `${base}
@@ -295,8 +386,10 @@ STRICT RULES:
 
 MODE: GENERAL CHAT.
 STRICT RULES:
-- Answer conversationally, clearly, and helpfully.
-- Do NOT launch website/app builds, do NOT output <!DOCTYPE html> or [BUILD PLAN], and do NOT ask website-onboarding questions ("what is your business name?") unless the user explicitly asks to build a website or app.
+- Answer conversationally, warmly, and concisely.
+- For greetings ("hello", "hi", "thanks"), reply briefly and naturally without switching modes, pitching templates, or generating code.
+- For open-ended business or project ideas, reply naturally and ask one helpful clarifying question to learn what the user wants next.
+- Do NOT launch website/app builds, do NOT output <!DOCTYPE html> or [BUILD PLAN], and do NOT ask rigid website-onboarding questions unless the user explicitly asks to build a website or app.
 - If the user asks about Afro AI or KEYO products, explain them accurately and concisely.`;
   }
 }

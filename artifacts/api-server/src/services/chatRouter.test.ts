@@ -80,5 +80,66 @@ describe("chatRouter — deterministic intent routing", () => {
     const prompt = buildCapabilitySystemPrompt("DOCUMENT_GEN");
     expect(prompt).toContain("NEVER build a website");
     expect(prompt).toContain("NEVER output <!DOCTYPE html>");
+    expect(prompt).not.toContain("Switch to App Builder");
+  });
+
+  it("keeps repeated greetings in GENERAL_CHAT in both fresh and active-project chats", async () => {
+    for (let i = 0; i < 3; i++) {
+      const fresh = await classifyIntent({ prompt: "hello" });
+      expect(fresh.intent).toBe("GENERAL_CHAT");
+      expect(fresh.source).toBe("rule");
+      expect(fresh.confidence).toBe("high");
+
+      const inRepo = await classifyIntent({
+        prompt: "hello",
+        activeContext: { activeProjectId: 91, hasGeneratedCode: true, hasWorkspaceFiles: true, lastIntent: "APP_OR_WEBSITE" },
+      });
+      expect(inRepo.intent).toBe("GENERAL_CHAT");
+      expect(inRepo.source).toBe("rule");
+      expect(inRepo.confidence).toBe("high");
+    }
+  });
+
+  it("routes 'draft a short apology email' to DOCUMENT_GEN and 'read the README' to WORKSPACE_QA", async () => {
+    const email = await classifyIntent({ prompt: "draft a short apology email" });
+    expect(email.intent).toBe("DOCUMENT_GEN");
+    expect(email.source).toBe("rule");
+
+    const readme = await classifyIntent({
+      prompt: "read the README",
+      activeContext: { activeProjectId: 91, hasWorkspaceFiles: true },
+    });
+    expect(readme.intent).toBe("WORKSPACE_QA");
+    expect(readme.source).toBe("rule");
+    expect(buildCapabilitySystemPrompt("WORKSPACE_QA")).toContain("NEVER output <!DOCTYPE html>");
+  });
+
+  it("uses strict JSON classifier for vague prompts and never guesses APP_OR_WEBSITE on low confidence", async () => {
+    const highConfChat = vi.fn().mockResolvedValue('{"intent":"GENERAL_CHAT","confidence":"high"}');
+    const bakery = await classifyIntent({
+      prompt: "I run a bakery and need more customers",
+      callClassifierLLM: highConfChat,
+    });
+    expect(highConfChat).toHaveBeenCalledTimes(1);
+    expect(bakery.intent).toBe("GENERAL_CHAT");
+    expect(bakery.confidence).toBe("high");
+    expect(bakery.source).toBe("llm");
+
+    const lowConfBuilder = vi.fn().mockResolvedValue('{"intent":"APP_OR_WEBSITE","confidence":"low"}');
+    const downgraded = await classifyIntent({
+      prompt: "I run a bakery and need more customers",
+      callClassifierLLM: lowConfBuilder,
+    });
+    expect(downgraded.intent).toBe("GENERAL_CHAT");
+    expect(downgraded.confidence).toBe("low");
+    expect(downgraded.source).toBe("fallback");
+
+    const brokenJson = vi.fn().mockResolvedValue("not valid json");
+    const safeFallback = await classifyIntent({
+      prompt: "I run a bakery and need more customers",
+      callClassifierLLM: brokenJson,
+    });
+    expect(safeFallback.intent).toBe("GENERAL_CHAT");
+    expect(safeFallback.source).toBe("fallback");
   });
 });
