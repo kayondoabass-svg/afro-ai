@@ -6,7 +6,7 @@ import { queueCreditBalanceCheck } from "./credit-balance-alerts";
 import { projects, publishedApps, publishedAppVersions, appFeedback, referrals, payments, usageLogs, forms, formSubmissions, blogPosts, emailSubscribers, emailCampaigns, appViews, marketplaceListings, projectCollaborators, domainOrders, affiliateApplications, affiliateReferrals, affiliateCommissions, apiIntegrations, webhooks, appSeo, chatbotWidgets, widgetConversations, chatbotSubscriptions, chatbotQas, chatbotScannedPages, ussdSubscriptions, ussdApps, userFiles, zipExports, appSecrets, activityLogs, teamMembers, partnerApplications, partners, partnerCustomers, partnerCommissions, partnerLeads, partnerPayouts, partnerCertifications, type Project, type InsertProject, type PublishedApp, type InsertPublishedApp, type PublishedAppVersion, type AppFeedback, type InsertAppFeedback, type Referral, type InsertReferral, type Payment, type InsertPayment, type UsageLog, type InsertUsageLog, type Form, type InsertForm, type FormSubmission, type InsertFormSubmission, type BlogPost, type InsertBlogPost, type EmailSubscriber, type InsertEmailSubscriber, type EmailCampaign, type InsertEmailCampaign, type AppView, type MarketplaceListing, type InsertMarketplaceListing, type ProjectCollaborator, type InsertProjectCollaborator, type DomainOrder, type InsertDomainOrder, type AffiliateApplication, type InsertAffiliateApplication, type AffiliateReferral, type InsertAffiliateReferral, type AffiliateCommission, type InsertAffiliateCommission, type ApiIntegration, type InsertApiIntegration, type Webhook, type InsertWebhook, type AppSeo, type InsertAppSeo, type ChatbotWidget, type InsertChatbotWidget, type WidgetConversation, type ChatbotSubscription, type InsertChatbotSubscription, type ChatbotQa, type InsertChatbotQa, type ChatbotScannedPage, type UssdSubscription, type InsertUssdSubscription, type UssdApp, type InsertUssdApp, type UserFile, type InsertUserFile, type ZipExport, type InsertZipExport, type AppSecret, type InsertAppSecret, type ActivityLog, type InsertActivityLog, type TeamMember, type InsertTeamMember, knowledgeDocuments, knowledgeChunks, type KnowledgeDocument, type InsertKnowledgeDocument, type KnowledgeChunk, type InsertKnowledgeChunk } from "@shared/schema";
 import { users } from "@shared/models/auth";
 import { conversations, messages, appVersions, type AppVersion, type InsertAppVersion } from "@shared/models/chat";
-import { eq, desc, sql, count, and, gte } from "drizzle-orm";
+import { eq, desc, asc, sql, count, and, gte, isNotNull } from "drizzle-orm";
 import crypto from "crypto";
 import { chatbotPlan, isExpired, ProductAccessError, USSD_LIMITS } from "./product-policy";
 import { isFounderEmail } from "./founder-access";
@@ -257,9 +257,23 @@ export interface IStorage {
   updateKnowledgeDocument(id: number, data: Partial<KnowledgeDocument>): Promise<KnowledgeDocument>;
   deleteKnowledgeDocument(id: number): Promise<void>;
   insertKnowledgeChunks(rows: InsertKnowledgeChunk[]): Promise<void>;
-  getKnowledgeChunksForUser(userId: string): Promise<KnowledgeChunk[]>;
+  replaceKnowledgeChunks(documentId: number, rows: InsertKnowledgeChunk[]): Promise<void>;
+  getKnowledgeChunkModels(documentId: number): Promise<string[]>;
+  getKnowledgeChunksForUser(userId: string): Promise<KnowledgeChunkWithDoc[]>;
+  getPlatformKnowledgeChunks(): Promise<KnowledgeChunkWithDoc[]>;
   deleteKnowledgeChunksByDocument(documentId: number): Promise<void>;
-  setChatbotQaEmbedding(id: number, embedding: number[]): Promise<void>;
+  setChatbotQaEmbedding(id: number, embedding: number[], embeddingModel?: string): Promise<void>;
+}
+
+export interface KnowledgeChunkWithDoc {
+  id: number;
+  documentId: number;
+  content: string;
+  embedding: number[] | null;
+  embeddingModel: string | null;
+  docTitle: string;
+  docSourceRef: string | null;
+  docScope: string;
 }
 
 class DatabaseStorage implements IStorage {
@@ -1802,14 +1816,78 @@ class DatabaseStorage implements IStorage {
       await db.insert(knowledgeChunks).values(rows.slice(i, i + 200));
     }
   }
-  async getKnowledgeChunksForUser(userId: string): Promise<KnowledgeChunk[]> {
-    return db.select().from(knowledgeChunks).where(eq(knowledgeChunks.userId, userId));
+  /** Atomic swap: old chunks stay intact if embedding fails upstream. */
+  async replaceKnowledgeChunks(documentId: number, rows: InsertKnowledgeChunk[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, documentId));
+      for (let i = 0; i < rows.length; i += 200) {
+        await tx.insert(knowledgeChunks).values(rows.slice(i, i + 200));
+      }
+    });
+  }
+  async getKnowledgeChunkModels(documentId: number): Promise<string[]> {
+    const rows = await db
+      .selectDistinct({ embeddingModel: knowledgeChunks.embeddingModel })
+      .from(knowledgeChunks)
+      .where(and(eq(knowledgeChunks.documentId, documentId), isNotNull(knowledgeChunks.embeddingModel)));
+    return rows.map((r) => r.embeddingModel!).filter(Boolean);
+  }
+  /** Strictly scoped to scope = 'user' so founder-authored platform/internal docs never leak. */
+  async getKnowledgeChunksForUser(userId: string): Promise<KnowledgeChunkWithDoc[]> {
+    return db
+      .select({
+        id: knowledgeChunks.id,
+        documentId: knowledgeChunks.documentId,
+        content: knowledgeChunks.content,
+        embedding: knowledgeChunks.embedding,
+        embeddingModel: knowledgeChunks.embeddingModel,
+        docTitle: knowledgeDocuments.title,
+        docSourceRef: knowledgeDocuments.sourceRef,
+        docScope: knowledgeDocuments.scope,
+      })
+      .from(knowledgeChunks)
+      .innerJoin(knowledgeDocuments, eq(knowledgeChunks.documentId, knowledgeDocuments.id))
+      .where(
+        and(
+          eq(knowledgeChunks.userId, userId),
+          eq(knowledgeDocuments.scope, "user"),
+          eq(knowledgeDocuments.status, "ready"),
+        ),
+      )
+      .orderBy(asc(knowledgeChunks.documentId), asc(knowledgeChunks.chunkIndex));
+  }
+  /** Shared read-only KB: ONLY approved, ready platform_public docs. */
+  async getPlatformKnowledgeChunks(): Promise<KnowledgeChunkWithDoc[]> {
+    return db
+      .select({
+        id: knowledgeChunks.id,
+        documentId: knowledgeChunks.documentId,
+        content: knowledgeChunks.content,
+        embedding: knowledgeChunks.embedding,
+        embeddingModel: knowledgeChunks.embeddingModel,
+        docTitle: knowledgeDocuments.title,
+        docSourceRef: knowledgeDocuments.sourceRef,
+        docScope: knowledgeDocuments.scope,
+      })
+      .from(knowledgeChunks)
+      .innerJoin(knowledgeDocuments, eq(knowledgeChunks.documentId, knowledgeDocuments.id))
+      .where(
+        and(
+          eq(knowledgeDocuments.scope, "platform_public"),
+          eq(knowledgeDocuments.approved, true),
+          eq(knowledgeDocuments.status, "ready"),
+        ),
+      )
+      .orderBy(asc(knowledgeChunks.documentId), asc(knowledgeChunks.chunkIndex));
   }
   async deleteKnowledgeChunksByDocument(documentId: number): Promise<void> {
     await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, documentId));
   }
-  async setChatbotQaEmbedding(id: number, embedding: number[]): Promise<void> {
-    await db.update(chatbotQas).set({ embedding } as any).where(eq(chatbotQas.id, id));
+  async setChatbotQaEmbedding(id: number, embedding: number[], embeddingModel?: string): Promise<void> {
+    await db
+      .update(chatbotQas)
+      .set({ embedding, ...(embeddingModel !== undefined ? { embeddingModel } : {}), updatedAt: new Date() } as any)
+      .where(eq(chatbotQas.id, id));
   }
 }
 

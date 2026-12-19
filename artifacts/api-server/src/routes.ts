@@ -4143,7 +4143,7 @@ Never invent features or pricing not listed above.`;
       await storage.updateKnowledgeDocument(id, { status: "processing", error: null });
       const fresh = await storage.getKnowledgeDocument(id);
       const { ingestDocument } = await import("./knowledge");
-      ingestDocument(fresh!).catch((e) => console.error("[knowledge] reindex failed", e));
+      ingestDocument(fresh!, { force: true }).catch((e) => console.error("[knowledge] reindex failed", e));
       res.json({ ok: true });
     } catch (error: any) { res.status(500).json({ message: error.message }); }
   });

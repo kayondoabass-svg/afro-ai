@@ -579,10 +579,15 @@ export const chatbotQas = pgTable("chatbot_qas", {
   // Semantic-retrieval embedding for this Q&A. Computed lazily (self-healing) at
   // widget-chat time so the auto-scan path stays fast. Null until first embed.
   embedding: jsonb("embedding").$type<number[]>(),
+  embeddingModel: varchar("embedding_model", { length: 64 }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (t) => [
+  index("chatbot_qas_widget_idx").on(t.widgetId),
+]);
+export const insertChatbotQaSchema = createInsertSchema(chatbotQas).omit({
+  id: true, embedding: true, embeddingModel: true, createdAt: true, updatedAt: true,
 });
-export const insertChatbotQaSchema = createInsertSchema(chatbotQas).omit({ id: true, embedding: true, createdAt: true, updatedAt: true });
 export type ChatbotQa = typeof chatbotQas.$inferSelect;
 export type InsertChatbotQa = z.infer<typeof insertChatbotQaSchema>;
 
@@ -1061,21 +1066,28 @@ export type UserGithubToken = typeof userGithubTokens.$inferSelect;
 export const knowledgeDocuments = pgTable("knowledge_documents", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id),
+  scope: varchar("scope", { length: 24 }).notNull().default("user"), // user | platform_public | internal
+  approved: boolean("approved").notNull().default(true),
   title: text("title").notNull(),
   sourceType: varchar("source_type", { length: 16 }).notNull().default("text"), // text | url | file
   sourceRef: text("source_ref"), // url or original filename
   content: text("content"), // raw extracted text (source of truth for re-indexing)
+  contentHash: varchar("content_hash", { length: 64 }), // SHA-256 of raw text to skip unchanged re-embeds
   status: varchar("status", { length: 16 }).notNull().default("processing"), // processing | ready | error
   error: text("error"),
   chunkCount: integer("chunk_count").notNull().default(0),
   charCount: integer("char_count").notNull().default(0),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-}, (t) => ({
-  userIdx: index("knowledge_documents_user_idx").on(t.userId),
-}));
+}, (t) => [
+  index("knowledge_documents_user_idx").on(t.userId),
+  index("knowledge_documents_scope_idx").on(t.scope, t.approved, t.status),
+  check("knowledge_documents_scope_check", sql`${t.scope} IN ('user', 'platform_public', 'internal')`),
+]);
+// Omit scope, approved, and contentHash so clients can never spoof platform_public uploads.
 export const insertKnowledgeDocumentSchema = createInsertSchema(knowledgeDocuments).omit({
-  id: true, status: true, error: true, chunkCount: true, charCount: true, createdAt: true, updatedAt: true,
+  id: true, scope: true, approved: true, contentHash: true,
+  status: true, error: true, chunkCount: true, charCount: true, createdAt: true, updatedAt: true,
 });
 export type KnowledgeDocument = typeof knowledgeDocuments.$inferSelect;
 export type InsertKnowledgeDocument = z.infer<typeof insertKnowledgeDocumentSchema>;
@@ -1089,10 +1101,12 @@ export const knowledgeChunks = pgTable("knowledge_chunks", {
   embedding: jsonb("embedding").$type<number[]>(),
   embeddingModel: varchar("embedding_model", { length: 64 }),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-}, (t) => ({
-  userIdx: index("knowledge_chunks_user_idx").on(t.userId),
-  docIdx: index("knowledge_chunks_doc_idx").on(t.documentId),
-}));
+}, (t) => [
+  index("knowledge_chunks_user_idx").on(t.userId),
+  index("knowledge_chunks_user_model_idx").on(t.userId, t.embeddingModel),
+  index("knowledge_chunks_doc_idx").on(t.documentId),
+  uniqueIndex("knowledge_chunks_doc_chunk_idx").on(t.documentId, t.chunkIndex),
+]);
 export type KnowledgeChunk = typeof knowledgeChunks.$inferSelect;
 export type InsertKnowledgeChunk = typeof knowledgeChunks.$inferInsert;
 
