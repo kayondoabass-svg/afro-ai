@@ -285,7 +285,7 @@ export default function PricingPage() {
                 {[
                   "1 published app",
                   "App stays live for 30 days",
-                  "Basic AI builder (GPT-4.1 Nano)",
+                  "Agent 1 (Starter AI builder)",
                   "Community templates",
                 ].map((f, i) => (
                   <div key={i} className="flex items-center gap-2 text-sm">
@@ -322,7 +322,7 @@ export default function PricingPage() {
                 {[
                   "Unlimited published apps",
                   "Apps stay live forever",
-                  "GPT-4.1 Mini (better quality)",
+                  "Agent 2 (enhanced quality & 32K context)",
                   "32K context — edit large apps",
                   "Custom domain connection",
                   "All platform features",
@@ -354,7 +354,7 @@ export default function PricingPage() {
               <div className="space-y-2">
                 {[
                   "Everything in Pro",
-                  "GPT-4.1 Full model (best quality)",
+                  "Agent 3 (highest quality & 32K context)",
                   "Priority AI responses",
                   "Collaboration (team access)",
                   "Advanced analytics",

@@ -2365,24 +2365,54 @@ export function registerChatRoutes(app: Express): void {
         contextPrompt += ragContext;
       }
 
-      // === Semantic RAG: ground the build in the user's own knowledge base ===
+      // === Semantic RAG: ground replies in user KB + approved platform_public docs ===
       let kbChunkCount = 0;
       let kbTopScore: number | null = null;
+      let kbCandidateCount = 0;
+      let kbEmbeddingModel = "";
       let kbDocumentIds: number[] = [];
+      let kbChunkIds: number[] = [];
+      const groundedSources: Array<{ label: string; kind: "platform_public" | "user_kb" | "workspace" }> = [];
+      const addGroundedSource = (label: string, kind: "platform_public" | "user_kb" | "workspace") => {
+        const clean = label.trim().slice(0, 48);
+        if (!clean) return;
+        if (groundedSources.some(s => s.label.toLowerCase() === clean.toLowerCase())) return;
+        if (groundedSources.length < 4) groundedSources.push({ label: clean, kind });
+      };
+      const isPureGreeting = /^(?:hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|ok|okay|cool|great|bye|goodbye)[!.\s?]*$/i.test(
+        (userContent || "").trim(),
+      );
       try {
         const ragUserId = userId;
-        if (ragUserId && userContent) {
-          const { retrieveKnowledge, formatKnowledgeContext } = await import("../../knowledge");
-          const kbChunks = await retrieveKnowledge(ragUserId, userContent, 5);
-          if (Array.isArray(kbChunks) && kbChunks.length > 0) {
-            kbChunkCount = kbChunks.length;
-            kbTopScore = Math.round(kbChunks[0].score * 1000) / 1000;
-            kbDocumentIds = Array.from(new Set(kbChunks.map(c => c.documentId)));
+        if (ragUserId && userContent && !isPureGreeting) {
+          const { retrieveKnowledgeWithDiagnostics, formatKnowledgeContext } = await import("../../knowledge");
+          const diag = await retrieveKnowledgeWithDiagnostics(ragUserId, userContent, {
+            topK: 5,
+            includePlatformPublic: true,
+          });
+          kbCandidateCount = diag.candidateCount;
+          kbEmbeddingModel = diag.embeddingModel || "";
+          kbTopScore = diag.topScore;
+          if (Array.isArray(diag.chunks) && diag.chunks.length > 0) {
+            kbChunkCount = diag.chunks.length;
+            kbDocumentIds = Array.from(new Set(diag.chunks.map(c => c.documentId)));
+            kbChunkIds = diag.chunks.map(c => c.chunkId);
+            for (const c of diag.chunks) {
+              addGroundedSource(c.title, c.scope === "platform_public" ? "platform_public" : "user_kb");
+            }
           }
-          contextPrompt += formatKnowledgeContext(kbChunks);
+          contextPrompt += formatKnowledgeContext(diag.chunks);
         }
       } catch (e) {
         console.error("[chat] knowledge retrieval failed", e);
+      }
+      if (!isPureGreeting && workspaceContext.fileCount > 0 && (routedIntent.intent === "WORKSPACE_QA" || /\b(readme|security|my app|my project|this project|this repo|codebase|workspace)\b/i.test(userContent || ""))) {
+        if (workspaceContext.readmeFound) {
+          addGroundedSource("README.md", "workspace");
+        }
+        if (workspaceContext.systemPrompt?.includes("SECURITY") && /\b(security|policy|secret|key|auth|vulnerab|safe|rule)/i.test(userContent || "")) {
+          addGroundedSource("SECURITY.md", "workspace");
+        }
       }
       if (!isFounderRequest && kbChunkCount === 0 && !ragContext && isQuestionOrHelpTurn(userContent)) {
         await recordChatSignal({
@@ -2391,6 +2421,11 @@ export function registerChatRoutes(app: Express): void {
           mode: requestedMode,
           kind: "kb_miss",
           promptExcerpt: userContent,
+          metadata: {
+            kbTopScore,
+            kbCandidateCount,
+            kbEmbeddingModel: kbEmbeddingModel || null,
+          },
         });
       }
 
@@ -2660,6 +2695,9 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         fullResponse += nextStep;
         res.write(`data: ${JSON.stringify({ content: nextStep })}\n\n`);
       }
+      if (groundedSources.length > 0) {
+        res.write(`data: ${JSON.stringify({ type: "sources", sources: groundedSources })}\n\n`);
+      }
       await chatStorage.createMessage(conversationId, "assistant", fullResponse);
       usableResult = streamResult.usableResult !== false;
 
@@ -2691,7 +2729,11 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           versionSaved: versionSaveResult.saved,
           kbChunkCount,
           kbTopScore,
+          kbCandidateCount,
+          kbEmbeddingModel: kbEmbeddingModel || null,
           kbDocumentIds,
+          kbChunkIds,
+          groundedSources: groundedSources.map(s => s.label),
           workspaceFileCount: workspaceContext.fileCount,
           intent: routedIntent.intent,
           intentConfidence: routedIntent.confidence,

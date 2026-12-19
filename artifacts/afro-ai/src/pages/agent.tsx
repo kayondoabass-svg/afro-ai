@@ -46,6 +46,13 @@ import { ProductActionCards, ProductServicesPanel, productActionsKey } from "@/c
 import { ownerKey } from "@/lib/mcp";
 import { useWorkspaceChrome } from "@/components/workspace-chrome";
 import { decideConversation, decideProject, isStructuredEditorRequired } from "@/lib/workspace-routing";
+import {
+  ChatSourcePills,
+  ScrollToBottomButton,
+  WorkspaceQuickChips,
+  parseGroundedSourcesEvent,
+  type ChatGroundedSource,
+} from "@/components/chat-grounding-ui";
 
 // ---------- Types ----------
 
@@ -71,6 +78,7 @@ interface AgentMessage {
   intent?: string;
   intentLabel?: string;
   sourcePrompt?: string;
+  groundedSources?: ChatGroundedSource[];
 }
 
 interface QueuedPrompt { id: string; text: string; mode: "chat" | "project"; services?: boolean; }
@@ -357,6 +365,9 @@ export default function AgentPage() {
   const abortRef = useRef<AbortController | null>(null);
   const activeRequestRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const turnSourcesRef = useRef<ChatGroundedSource[] | null>(null);
+  const sourcesByMsgIdRef = useRef<Record<string, ChatGroundedSource[]>>({});
   const shellRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialDescriptionSentRef = useRef(false);
@@ -550,8 +561,27 @@ export default function AgentPage() {
   }, [initialDescription, isFullstack, metadataUnverified]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (distanceFromBottom <= 180) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
   }, [messages, streamingContent, working]);
+
+  const handleMessagesScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 140);
+  };
+
+  const scrollToLatest = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setShowScrollBottom(false);
+  };
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -748,6 +778,11 @@ export default function AgentPage() {
         setGithubImportOpen(true);
         return;
       }
+      const parsedSources = parseGroundedSourcesEvent(evt);
+      if (parsedSources) {
+        turnSourcesRef.current = parsedSources;
+        return;
+      }
       if (evt?.done) return;
       if (typeof evt === "string") assistantText += evt;
       else if (evt && (evt.type === "text" || evt.type === "chunk" || evt.type === "delta")) assistantText += evt.content || evt.text || evt.delta || "";
@@ -839,12 +874,25 @@ export default function AgentPage() {
         if (historyRes.ok) {
           const history = await historyRes.json();
           if (Array.isArray(history.messages) && requestId === activeRequestRef.current && !ctrl.signal.aborted) {
-            const mapped = mapAgentMessages(history.messages);
+            const mapped = mapAgentMessages(history.messages).map(item =>
+              sourcesByMsgIdRef.current[item.id]
+                ? { ...item, groundedSources: sourcesByMsgIdRef.current[item.id] }
+                : item,
+            );
             const resolvedIntent = turnIntentRef.current;
-            if (resolvedIntent) {
+            const resolvedSources = turnSourcesRef.current;
+            turnSourcesRef.current = null;
+            if (resolvedIntent || resolvedSources) {
               for (let i = mapped.length - 1; i >= 0; i--) {
                 if (mapped[i].role === "assistant") {
-                  mapped[i] = { ...mapped[i], intent: resolvedIntent.intent, intentLabel: resolvedIntent.label, sourcePrompt: text };
+                  if (resolvedSources) {
+                    sourcesByMsgIdRef.current[mapped[i].id] = resolvedSources;
+                  }
+                  mapped[i] = {
+                    ...mapped[i],
+                    ...(resolvedIntent ? { intent: resolvedIntent.intent, intentLabel: resolvedIntent.label, sourcePrompt: text } : {}),
+                    ...(resolvedSources ? { groundedSources: resolvedSources } : {}),
+                  };
                   break;
                 }
               }
@@ -859,9 +907,12 @@ export default function AgentPage() {
       }
       if (!reloaded && !ctrl.signal.aborted && requestId === activeRequestRef.current) {
         const resolvedIntent = turnIntentRef.current;
+        const resolvedSources = turnSourcesRef.current;
+        turnSourcesRef.current = null;
         setMessages(m => [...m, ...(currentSearchActivity ? [{ id: `s-${Date.now()}`, role: "web-search" as const, content: "", timestamp: Date.now(), searchActivity: currentSearchActivity }] : []), {
           id: `a-${Date.now()}`, role: "assistant", content: assistantText || t("chat.noResponse"), timestamp: Date.now(),
           intent: resolvedIntent?.intent, intentLabel: resolvedIntent?.label, sourcePrompt: text,
+          groundedSources: resolvedSources ?? undefined,
         }]);
       }
       if (requestId !== activeRequestRef.current || ctrl.signal.aborted) return;
@@ -1734,7 +1785,7 @@ export default function AgentPage() {
       </div>
 
       {/* Messages */}
-      <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} className={`agent-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
+      <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} onScroll={handleMessagesScroll} className={`agent-scroll relative min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
         {messages.length === 0 && !working && (
           <NewChatEntry name={user?.firstName} onSuggestion={value => {
             setInput(value);
@@ -1917,7 +1968,12 @@ export default function AgentPage() {
       )}
 
       {/* Input area */}
-      <div className={`agent-composer border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
+      <div className={`agent-composer relative border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
+        <div className="pointer-events-none absolute -top-12 right-4 z-20">
+          <div className="pointer-events-auto">
+            <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
+          </div>
+        </div>
         <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
           <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto p-4 pt-12">
             <SheetHeader className="sr-only"><SheetTitle>Connect services (MCP)</SheetTitle></SheetHeader>
@@ -1942,6 +1998,15 @@ export default function AgentPage() {
             <span>Project agent · text only · review before saving</span>
             <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">{isFullstack ? "Open files" : "Turn off"}</button>
           </div>}
+          {(activeProjectId !== null || Boolean(latestAssistantHtml())) && messages.length > 0 && !working && (
+            <WorkspaceQuickChips
+              hasWorkspaceFiles={activeProjectId !== null}
+              disabled={projectBlocked}
+              onSelect={(promptText) => {
+                void sendMessage(promptText, [], "chat");
+              }}
+            />
+          )}
           <div className="agent-composer-shell flex flex-col rounded-2xl border border-zinc-700/75 bg-zinc-900/90 focus-within:border-amber-400/75 transition-colors">
             <Textarea
               disabled={projectBlocked}
@@ -2162,6 +2227,7 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
       )}
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
       <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
+      <ChatSourcePills sources={msg.groundedSources} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <DocumentExportBar content={msg.content} label={msg.intentLabel} />
       )}

@@ -77,7 +77,11 @@ vi.mock("../../project-workbench/activity-history", async importOriginal => ({
   ...await importOriginal<typeof import("../../project-workbench/activity-history")>(),
   archiveActivities: mocks.archiveActivity,
 }));
-vi.mock("../../knowledge", () => ({ retrieveKnowledge: async () => [], formatKnowledgeContext: () => "" }));
+vi.mock("../../knowledge", () => ({
+  retrieveKnowledge: async () => [],
+  retrieveKnowledgeWithDiagnostics: async () => ({ chunks: [], candidateCount: 0, topScore: null, embeddingModel: null }),
+  formatKnowledgeContext: () => "",
+}));
 import { registerChatRoutes } from "./routes";
 import { dispatchJobCall, recordJobUsage, finishJob } from "../../project-workbench/job-budget";
 import { FOUNDER_EMAILS } from "../../founder-access";

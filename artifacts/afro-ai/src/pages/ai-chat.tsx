@@ -13,6 +13,12 @@ import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  ChatSourcePills,
+  ScrollToBottomButton,
+  parseGroundedSourcesEvent,
+  type ChatGroundedSource,
+} from "@/components/chat-grounding-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import afroLogo from "@assets/IMG_5719_1771852498362.png";
@@ -1731,6 +1737,9 @@ export default function AIChatPage() {
   );
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesScrollWrapRef = useRef<HTMLDivElement>(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [latestGroundedSources, setLatestGroundedSources] = useState<ChatGroundedSource[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanFileInputRef = useRef<HTMLInputElement>(null);
@@ -2624,6 +2633,10 @@ export default function AIChatPage() {
             const activity = parseSearchActivity(data);
             if (activity) setSearchActivity(activity);
             handleProjectFilesEvent(data);
+            const parsedSources = parseGroundedSourcesEvent(data);
+            if (parsedSources) {
+              setLatestGroundedSources(parsedSources);
+            }
             if (data.type === "status" && typeof data.message === "string") {
               setStatusMessage(data.message);
             }
@@ -2766,6 +2779,10 @@ export default function AIChatPage() {
               setStreamingContent(fullResponse);
             }
             handleProjectFilesEvent(data);
+            const parsedSources = parseGroundedSourcesEvent(data);
+            if (parsedSources) {
+              setLatestGroundedSources(parsedSources);
+            }
             if (data.type === "status" && typeof data.message === "string") {
               setStatusMessage(data.message);
             }
@@ -3169,6 +3186,16 @@ export default function AIChatPage() {
                 </div>
               )}
 
+              <div
+                ref={messagesScrollWrapRef}
+                className="relative flex-1 min-h-0 flex flex-col"
+                onScrollCapture={(e) => {
+                  const target = e.target as HTMLElement | null;
+                  if (!target) return;
+                  const distanceFromBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
+                  setShowScrollBottom(distanceFromBottom > 140);
+                }}
+              >
               <ScrollArea className="flex-1 p-4">
                 <div className="max-w-2xl mx-auto space-y-6">
                   {loadingMessages ? (
@@ -3204,6 +3231,9 @@ export default function AIChatPage() {
                           <div className="text-sm leading-relaxed">
                             {renderMessageContent(msg.content, msg.role)}
                           </div>
+                          {msg.role === "assistant" && msg.id === messages.filter(m => m.role === "assistant").at(-1)?.id && latestGroundedSources.length > 0 && (
+                            <ChatSourcePills sources={latestGroundedSources} />
+                          )}
                           {msg.role === "assistant" && activeConversation && (
                             <ReplyFeedbackButtons conversationId={activeConversation} messageId={msg.id} />
                           )}
@@ -3291,6 +3321,18 @@ export default function AIChatPage() {
                   <div ref={messagesEndRef} />
                 </div>
               </ScrollArea>
+              <div className="pointer-events-none absolute bottom-3 right-4 z-20">
+                <div className="pointer-events-auto">
+                  <ScrollToBottomButton
+                    visible={showScrollBottom}
+                    onClick={() => {
+                      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+                      setShowScrollBottom(false);
+                    }}
+                  />
+                </div>
+              </div>
+              </div>
 
               <div
                 className="border-t p-3 bg-background relative"

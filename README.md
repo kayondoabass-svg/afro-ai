@@ -56,7 +56,7 @@ Live platform: [afroaigroup.com](https://afroaigroup.com)
 ## Local Development
 
 ### Prerequisites
-- Node.js 20+
+- Node.js 22+
 - `pnpm`
 - PostgreSQL database (`DATABASE_URL`)
 
@@ -111,5 +111,5 @@ This outputs the complete release bundle:
 ## Support & Security
 
 - **FAQ:** [afroaigroup.com/faq](https://afroaigroup.com/faq)
-- **Support:** `Support@afroaigroup.com`
+- **Support:** `support@afroaigroup.com`
 - **Security disclosures:** [afroaigroup.com/.well-known/security.txt](https://afroaigroup.com/.well-known/security.txt)

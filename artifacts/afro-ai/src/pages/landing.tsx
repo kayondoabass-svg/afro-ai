@@ -723,7 +723,7 @@ export default function LandingPage() {
                 <a href="/faq" className="block hover:text-primary transition-colors" data-testid="link-footer-faq">FAQ</a>
                 <a href="/blog" className="block hover:text-primary transition-colors" data-testid="link-footer-blog">{t("footer.blog")}</a>
                 <a href="/contact" className="block hover:text-primary transition-colors" data-testid="link-footer-contact">{t("footer.contact")}</a>
-                <a href="mailto:Support@afroaigroup.com" className="block hover:text-primary transition-colors" data-testid="link-footer-support">{t("footer.support")}</a>
+                <a href="mailto:support@afroaigroup.com" className="block hover:text-primary transition-colors" data-testid="link-footer-support">{t("footer.support")}</a>
                 <a href="/pricing" className="block hover:text-primary transition-colors" data-testid="link-footer-pricing">{t("footer.pricing")}</a>
               </div>
             </div>
