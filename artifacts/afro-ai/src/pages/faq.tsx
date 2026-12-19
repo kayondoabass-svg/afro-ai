@@ -189,10 +189,10 @@ export default function FaqPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5 shrink-0">
-            <a href="mailto:Support@afroaigroup.com">
+            <a href="mailto:support@afroaigroup.com">
               <Button variant="outline" size="sm">
                 <Mail className="w-4 h-4 mr-1.5" />
-                Support@afroaigroup.com
+                support@afroaigroup.com
               </Button>
             </a>
             <Link href="/contact">
