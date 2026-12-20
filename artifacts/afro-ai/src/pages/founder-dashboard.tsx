@@ -422,6 +422,7 @@ export default function FounderDashboardPage() {
           </div>
         </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button size="sm" variant="outline" onClick={() => { window.location.href = "/founder/chat-reviews"; }} data-testid="button-founder-chat-reviews"><BarChart3 className="mr-2 h-4 w-4" />Chat Reviews</Button>
             <Button size="sm" onClick={() => openFounderRecords("apps")} data-testid="button-founder-open-apps"><Globe className="mr-2 h-4 w-4" />Apps</Button>
             <Button size="sm" variant="outline" onClick={() => { void queryClient.invalidateQueries({ predicate: q => typeof q.queryKey[0] === "string" && (/^\/api\/(admin|founder)\//).test(q.queryKey[0] as string) }); toast({ title: "Refreshing founder data" }); }} data-testid="button-founder-refresh-data"><RefreshCw className="mr-2 h-4 w-4" />Refresh data</Button>
           </div>

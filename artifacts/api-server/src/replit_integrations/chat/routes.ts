@@ -2862,10 +2862,48 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         .select()
         .from(chatAnalyticsEvents)
         .where(and(gte(chatAnalyticsEvents.createdAt, start), lt(chatAnalyticsEvents.createdAt, end)));
-      res.json(summarizeMonthlyChatAnalytics(rows, month));
+      const summary = summarizeMonthlyChatAnalytics(rows, month);
+      let digestSentAt: string | null = null;
+      let founderRecipient = FOUNDER_EMAIL;
+      try {
+        const { getMonthlyDigestSentAt, resolveFounderDigestRecipient } = await import("../../chat-analytics-digest");
+        digestSentAt = await getMonthlyDigestSentAt(month);
+        founderRecipient = resolveFounderDigestRecipient();
+      } catch {}
+      res.json({ ...summary, digestSentAt, founderEmail: founderRecipient });
     } catch (error) {
       console.error("Error generating chat analytics:", error);
       res.status(500).json({ error: "Could not load chat analytics" });
+    }
+  });
+
+  app.post("/api/admin/chat-analytics/send-report", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const claimEmail = String((req as any).user?.claims?.email || "").toLowerCase();
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      if (!userId || !isFounderEmail(claimEmail)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const [dbUser] = await db.select().from(users).where(eq(users.id, userId));
+      if (!dbUser || !isFounderEmail(String(dbUser.email || "").toLowerCase())) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const month = String((req.body && req.body.month) || new Date().toISOString().slice(0, 7));
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return res.status(400).json({ error: "month must be YYYY-MM" });
+      }
+      const { sendFounderMonthlyChatDigest } = await import("../../chat-analytics-digest");
+      const result = await sendFounderMonthlyChatDigest(month, {
+        force: true,
+        recipient: String(dbUser.email || "").trim() || undefined,
+      });
+      if (!result.sent) {
+        return res.status(502).json({ error: "Email provider could not send the report right now." });
+      }
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      console.error("Error sending founder chat analytics report:", error);
+      res.status(500).json({ error: "Could not send monthly chat report" });
     }
   });
 }

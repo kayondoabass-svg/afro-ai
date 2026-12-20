@@ -295,3 +295,81 @@ export async function sendWelcomeEmail(to: string, name: string): Promise<boolea
   const wrapped = shell("Welcome to Afro AI", html, text);
   return send(to, subject, wrapped.html, wrapped.text);
 }
+
+export interface MonthlyChatAnalyticsDigestData {
+  month: string;
+  totalEvents: number;
+  activeUsers: number;
+  feedback: { up: number; down: number };
+  rates: {
+    errorRate: number;
+    quotaBlockRate: number;
+    versionSaveRate: number;
+    positiveFeedbackRate: number;
+  };
+  kbMisses: Array<{ prompt: string; conversationId: number; ts: string }>;
+  downVoteReasons: Array<{ reason: string; conversationId: number; ts: string }>;
+}
+
+export async function sendMonthlyChatAnalyticsReport(
+  to: string,
+  summary: MonthlyChatAnalyticsDigestData,
+): Promise<boolean> {
+  const esc = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const totalFeedback = summary.feedback.up + summary.feedback.down;
+  const subject = `Afro AI Monthly Chat Reviews — ${summary.month} (${summary.feedback.up} liked · ${summary.feedback.down} disliked)`;
+
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:8px 0;color:#a1a1aa;font-size:13px;border-bottom:1px solid #27272a;">${esc(k)}</td><td style="padding:8px 0;color:#fff;font-size:13px;text-align:right;font-family:ui-monospace,monospace;border-bottom:1px solid #27272a;">${esc(v)}</td></tr>`;
+
+  const reasonsHtml =
+    summary.downVoteReasons.length > 0
+      ? `<h3 style="margin:20px 0 8px;color:#fff;font-size:15px;">Recent Dislike Reasons</h3><ul style="padding-left:18px;color:#e5e5e5;font-size:13px;line-height:1.7;">${summary.downVoteReasons
+          .slice(0, 10)
+          .map((r) => `<li><strong>#${r.conversationId}:</strong> ${esc(r.reason)}</li>`)
+          .join("")}</ul>`
+      : `<p style="color:#a1a1aa;font-size:13px;margin-top:16px;">No dislike comments recorded for ${esc(summary.month)}.</p>`;
+
+  const missesHtml =
+    summary.kbMisses.length > 0
+      ? `<h3 style="margin:20px 0 8px;color:#fff;font-size:15px;">Top Unanswered / KB Miss Questions</h3><ul style="padding-left:18px;color:#e5e5e5;font-size:13px;line-height:1.7;">${summary.kbMisses
+          .slice(0, 10)
+          .map((m) => `<li>${esc(m.prompt)}</li>`)
+          .join("")}</ul>`
+      : "";
+
+  const html = `
+    <p>Here is your monthly Afro AI chat quality and customer review summary for <strong>${esc(summary.month)}</strong>:</p>
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;border-top:1px solid #27272a;">
+      ${row("Liked reviews (Thumbs Up)", String(summary.feedback.up))}
+      ${row("Disliked reviews (Thumbs Down)", String(summary.feedback.down))}
+      ${row("Positive review rate", totalFeedback > 0 ? pct(summary.rates.positiveFeedbackRate) : "No reviews yet")}
+      ${row("Active chat users", String(summary.activeUsers))}
+      ${row("Total chat events", String(summary.totalEvents))}
+      ${row("Version save rate", pct(summary.rates.versionSaveRate))}
+      ${row("Error rate", pct(summary.rates.errorRate))}
+      ${row("KB misses recorded", String(summary.kbMisses.length))}
+    </table>
+    ${reasonsHtml}
+    ${missesHtml}
+    <p style="margin-top:22px;"><a href="https://afroaigroup.com/founder/chat-reviews" style="background:${BRAND_COLOR};color:#000;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open Founder Chat Reviews →</a></p>`;
+
+  const textLines = [
+    `Monthly Afro AI Chat Reviews — ${summary.month}`,
+    `Liked: ${summary.feedback.up} | Disliked: ${summary.feedback.down} | Positive: ${totalFeedback > 0 ? pct(summary.rates.positiveFeedbackRate) : "N/A"}`,
+    `Active chat users: ${summary.activeUsers} | Total events: ${summary.totalEvents} | Error rate: ${pct(summary.rates.errorRate)}`,
+    ...(summary.downVoteReasons.length > 0
+      ? ["", "Recent Dislike Reasons:", ...summary.downVoteReasons.slice(0, 10).map((r) => `- (#${r.conversationId}) ${r.reason}`)]
+      : []),
+    ...(summary.kbMisses.length > 0
+      ? ["", "Top KB Misses:", ...summary.kbMisses.slice(0, 10).map((m) => `- ${m.prompt}`)]
+      : []),
+    "",
+    "Open Founder Chat Reviews: https://afroaigroup.com/founder/chat-reviews",
+  ];
+
+  const wrapped = shell(`Monthly Chat Reviews (${esc(summary.month)})`, html, textLines.join("\n"));
+  return send(to, subject, wrapped.html, wrapped.text);
+}

@@ -512,6 +512,14 @@ httpServer.listen(
   runExpiryCheck();
   setInterval(runExpiryCheck, 6 * 60 * 60 * 1000);
 
+  // Automatic monthly founder chat-reviews email digest (idempotent per YYYY-MM)
+  try {
+    const { startMonthlyChatDigestScheduler } = await import("./chat-analytics-digest");
+    startMonthlyChatDigestScheduler();
+  } catch (e) {
+    console.error("[scheduler] Monthly chat digest failed to start:", e);
+  }
+
   // Sentry's Express error handler must come BEFORE our custom one so unhandled
   // exceptions flowing through Express middleware are captured automatically.
   // No-op if Sentry was not initialised (no DSN).

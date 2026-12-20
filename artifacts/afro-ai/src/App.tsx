@@ -36,6 +36,7 @@ const PreviewPage = lazy(() => import("@/pages/preview"));
 const PricingPage = lazy(() => import("@/pages/pricing"));
 const DeploymentsPage = lazy(() => import("@/pages/my-apps-library"));
 const FounderDashboardPage = lazy(() => import("@/pages/founder-dashboard"));
+const FounderChatReviewsPage = lazy(() => import("@/pages/founder-chat-reviews"));
 const AdminCommandPage = lazy(() => import("@/pages/admin-command"));
 const KeyoStudioAdminPage = lazy(() => import("@/pages/keyo-studio-admin"));
 const TeamManagementPage = lazy(() => import("@/pages/team-management"));
@@ -155,6 +156,7 @@ function AuthenticatedLayout() {
                 <Route path="/media" component={MediaPage} />
                 {MY_APPS_ROUTE_ALIASES.map((path) => <Route key={path} path={path} component={DeploymentsPage} />)}
                 <Route path="/pricing" component={PricingPage} />
+                <Route path="/founder/chat-reviews" component={FounderChatReviewsPage} />
                 <Route path="/founder" component={FounderDashboardPage} />
                 <Route path="/team" component={TeamManagementPage} />
                 <Route path="/admin-command/keyo-studio" component={KeyoStudioAdminPage} />
@@ -315,6 +317,7 @@ const AUTH_REQUIRED_EXACT = new Set<string>([
   "/apps",
   "/my-apps",
   "/founder",
+  "/founder/chat-reviews",
   "/programme-portal",
   "/team",
   "/admin-command",

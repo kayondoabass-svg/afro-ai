@@ -104,6 +104,7 @@ export const ALL_MENU_ITEMS = [
 
 const FOUNDER_ITEMS = [
   { titleKey: "sidebar.founderDashboard", title: "Founder Dashboard", url: "/founder", icon: Crown },
+  { titleKey: "sidebar.chatReviews", title: "Chat Reviews", url: "/founder/chat-reviews", icon: BarChart3 },
   { titleKey: "sidebar.commandCenter", title: "Command Center", url: "/admin-command", icon: Terminal },
   { titleKey: "sidebar.keyoStudioRunner", title: "KEYO Studio runner studio", url: "/admin-command/keyo-studio", icon: Terminal },
   { titleKey: "sidebar.d1", title: "D1 Database", url: "/d1", icon: DatabaseZap },
