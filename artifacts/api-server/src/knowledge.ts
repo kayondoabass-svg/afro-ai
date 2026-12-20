@@ -383,10 +383,11 @@ function safeSourceLabel(title: string, sourceRef: string | null): string {
 export async function retrieveKnowledgeWithDiagnostics(
   userId: string,
   query: string,
-  opts?: { topK?: number; minScore?: number; includePlatformPublic?: boolean },
+  opts?: { topK?: number; minScore?: number; platformMinScore?: number; includePlatformPublic?: boolean },
 ): Promise<RetrievalDiagnostics> {
   const topK = opts?.topK ?? 5;
   const minScore = opts?.minScore ?? 0.25;
+  const platformMinScore = opts?.platformMinScore ?? Math.max(minScore, 0.38);
   if (!query.trim() || !hasEmbeddingProvider()) {
     return { chunks: [], topScore: 0, candidateCount: 0, embeddingModel: null };
   }
@@ -412,14 +413,16 @@ export async function retrieveKnowledgeWithDiagnostics(
     const cosineScore = cosineSimilarity(qVec, c.embedding as number[]);
     if (cosineScore > topScore) topScore = cosineScore;
     const boost = lexicalOverlapBoost(query, c.content);
-    const passes = cosineScore >= minScore || (boost >= 0.08 && cosineScore >= minScore - 0.08);
+    const isPlatform = c.docScope === "platform_public";
+    const threshold = isPlatform ? platformMinScore : minScore;
+    const passes = cosineScore >= threshold || (boost >= 0.08 && cosineScore >= threshold - 0.06);
     if (!passes) continue;
     ranked.push({
       chunkId: c.id,
       documentId: c.documentId,
       title: c.docTitle,
       sourceLabel: safeSourceLabel(c.docTitle, c.docSourceRef),
-      scope: c.docScope === "platform_public" ? "platform_public" : "user",
+      scope: isPlatform ? "platform_public" : "user",
       content: c.content,
       cosineScore,
       score: cosineScore + boost,

@@ -142,4 +142,30 @@ describe("chatRouter — deterministic intent routing", () => {
     expect(safeFallback.intent).toBe("GENERAL_CHAT");
     expect(safeFallback.source).toBe("fallback");
   });
+
+  it("Task #198: routes natural image, video, PPT, and standalone game requests cleanly", async () => {
+    const { shouldIncludePlatformPublicRag } = await import("./chatRouter");
+
+    expect(quickRuleClassify("I need an image for Christmas. Can you generate it for me.")).toBe("IMAGE_GEN");
+    expect(quickRuleClassify("Make an image I download it")).toBe("IMAGE_GEN");
+    expect(quickRuleClassify("I need a video to market my website. Can you do it for me ? www.brightboardapp.com")).toBe("VIDEO_GEN");
+    expect(quickRuleClassify("Can you make for me a ppt to introduce that website to buyers")).toBe("DOCUMENT_GEN");
+    expect(
+      quickRuleClassify("Can you make for me a game ?", { activeProjectId: 42, hasGeneratedCode: true }),
+    ).toBe("GENERAL_CHAT");
+
+    // Stale model names must not appear in assistant capability prompts
+    expect(buildCapabilitySystemPrompt("IMAGE_GEN")).not.toMatch(/Imagen 3/i);
+    expect(buildCapabilitySystemPrompt("VIDEO_GEN")).not.toMatch(/Veo 2/i);
+    expect(buildCapabilitySystemPrompt("DOCUMENT_GEN")).toMatch(/\.pptx/i);
+
+    // Negative & positive platform_public RAG gating cases
+    expect(shouldIncludePlatformPublicRag("I need an image for Christmas", "IMAGE_GEN")).toBe(false);
+    expect(shouldIncludePlatformPublicRag("I need a video to market my website", "VIDEO_GEN")).toBe(false);
+    expect(shouldIncludePlatformPublicRag("Can you make for me a ppt", "DOCUMENT_GEN")).toBe(false);
+    expect(shouldIncludePlatformPublicRag("Can you make for me a game ?", "GENERAL_CHAT")).toBe(false);
+    expect(shouldIncludePlatformPublicRag("Build a bakery website", "APP_OR_WEBSITE")).toBe(false);
+    expect(shouldIncludePlatformPublicRag("How does Afro AI pricing and Pesapal work?", "GENERAL_CHAT")).toBe(true);
+    expect(shouldIncludePlatformPublicRag("How do I connect a custom domain?", "GENERAL_CHAT")).toBe(true);
+  });
 });

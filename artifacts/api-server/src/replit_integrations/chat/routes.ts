@@ -2395,22 +2395,43 @@ export function registerChatRoutes(app: Express): void {
       let kbDocumentIds: number[] = [];
       let kbChunkIds: number[] = [];
       const groundedSources: Array<{ label: string; kind: "platform_public" | "user_kb" | "workspace" }> = [];
+      const shortSourceLabel = (raw: string, kind: "platform_public" | "user_kb" | "workspace"): string => {
+        const clean = raw.trim();
+        if (kind !== "platform_public") return clean.slice(0, 32);
+        const lower = clean.toLowerCase();
+        if (lower.includes("media studio")) return "Media Studio";
+        if (lower.includes("templates")) return "Templates";
+        if (lower.includes("email api")) return "Developer APIs";
+        if (lower.includes("afro auth")) return "Afro Auth";
+        if (lower.includes("mcp")) return "MCP Guide";
+        if (lower.includes("keyo studio")) return "KEYO Studio";
+        if (lower.includes("platform overview") || lower.includes("readme")) return "Platform Guide";
+        if (lower.startsWith("afro ai faq")) {
+          const cat = clean.replace(/^afro ai faq\s*[—–-]\s*/i, "").trim();
+          return cat ? `FAQ · ${cat}`.slice(0, 26) : "FAQ";
+        }
+        return clean.replace(/^afro ai\s+/i, "").slice(0, 26);
+      };
       const addGroundedSource = (label: string, kind: "platform_public" | "user_kb" | "workspace") => {
-        const clean = label.trim().slice(0, 48);
+        const clean = shortSourceLabel(label, kind);
         if (!clean) return;
         if (groundedSources.some(s => s.label.toLowerCase() === clean.toLowerCase())) return;
-        if (groundedSources.length < 4) groundedSources.push({ label: clean, kind });
+        if (groundedSources.length < 2) groundedSources.push({ label: clean, kind });
       };
       const isPureGreeting = /^(?:hi|hello|hey|yo|sup|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|ok|okay|cool|great|bye|goodbye)[!.\s?]*$/i.test(
         (userContent || "").trim(),
       );
+      const { shouldIncludePlatformPublicRag } = await import("../../services/chatRouter");
+      const allowPlatformPublicRag = !isPureGreeting && shouldIncludePlatformPublicRag(userContent || "", routedIntent.intent);
       try {
         const ragUserId = userId;
         if (ragUserId && userContent && !isPureGreeting) {
           const { retrieveKnowledgeWithDiagnostics, formatKnowledgeContext } = await import("../../knowledge");
           const diag = await retrieveKnowledgeWithDiagnostics(ragUserId, userContent, {
             topK: 5,
-            includePlatformPublic: true,
+            minScore: 0.25,
+            platformMinScore: 0.42,
+            includePlatformPublic: allowPlatformPublicRag,
           });
           kbCandidateCount = diag.candidateCount;
           kbEmbeddingModel = diag.embeddingModel || "";

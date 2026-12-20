@@ -951,7 +951,6 @@ export default function AgentPage() {
             .trim();
           setRequestActivity({ status: "failed", mode });
           setFailedTurn({ text, attachments, mode, error: cleanError });
-          toast({ title: t("chat.toastAgentError"), description: cleanError, variant: "destructive" });
         }
       }
     } finally {
@@ -2028,11 +2027,13 @@ export default function AgentPage() {
 
       {/* Input area */}
       <div className={`agent-composer relative px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
-        <div className="pointer-events-none absolute -top-12 right-4 z-20">
-          <div className="pointer-events-auto">
-            <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
+        {showScrollBottom && (
+          <div className="pointer-events-none absolute -top-11 left-0 right-0 z-20 flex justify-center px-3">
+            <div className="pointer-events-auto">
+              <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
+            </div>
           </div>
-        </div>
+        )}
         <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
           <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)] overflow-y-auto p-4 pt-12">
             <SheetHeader className="sr-only"><SheetTitle>Connect services (MCP)</SheetTitle></SheetHeader>
@@ -2099,6 +2100,7 @@ export default function AgentPage() {
               ) : (
                 <Button size="icon" aria-label={t("chat.sendMessage")} title={t("chat.sendMessage")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)] disabled:bg-[var(--chat-surface)] disabled:text-[var(--chat-fg-muted)]" data-hint="Send message" onClick={handleSend} disabled={projectBlocked || (!input.trim() && pendingAttachments.length === 0)} data-testid="button-send">
                   <ArrowUp className="w-4 h-4" />
+                  <span className="sr-only">{t("chat.sendMessage")}</span>
                 </Button>
               )}
             </div>

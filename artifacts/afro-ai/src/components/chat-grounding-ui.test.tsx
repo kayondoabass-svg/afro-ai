@@ -10,7 +10,7 @@ import {
 } from "./chat-grounding-ui";
 
 describe("chat-grounding-ui (Task #195)", () => {
-  it("parses display-only sources SSE events and deduplicates up to 4 labels", () => {
+  it("parses display-only sources SSE events, shortens platform titles, and caps at 2 labels", () => {
     expect(parseGroundedSourcesEvent({ type: "other" })).toBeNull();
     expect(parseGroundedSourcesEvent({ type: "sources", sources: [] })).toBeNull();
     const parsed = parseGroundedSourcesEvent({
@@ -19,11 +19,12 @@ describe("chat-grounding-ui (Task #195)", () => {
         { label: "README.md", kind: "workspace" },
         { label: "readme.md", kind: "workspace" },
         { label: "Afro AI FAQ — Pricing & Payments", kind: "platform_public" },
+        { label: "Afro AI Media Studio & Security Guidelines", kind: "platform_public" },
       ],
     });
     expect(parsed).toEqual([
       { label: "README.md", kind: "workspace" },
-      { label: "Afro AI FAQ — Pricing & Payments", kind: "platform_public" },
+      { label: "FAQ · Pricing & Payments", kind: "platform_public" },
     ]);
   });
 
@@ -54,12 +55,12 @@ describe("chat-grounding-ui (Task #195)", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("shows workspace-aware quick chips including Summarize my app and Check security when workspace files exist", () => {
+  it("shows concise workspace-aware quick chips when workspace files exist", () => {
     const chipsWithFiles = getWorkspaceQuickChips(true);
     expect(chipsWithFiles.map((c) => c.label)).toEqual([
-      "Summarize my app",
-      "Check security",
-      "Improve mobile layout",
+      "Summarize",
+      "Security",
+      "Mobile UX",
     ]);
 
     const onSelect = vi.fn();

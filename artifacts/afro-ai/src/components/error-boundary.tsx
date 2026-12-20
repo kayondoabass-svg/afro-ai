@@ -44,7 +44,13 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, isChunkError: isChunkLoadError(error) };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, errorInfo?: { componentStack?: string | null }) {
+    // Log safe crash metadata (name, message, component stack — no user PII)
+    // so runtime crashes are always diagnosable in browser/telemetry logs.
+    const errName = error instanceof Error ? error.name : "Error";
+    const errMsg = error instanceof Error ? error.message : String(error || "Unknown error");
+    const stack = (errorInfo?.componentStack || "").trim().slice(0, 600);
+    console.error("[ErrorBoundary]", errName, errMsg, stack);
     if (isChunkLoadError(error)) {
       // A new version was deployed and this client is holding stale chunk refs.
       // Force a hard reload to pull the fresh shell + chunks. Guard with a

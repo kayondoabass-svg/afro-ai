@@ -38,8 +38,9 @@
   overflow-wrap: anywhere;
   scroll-padding-bottom: 6rem;
 }
-.agent-scroll pre { max-width: 100%; }
+.agent-scroll pre { max-width: 100%; overflow-x: auto; }
 .agent-scroll code { display: inline; word-break: normal; overflow-wrap: anywhere; vertical-align: baseline; }
+.agent-scroll pre > code { display: block; overflow-wrap: normal; }
 .agent-composer {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   background: var(--chat-bg, #10100e);
@@ -82,7 +83,15 @@
   opacity: 0;
   z-index: 60;
 }
-.agent-tooltip:hover::before, .agent-tooltip:focus-visible::before { opacity: 1; }
+.agent-tooltip:focus-visible::before { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .agent-tooltip:hover::before { opacity: 1; }
+}
+.agent-composer .agent-tooltip::before {
+  left: auto;
+  right: 0;
+  transform: none;
+}
 .agent-shell header .agent-tooltip::before {
   bottom: auto;
   top: calc(100% + 8px);

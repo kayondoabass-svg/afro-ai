@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -198,5 +199,29 @@ describe("Agent chat UI layout stability & guardrails (Task #197)", () => {
     });
     expect(screen.queryByTestId("agent-failed-turn-retry")).not.toBeInTheDocument();
     expect(screen.getByTestId("input-prompt")).toHaveValue("");
+  });
+
+  it("keeps inline backtick code spans in one prose segment and rethemes Build plan without violet classes", async () => {
+    const { splitAgentText, AgentStructuredText } = await import("../components/agent-structured-text");
+
+    const sample = "Visit `www.brightboardapp.com` or open `/images` to see `assets/images/holiday.webp` today.";
+    const segments = splitAgentText(sample);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toEqual({ type: "text", content: sample });
+
+    const withPlan = "Intro `inline.ts` text\n[BUILD PLAN]Step 1[/BUILD PLAN]\n```ts\nconst x = 1;\n```";
+    const planSegments = splitAgentText(withPlan);
+    expect(planSegments.map((s) => s.type)).toEqual(["text", "plan", "text"]);
+    expect(planSegments[0].content).toContain("`inline.ts`");
+    expect(planSegments[2].content).toContain("```ts");
+
+    const { container } = render(
+      <AgentStructuredText text="[BUILD PLAN]Build cleanly[/BUILD PLAN]" renderText={(v) => <span>{v}</span>} />,
+    );
+    expect(container.innerHTML).not.toContain("violet");
+
+    const agentCss = readFileSync(resolve(__dirname, "agent.css"), "utf8");
+    expect(agentCss).toContain("@media (hover: hover) and (pointer: fine)");
+    expect(agentCss).toContain(".agent-scroll pre > code");
   });
 });

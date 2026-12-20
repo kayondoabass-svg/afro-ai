@@ -101,7 +101,7 @@ const PURE_CHITCHAT_RE =
   /^\s*(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|yo|sup|how\s+are\s+you|ok|okay|cool|great|awesome|bye|goodbye)(?:\s+(?:there|afro\s*ai|friend|again))?[!.\s?]*$/i;
 
 const EXPLICIT_TURN_INTO_WEB_RE =
-  /\b(turn (?:this|it|my cv|my resume|the cv|the resume|this document) into (?:a |an )?(?:website|web ?app|portfolio|site|landing page|html|app)|make (?:a |an )?(?:cv |resume |personal )?(?:portfolio )?(?:website|web ?app|site|landing page)|build (?:me )?(?:a |an )?(?:cv |resume |personal )?(?:portfolio |website|web ?app|app|platform|generator|builder|site|landing page|dashboard|game|store|shop|ecommerce|saas)|create (?:a |an )?(?:website|web ?app|webapp|site|landing page|app|pwa|dashboard|game|portfolio website|html page))\b/i;
+  /\b(turn (?:this cv|this resume|this document|this|it|my cv|my resume|the cv|the resume) into (?:a |an )?(?:personal |professional )?(?:website|web ?app|portfolio(?: website| site)?|site|landing page|html|app)|make (?:a |an )?(?:cv |resume |personal )?(?:portfolio )?(?:website|web ?app|site|landing page)|build (?:me )?(?:a |an )?(?:cv |resume |personal )?(?:portfolio |website|web ?app|app|platform|generator|builder|site|landing page|dashboard|game|store|shop|ecommerce|saas)|create (?:a |an )?(?:website|web ?app|webapp|site|landing page|app|pwa|dashboard|game|portfolio website|html page))\b/i;
 
 const EXPLICIT_DOCUMENT_RE =
   /\b(cv|resume|curriculum vitae|cover letter|application letter|motivation letter|resignation letter|recommendation letter|reference letter|ppt|pptx|powerpoint|slide deck|slides|excel|xlsx|spreadsheet|csv|word doc|docx|business plan|business proposal|project proposal|formal letter|essay|speech|minutes of meeting|memo)\b/i;
@@ -110,13 +110,33 @@ const EXPLICIT_DOC_WRITE_RE =
   /\b(?:write|draft|compose)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\w+\s+){0,3}(?:email|apology|letter|proposal|pitch|post|caption|contract|policy|report|tweet|sms|message)\b/i;
 
 const EXPLICIT_VIDEO_RE =
-  /\b(generate|create|make|render|produce)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:short\s+)?(video|animation|reel|clip|mp4|promo video|motion video)\b/i;
+  /\b(?:(?:generate|create|make|render|produce|need|want|give\s+me)\s+(?:(?:for\s+)?me\s+)?(?:a\s+|an\s+)?(?:short\s+|marketing\s+|promo(?:tional)?\s+|product\s+)?(?:video|animation|reel|clip|mp4|promo\s+video|motion\s+video)|(?:video|reel|promo\s+video)\s+(?:to\s+market|to\s+promote|for\s+my\s+website|for\s+my\s+business|for\s+my\s+app))\b/i;
 
 const EXPLICIT_IMAGE_RE =
-  /\b(generate|create|make|design|draw|paint|render)\s+(?:me\s+)?(?:a\s+|an\s+)?(image|photo|picture|logo|poster|flyer|illustration|banner|thumbnail|artwork|icon)\b/i;
+  /\b(?:(?:generate|create|make|design|draw|paint|render|need|want|give\s+me)\s+(?:(?:for\s+)?me\s+)?(?:a\s+|an\s+)?(?:new\s+|custom\s+|christmas\s+|holiday\s+|marketing\s+|promotional\s+)?(?:image|photo|picture|logo|poster|flyer|illustration|banner|thumbnail|artwork|icon))\b/i;
 
 const EXPLICIT_APP_WEBSITE_RE =
   /\b(website|web ?app|webapp|pwa|landing page|form builder|ussd|codebase|ide project|html page|react app|mobile app|online store|e-?commerce site|portfolio site|portfolio website|dashboard app|html5 game)\b/i;
+
+const STANDALONE_GAME_RE =
+  /\b(?:make|build|create|give)\s+(?:(?:for\s+)?me\s+)?(?:a\s+|an\s+)?(?:\w+\s+){0,2}game\b/i;
+
+const PLATFORM_HELP_TOPIC_RE =
+  /\b(?:afro\s*ai|afro\s*auth|keyo|pricing|plans?|billing|credits?|pesapal|m-?pesa|mobile\s+money|subdomain|custom\s+domain|domains?|email\s+api|dkim|spf|dmarc|chatbot\s+api|ussd|mcp|templates?|media\s+studio|veo|imagen|quota|daily\s+cap|sk_live|api\s+key|publish(?:ing)?|deploy(?:ment)?|hosting|ssl|faq|support|refund|account|sign\s*up|login|password|workspace|visual\s+builder|portable|offline)\b/i;
+
+/**
+ * Only attach shared platform_public KB docs on genuine product-help / FAQ
+ * questions — never on website builds, games, media generation, or PPT turns.
+ */
+export function shouldIncludePlatformPublicRag(
+  prompt: string,
+  intent: ChatIntent,
+): boolean {
+  if (intent !== "GENERAL_CHAT") return false;
+  const text = (prompt || "").trim();
+  if (!text || text.length < 6) return false;
+  return PLATFORM_HELP_TOPIC_RE.test(text);
+}
 
 const WORKSPACE_QA_RE =
   /\b(?:readme|security(?:\.md|\s+policy|\s+rules|\s+guidelines)?|repo|repository|files?|structure|folder|architecture|what (?:does|is) (?:this|my) (?:app|site|website|repo|project)(?: about| do| for)?|tell me about (?:this|my) (?:app|site|website|repo|project)|how does (?:this|my) (?:app|site|website|repo|project) work|what features does (?:this|my) (?:app|site|website|repo|project) have|explain (?:this|my) (?:app|site|website|repo|project)|read (?:the )?(?:readme|security|files?)|summarize (?:the |this |my )?(?:readme|app|site|website|repo|project))\b/i;
@@ -149,8 +169,9 @@ export function quickRuleClassify(
     return "APP_OR_WEBSITE";
   }
 
-  // 2. Standalone document / email / writing requests
-  if ((EXPLICIT_DOCUMENT_RE.test(text) || EXPLICIT_DOC_WRITE_RE.test(text)) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
+  // 2. Standalone document / email / slide / PPT requests — even when referencing
+  // an existing website ("make for me a ppt to introduce that website to buyers").
+  if (EXPLICIT_DOCUMENT_RE.test(text) || (EXPLICIT_DOC_WRITE_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text))) {
     return "DOCUMENT_GEN";
   }
 
@@ -163,14 +184,24 @@ export function quickRuleClassify(
     return "WORKSPACE_QA";
   }
 
-  // 4. Explicit video generation requests
-  if (EXPLICIT_VIDEO_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
+  // 4. Explicit video generation requests — even when referencing a website to market.
+  if (EXPLICIT_VIDEO_RE.test(text)) {
     return "VIDEO_GEN";
   }
 
-  // 5. Explicit image generation requests
-  if (EXPLICIT_IMAGE_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text)) {
+  // 5. Explicit image generation requests — even when referencing a website or holiday.
+  if (EXPLICIT_IMAGE_RE.test(text)) {
     return "IMAGE_GEN";
+  }
+
+  // 5b. Standalone game request inside an already-built website/project:
+  // ask briefly in GENERAL_CHAT instead of silently overwriting the active website.
+  if (
+    STANDALONE_GAME_RE.test(text) &&
+    (activeContext.hasGeneratedCode || Boolean(activeContext.activeProjectId)) &&
+    !/\b(add\s+(?:a\s+|this\s+)?game\s+to\s+(?:my|this)\s+(?:site|website|page|app)|into\s+(?:my|this)\s+(?:site|website|page|app))\b/i.test(text)
+  ) {
+    return "GENERAL_CHAT";
   }
 
   // 6. Explicit website / web app / game / USSD / PWA requests
@@ -346,7 +377,7 @@ STRICT RULES:
 - NEVER output <!DOCTYPE html>, <html>, <style>, or [BUILD PLAN] tags.
 - Deliver a complete, polished, ready-to-use Markdown or plain-text document directly in chat so the user can copy, paste, or edit it immediately.
 - For a CV / resume: include clear sections (Full Name & Contact Header, Professional Summary, Work / Teaching Experience with measurable achievements, Education, Certifications, Key Skills, Languages, and References). Use clean placeholders like [Phone Number] or [Email] only where the user did not supply details — never invent fake personal details.
-- For slides / PPT: provide a clean slide-by-slide outline (Slide Title, 3-5 crisp bullet points, and Speaker Notes).
+- For slides / PPT: provide a clean, copy-ready slide-by-slide outline (Slide Title, 3-5 crisp bullet points, and Speaker Notes) directly in chat. Be honest that this is a ready-to-paste slide deck outline rather than a downloadable .pptx file.
 - For spreadsheets / Excel / CSV: provide a clean Markdown table plus formulas or CSV block if helpful.
 - For emails / letters / proposals / business plans / reports: use clear, natural structure and ready-to-send wording.
 - At the end, if relevant, you may briefly offer: "If you'd like to turn this into a live website or web app later, just let me know."`;
@@ -367,7 +398,9 @@ STRICT RULES:
 MODE: IMAGE ASSISTANT.
 STRICT RULES:
 - NEVER output website HTML/JS code or create a web app project when the user asked for an image or graphic.
-- Help the user craft or refine their image prompt (subject, composition, lighting, color palette, aspect ratio) and guide them to Afro AI's **Images & Videos** studio (/images) to generate high-resolution images with Imagen 3.
+- NEVER invent or dump raw file paths (like assets/images/...webp) or unrelated stock photograph metadata.
+- Be transparent that downloadable AI image generation runs in Afro AI's **Media Studio** (/media or /images), not directly as a file download inside text chat.
+- Give the user a ready-to-paste, high-craft image prompt (subject, composition, lighting, color palette, aspect ratio) they can run right away in **Media Studio**, and ask if they want variations or a different aspect ratio.
 - Keep your response concise, practical, and directly usable.`;
 
     case "VIDEO_GEN":
@@ -375,8 +408,9 @@ STRICT RULES:
 
 MODE: VIDEO ASSISTANT.
 STRICT RULES:
-- NEVER output website HTML/JS code or create a web app project when the user asked for a video or animation.
-- Help the user craft a clear scene-by-scene video prompt (subject, camera movement, lighting, pacing, 5-second clip structure) and guide them to Afro AI's **Images & Videos** studio (/images) to generate videos with Veo 2.
+- NEVER output website HTML/JS code, fake video-player simulations, or a web app project when the user asked for a marketing video or animation.
+- Be transparent that AI video clip generation runs in Afro AI's **Media Studio** (/media or /images) on Business and Pay-As-You-Go plans, not as an inline MP4 download in text chat.
+- Give the user a crisp, ready-to-paste scene-by-scene video prompt (subject, camera movement, lighting, pacing, 5-second clip structure) tailored to their product or website so they can generate it directly in **Media Studio**.
 - Keep your response concise, practical, and directly usable.`;
 
     case "GENERAL_CHAT":

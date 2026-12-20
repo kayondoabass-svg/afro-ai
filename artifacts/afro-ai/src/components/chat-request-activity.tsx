@@ -96,7 +96,7 @@ export function ChatRequestActivity({
       aria-label={`${modeLabel} request activity: ${label}`}
       data-status={status}
       data-mode={mode}
-      className={`flex min-w-0 w-fit max-w-full items-center gap-2 rounded-full border border-zinc-700/80 bg-zinc-900/90 px-2.5 py-1.5 text-xs leading-4 ${tone}`}
+      className={`flex min-w-0 w-fit max-w-full items-center gap-2 rounded-full border border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] px-2.5 py-1.5 text-xs leading-4 ${tone}`}
     >
       <Icon
         aria-hidden="true"
@@ -105,10 +105,14 @@ export function ChatRequestActivity({
         strokeWidth={2}
       />
       <span className="min-w-0 break-words font-medium">{label}</span>
-      <span aria-hidden="true" className="select-none text-zinc-500">·</span>
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
-        {modeLabel}
-      </span>
+      {mode === "project" && (
+        <>
+          <span aria-hidden="true" className="select-none text-[var(--chat-fg-muted)]">·</span>
+          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--chat-fg-muted)]">
+            {modeLabel}
+          </span>
+        </>
+      )}
       {active && (
         <LoaderCircle
           aria-hidden="true"
