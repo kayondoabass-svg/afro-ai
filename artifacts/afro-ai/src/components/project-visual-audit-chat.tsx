@@ -425,10 +425,13 @@ export function ProjectVisualAuditChat({
     }
   };
 
-  const refresh = async () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: auditKey(conversationId) }),
-    queryClient.invalidateQueries({ queryKey: evidenceKey(conversationId) }),
-  ]);
+  const refresh = async () => {
+    if (!conversationId) return [];
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: auditKey(conversationId) }),
+      queryClient.invalidateQueries({ queryKey: evidenceKey(conversationId) }),
+    ]);
+  };
 
   const createProposal = async () => {
     if (!selectedJob || !proposalTitle.trim() || proposalBusy) return;

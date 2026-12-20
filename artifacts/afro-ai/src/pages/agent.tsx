@@ -1169,7 +1169,7 @@ export default function AgentPage() {
       setFailedTurn(null);
       setProviderNotice(null);
       setProjectUsage(null);
-      setSourceSyncError(null);
+      setSourceSyncError("");
       setWorkspaceError(null);
       setWorkingStatus("");
       setSearchActivity(null);
@@ -1287,7 +1287,7 @@ export default function AgentPage() {
         setFailedTurn(null);
         setProviderNotice(null);
         setProjectUsage(null);
-        setSourceSyncError(null);
+        setSourceSyncError("");
         setWorkspaceError(null);
         setWorkingStatus("");
         setSearchActivity(null);
