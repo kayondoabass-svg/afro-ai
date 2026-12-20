@@ -1482,7 +1482,7 @@ export default function AgentPage() {
   const hasHtmlOutput = Boolean(latestHtml) || Boolean(activePublishedApp);
   const hasFilesOrWorkspace = activeProjectId !== null || isFullstack || projectAgent || Boolean(projectProposal) || Boolean(openedProjectFile);
   const showMobileWorkspaceBar = hasHtmlOutput || hasFilesOrWorkspace || previewOpen;
-  const showDesktopPreviewToggle = hasHtmlOutput || hasFilesOrWorkspace || previewOpen;
+  const showDesktopPreviewToggle = hasHtmlOutput || hasFilesOrWorkspace || previewOpen || (conversationId !== null && messages.length > 0);
   const showDesktopPublish = !isFullstack && (hasHtmlOutput || activeProjectId !== null);
 
   return (
@@ -1881,7 +1881,7 @@ export default function AgentPage() {
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
             ...(working && streamingContent ? [{ id: "live-response", timestamp: Date.now() + 1, node: <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={(value) => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div> }] : []),
-            ...(working && !streamingContent ? [{
+            ...(working && !streamingContent && !requestActivity ? [{
               id: "live-thinking",
               timestamp: Date.now() + 1,
               node: (
@@ -1891,13 +1891,13 @@ export default function AgentPage() {
                 </div>
               ),
             }] : []),
-            ...(requestActivity && !working && requestActivity.status !== "received" ? [{
+            ...(requestActivity && requestActivity.status !== "received" ? [{
               id: `request-status-${requestActivity.status}`,
               timestamp: Date.now() + 2,
               node: (
                 <div className="space-y-2">
                   <ChatRequestActivity status={requestActivity.status} mode={requestActivity.mode} />
-                  {requestActivity.status === "failed" && failedTurn && (
+                  {requestActivity.status === "failed" && failedTurn && !working && (
                     <div
                       role="alert"
                       data-testid="agent-failed-turn-retry"
