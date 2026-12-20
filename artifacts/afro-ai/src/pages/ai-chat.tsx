@@ -3019,8 +3019,15 @@ export default function AIChatPage() {
     );
   };
 
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+  }, [input]);
+
   return (
-    <div className="flex-1 flex overflow-hidden">
+    <div className="flex-1 flex h-dvh min-h-0 overflow-hidden bg-[var(--chat-bg)] text-[var(--chat-fg)]">
 
       {/* Experience Level Onboarding — shown once for all users until they set a level */}
       {user && user.experienceLevel == null && (
@@ -3335,7 +3342,7 @@ export default function AIChatPage() {
               </div>
 
               <div
-                className="border-t p-3 bg-background relative"
+                className="border-t border-[var(--chat-border)] px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--chat-bg)] relative"
                 onDragEnter={handleDragEnter}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -3429,7 +3436,7 @@ export default function AIChatPage() {
                     </div>
                   )}
                   {showSecretWarning && SecretWarningBanner}
-                  <div className="flex flex-col rounded-2xl border border-border/75 bg-card/85 focus-within:border-primary/70 transition-colors">
+                  <div className="flex flex-col rounded-2xl border border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] focus-within:border-[var(--chat-border-strong)] transition-colors">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -3455,7 +3462,7 @@ export default function AIChatPage() {
                       onKeyDown={handleKeyDown}
                       placeholder={t("chat.placeholder")}
                       disabled={isStreaming}
-                      className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-[120px]"
+                      className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm text-[var(--chat-fg)] placeholder:text-[var(--chat-fg-muted)] shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-44 overflow-y-auto"
                       rows={1}
                       data-testid="input-chat-message"
                     />
@@ -3469,7 +3476,7 @@ export default function AIChatPage() {
                           data-testid="button-attach-file"
                           aria-label="Attach a file"
                           title="Attach photo, video, or screenshot"
-                          className="h-8 w-8 shrink-0 rounded-lg"
+                          className="h-8 w-8 shrink-0 rounded-lg text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]"
                         >
                           {isUploading ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -3485,7 +3492,7 @@ export default function AIChatPage() {
                           data-testid="button-scan-image"
                           title="Upload an image for analysis (not reverse image search)"
                           aria-label="Upload image for analysis"
-                          className="h-8 w-8 shrink-0 rounded-lg text-primary"
+                          className="h-8 w-8 shrink-0 rounded-lg text-[var(--chat-gold)]"
                         >
                           {analyzingImage ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -3500,7 +3507,7 @@ export default function AIChatPage() {
                         disabled={(!input.trim() && pendingAttachments.length === 0) || isStreaming}
                         data-testid="button-send-message"
                         aria-label="Send message"
-                        className="h-9 w-9 shrink-0 rounded-xl"
+                        className="h-9 w-9 shrink-0 rounded-xl bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)]"
                       >
                         <Send className="w-4 h-4" />
                       </Button>
@@ -3510,7 +3517,8 @@ export default function AIChatPage() {
               </div>
             </>
           ) : (
-            <div className="flex-1 overflow-y-auto min-h-0" data-testid="welcome-screen">
+            <div className="flex-1 flex flex-col min-h-0" data-testid="welcome-screen">
+            <div className="flex-1 overflow-y-auto min-h-0">
             <div className="flex flex-col items-center justify-center min-h-full p-4 md:p-6 gap-6 md:gap-8">
 
               {/* Greeting — beginner mode is bigger & friendlier */}
@@ -3537,10 +3545,10 @@ export default function AIChatPage() {
                 const firstName = user?.firstName || "";
                 return (
                   <div className="text-center space-y-2">
-                    <h1 className={`${isBeginner ? "text-4xl md:text-5xl" : "text-3xl md:text-4xl"} font-light text-foreground/90 tracking-tight`} data-testid="text-chat-welcome">
+                    <h1 className={`${isBeginner ? "text-4xl md:text-5xl" : "text-3xl md:text-4xl"} font-light text-[var(--chat-fg)] tracking-tight`} data-testid="text-chat-welcome">
                       {g.hi}{firstName ? ` ${firstName}` : ""},
                     </h1>
-                    <h2 className={`${isBeginner ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl"} font-light text-foreground/60 tracking-tight`}>
+                    <h2 className={`${isBeginner ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl"} font-light text-[var(--chat-fg-muted)] tracking-tight`}>
                       {isBeginner ? g.beginnerAsk : g.ask}
                     </h2>
                   </div>
@@ -3561,90 +3569,19 @@ export default function AIChatPage() {
                     <button
                       key={cat.label}
                       onClick={() => setInput((prev) => prev ? prev : `Build me a ${cat.label.toLowerCase()}: `)}
-                      className="flex items-center gap-2 px-4 py-2 rounded-full border border-border/50 bg-card/40 hover:bg-card/80 hover:border-primary/40 transition-all text-sm text-foreground/70 hover:text-foreground whitespace-nowrap"
+                      className="flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--chat-border)] bg-[var(--chat-chip-bg)] hover:bg-[var(--chat-chip-hover-bg)] hover:border-[var(--chat-border-strong)] transition-all text-sm text-[var(--chat-fg)] whitespace-nowrap"
                       data-testid={`chip-category-${cat.label.toLowerCase()}`}
                     >
-                      <cat.icon className="w-3.5 h-3.5" />
+                      <cat.icon className="w-3.5 h-3.5 text-[var(--chat-gold)]" />
                       {cat.label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Main input box */}
-              <div className="w-full max-w-xl">
-                <div className="rounded-2xl border border-border/60 bg-card/50 backdrop-blur-sm p-4 space-y-3 shadow-lg">
-                  {showSecretWarning && SecretWarningBanner}
-                  <Textarea
-                    value={input}
-                    onChange={(e) => handleInputChange(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        if (input.trim()) { setPendingWelcomeSend(true); createConvoMutation.mutate(); }
-                      }
-                    }}
-                    placeholder={(() => {
-                      const isBeginner = user?.experienceLevel === "beginner";
-                      const ph: Record<string, { norm: string; beg: string }> = {
-                        en: { norm: "Describe your idea, Afro AI will bring it to life...", beg: "e.g. 'I want a small website for my shop in Kampala that shows my prices and my WhatsApp number'" },
-                        sw: { norm: "Eleza wazo lako, Afro AI itaifanya kuwa hai...", beg: "mfano: 'Nataka tovuti ndogo ya duka langu Dar inayoonyesha bei zangu na namba yangu ya WhatsApp'" },
-                        fr: { norm: "Décris ton idée, Afro AI va la réaliser...", beg: "ex : 'Je veux un petit site pour ma boutique à Dakar avec mes prix et mon numéro WhatsApp'" },
-                        ar: { norm: "صف فكرتك، وسيقوم Afro AI بإنشائها...", beg: "مثال: 'أريد موقع صغير لمتجري يعرض أسعاري ورقم واتساب الخاص بي'" },
-                        pt: { norm: "Descreve a tua ideia, o Afro AI vai criá-la...", beg: "ex: 'Quero um pequeno site para a minha loja em Maputo com os preços e o meu WhatsApp'" },
-                        yo: { norm: "Ṣàlàyé èrò rẹ, Afro AI yóò mú u wáyé...", beg: "àpẹẹrẹ: 'Mo fẹ́ ojú-òpó kékeré fún ile-iṣẹ́ mi ní Lagos pẹ̀lú owó àwọn nǹkan àti nọ́mbà WhatsApp mi'" },
-                        ha: { norm: "Bayyana ra'ayinka, Afro AI zai gina shi...", beg: "misali: 'Ina son ƙaramin gidan yanar gizo don shagona a Kano da farashin kayana da lambar WhatsApp dina'" },
-                        zu: { norm: "Chaza umqondo wakho, i-Afro AI izowuphilisa...", beg: "isib: 'Ngifuna iwebhusayithi encane yesitolo sami enamanani nenombolo yami ye-WhatsApp'" },
-                        lg: { norm: "Nnyonnyola ekirowoozo kyo, Afro AI ajja kukikola...", beg: "ekyokulabirako: 'Njagala wansayiti ntono ey'edduka lyange erambika emiwendo ne nnamba ya WhatsApp'" },
-                        tw: { norm: "Kyerɛkyerɛ w'adwene mu, Afro AI bɛyɛ...", beg: "nhwɛsoɔ: 'Mepɛ wɛbsaet ketewa bi ma me dwadwa a ɛkyerɛ me bo ne me WhatsApp number'" },
-                        hi: { norm: "अपना आइडिया बताइए, Afro AI बना देगा...", beg: "उदा: 'मुझे अपनी दुकान के लिए छोटी वेबसाइट चाहिए जिसमें मेरे दाम और WhatsApp नंबर हों'" },
-                        es: { norm: "Describe tu idea, Afro AI le dará vida...", beg: "ej: 'Quiero un sitio pequeño para mi tienda con mis precios y mi WhatsApp'" },
-                        zh: { norm: "描述你的想法，Afro AI 会帮你实现……", beg: "例如：'我想为我在内罗毕的商店做一个简单网站，显示我的产品价格和微信/WhatsApp号码'" },
-                        gu: { norm: "તમારો વિચાર જણાવો, Afro AI બનાવી દેશે...", beg: "ઉદા: 'મારે મારી દુકાન માટે નાની વેબસાઇટ જોઈએ જે મારા ભાવ અને WhatsApp નંબર બતાવે'" },
-                        ta: { norm: "உங்கள் யோசனையை சொல்லுங்கள், Afro AI உருவாக்கும்...", beg: "உதா: 'எனது கடைக்கான சிறிய வலைத்தளம் வேண்டும், விலை மற்றும் WhatsApp எண் காட்ட வேண்டும்'" },
-                      };
-                      const p = ph[language] || ph.en;
-                      return isBeginner ? p.beg : p.norm;
-                    })()}
-                    className={`${user?.experienceLevel === "beginner" ? "min-h-[120px] text-lg" : "min-h-[80px] text-base"} border-0 bg-transparent resize-none focus-visible:ring-0 p-0 placeholder:text-muted-foreground/50`}
-                    data-testid="input-welcome-message"
-                  />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      <label className="cursor-pointer p-1.5 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground hover:text-foreground" title="Attach image">
-                        <input type="file" className="hidden" accept="image/*" onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) void uploadFiles([file]);
-                        }} />
-                        <Plus className="w-5 h-5" />
-                      </label>
-                      <button
-                        onClick={() => { setImportSuccess(null); setImportUrl(""); setImportZipFile(null); setShowImportDialog(true); }}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-muted/50 transition-colors text-muted-foreground hover:text-primary text-xs font-medium"
-                        title="Import existing website"
-                        data-testid="button-import-website"
-                      >
-                        <Upload className="w-4 h-4" />
-                        Import
-                      </button>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={() => { if (input.trim()) { setPendingWelcomeSend(true); createConvoMutation.mutate(); } }}
-                      disabled={!input.trim() || createConvoMutation.isPending}
-                      className="rounded-xl px-4"
-                      data-testid="button-welcome-send"
-                      aria-label="Send message"
-                    >
-                      <Send className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick suggestions — subtle, below input */}
+              {/* Quick suggestions */}
               <div className="w-full max-w-xl space-y-2">
-                <p className="text-xs text-muted-foreground/50 text-center">Try one of these</p>
+                <p className="text-xs text-[var(--chat-fg-muted)] text-center">Try one of these</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {(() => {
                     const isBeginner = user?.experienceLevel === "beginner";
@@ -3761,13 +3698,89 @@ export default function AIChatPage() {
                           setTimeout(() => setInput(s.text), 100);
                         } catch {}
                       }}
-                      className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border/30 bg-card/20 hover:bg-card/60 hover:border-border/60 transition-all text-left text-sm text-muted-foreground hover:text-foreground"
+                      className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-[var(--chat-border)] bg-[var(--chat-chip-bg)] hover:bg-[var(--chat-chip-hover-bg)] hover:border-[var(--chat-border-strong)] transition-all text-left text-sm text-[var(--chat-fg)]"
                       data-testid={`suggestion-${i}`}
                     >
-                      <s.icon className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                      <s.icon className="w-3.5 h-3.5 text-[var(--chat-gold)] flex-shrink-0" />
                       <span className="truncate">{s.text}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+            </div>
+            </div>
+
+            {/* Bottom-anchored welcome composer — matches active chat slot from frame 1 */}
+            <div className="border-t border-[var(--chat-border)] px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[var(--chat-bg)] flex-shrink-0">
+              <div className="max-w-2xl mx-auto space-y-2">
+                {showSecretWarning && SecretWarningBanner}
+                <div className="flex flex-col rounded-2xl border border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] focus-within:border-[var(--chat-border-strong)] transition-colors">
+                  <Textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        if (input.trim()) { setPendingWelcomeSend(true); createConvoMutation.mutate(); }
+                      }
+                    }}
+                    placeholder={(() => {
+                      const isBeginner = user?.experienceLevel === "beginner";
+                      const ph: Record<string, { norm: string; beg: string }> = {
+                        en: { norm: "Describe your idea, Afro AI will bring it to life...", beg: "e.g. 'I want a small website for my shop in Kampala that shows my prices and my WhatsApp number'" },
+                        sw: { norm: "Eleza wazo lako, Afro AI itaifanya kuwa hai...", beg: "mfano: 'Nataka tovuti ndogo ya duka langu Dar inayoonyesha bei zangu na namba yangu ya WhatsApp'" },
+                        fr: { norm: "Décris ton idée, Afro AI va la réaliser...", beg: "ex : 'Je veux un petit site pour ma boutique à Dakar avec mes prix et mon numéro WhatsApp'" },
+                        ar: { norm: "صف فكرتك، وسيقوم Afro AI بإنشائها...", beg: "مثال: 'أريد موقع صغير لمتجري يعرض أسعاري ورقم واتساب الخاص بي'" },
+                        pt: { norm: "Descreve a tua ideia, o Afro AI vai criá-la...", beg: "ex: 'Quero um pequeno site para a minha loja em Maputo com os preços e o meu WhatsApp'" },
+                        yo: { norm: "Ṣàlàyé èrò rẹ, Afro AI yóò mú u wáyé...", beg: "àpẹẹrẹ: 'Mo fẹ́ ojú-òpó kékeré fún ile-iṣẹ́ mi ní Lagos pẹ̀lú owó àwọn nǹkan àti nọ́mbà WhatsApp mi'" },
+                        ha: { norm: "Bayyana ra'ayinka, Afro AI zai gina shi...", beg: "misali: 'Ina son ƙaramin gidan yanar gizo don shagona a Kano da farashin kayana da lambar WhatsApp dina'" },
+                        zu: { norm: "Chaza umqondo wakho, i-Afro AI izowuphilisa...", beg: "isib: 'Ngifuna iwebhusayithi encane yesitolo sami enamanani nenombolo yami ye-WhatsApp'" },
+                        lg: { norm: "Nnyonnyola ekirowoozo kyo, Afro AI ajja kukikola...", beg: "ekyokulabirako: 'Njagala wansayiti ntono ey'edduka lyange erambika emiwendo ne nnamba ya WhatsApp'" },
+                        tw: { norm: "Kyerɛkyerɛ w'adwene mu, Afro AI bɛyɛ...", beg: "nhwɛsoɔ: 'Mepɛ wɛbsaet ketewa bi ma me dwadwa a ɛkyerɛ me bo ne me WhatsApp number'" },
+                        hi: { norm: "अपना आइडिया बताइए, Afro AI बना देगा...", beg: "उदा: 'मुझे अपनी दुकान के लिए छोटी वेबसाइट चाहिए जिसमें मेरे दाम और WhatsApp नंबर हों'" },
+                        es: { norm: "Describe tu idea, Afro AI le dará vida...", beg: "ej: 'Quiero un sitio pequeño para mi tienda con mis precios y mi WhatsApp'" },
+                        zh: { norm: "描述你的想法，Afro AI 会帮你实现……", beg: "例如：'我想为我在内罗毕的商店做一个简单网站，显示我的产品价格和微信/WhatsApp号码'" },
+                        gu: { norm: "તમારો વિચાર જણાવો, Afro AI બનાવી દેશે...", beg: "ઉદા: 'મારે મારી દુકાન માટે નાની વેબસાઇટ જોઈએ જે મારા ભાવ અને WhatsApp નંબર બતાવે'" },
+                        ta: { norm: "உங்கள் யோசனையை சொல்லுங்கள், Afro AI உருவாக்கும்...", beg: "உதா: 'எனது கடைக்கான சிறிய வலைத்தளம் வேண்டும், விலை மற்றும் WhatsApp எண் காட்ட வேண்டும்'" },
+                      };
+                      const p = ph[language] || ph.en;
+                      return isBeginner ? p.beg : p.norm;
+                    })()}
+                    className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm text-[var(--chat-fg)] placeholder:text-[var(--chat-fg-muted)] shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-44 overflow-y-auto"
+                    rows={1}
+                    data-testid="input-welcome-message"
+                  />
+                  <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-1 min-w-0">
+                    <div className="flex items-center gap-1">
+                      <label className="cursor-pointer p-1.5 rounded-lg hover:bg-[var(--chat-surface)] transition-colors text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]" title="Attach image">
+                        <input type="file" className="hidden" accept="image/*" onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void uploadFiles([file]);
+                        }} />
+                        <Plus className="w-5 h-5" />
+                      </label>
+                      <button
+                        onClick={() => { setImportSuccess(null); setImportUrl(""); setImportZipFile(null); setShowImportDialog(true); }}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-[var(--chat-surface)] transition-colors text-[var(--chat-fg-muted)] hover:text-[var(--chat-gold)] text-xs font-medium"
+                        title="Import existing website"
+                        data-testid="button-import-website"
+                      >
+                        <Upload className="w-4 h-4" />
+                        Import
+                      </button>
+                    </div>
+                    <Button
+                      size="icon"
+                      onClick={() => { if (input.trim()) { setPendingWelcomeSend(true); createConvoMutation.mutate(); } }}
+                      disabled={!input.trim() || createConvoMutation.isPending}
+                      className="h-9 w-9 shrink-0 rounded-xl bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)]"
+                      data-testid="button-welcome-send"
+                      aria-label="Send message"
+                    >
+                      <Send className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>

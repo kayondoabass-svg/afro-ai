@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -365,6 +365,7 @@ export default function AgentPage() {
   const abortRef = useRef<AbortController | null>(null);
   const activeRequestRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const turnSourcesRef = useRef<ChatGroundedSource[] | null>(null);
   const sourcesByMsgIdRef = useRef<Record<string, ChatGroundedSource[]>>({});
@@ -561,6 +562,13 @@ export default function AgentPage() {
   }, [initialDescription, isFullstack, metadataUnverified]);
 
   useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+  }, [input]);
+
+  useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -651,12 +659,6 @@ export default function AgentPage() {
       toast({ title: "Services mode is text only", description: "Exit Services mode to use project tools or attachments.", variant: "destructive" });
       return;
     }
-    const convoId = await ensureConversation();
-    if (!convoId) return;
-    // Account changed while the conversation was being prepared: never send under the new account.
-    if (ownerRef.current !== sendOwner) return;
-    // Project switched while awaiting: never send into the newly opened project.
-    if (activeProjectRef.current !== sendProject) return;
 
     const userMsg: AgentMessage = {
       id: `u-${Date.now()}`,
@@ -675,6 +677,27 @@ export default function AgentPage() {
     setWorkingStatus(t("chat.statusThinking"));
     setSearchActivity(null);
     setStreamingContent("");
+
+    const convoId = await ensureConversation();
+    if (!convoId) {
+      setWorking(false);
+      setWorkingStatus("");
+      setRequestActivity({ status: "failed", mode });
+      setFailedTurn({ text, attachments, mode, error: t("chat.errFailedLoad") || "Could not start conversation. Please try again." });
+      return;
+    }
+    // Account changed while the conversation was being prepared: never send under the new account.
+    if (ownerRef.current !== sendOwner) {
+      setWorking(false);
+      setWorkingStatus("");
+      return;
+    }
+    // Project switched while awaiting: never send into the newly opened project.
+    if (activeProjectRef.current !== sendProject) {
+      setWorking(false);
+      setWorkingStatus("");
+      return;
+    }
     setToolActivity([]);
 
     const ctrl = new AbortController();
@@ -1143,10 +1166,18 @@ export default function AgentPage() {
       abortRef.current = null;
       setWorking(false);
       setRequestActivity(null);
+      setFailedTurn(null);
+      setProviderNotice(null);
+      setProjectUsage(null);
+      setSourceSyncError(null);
+      setWorkspaceError(null);
       setWorkingStatus("");
       setSearchActivity(null);
       setToolActivity([]);
       setOpenedProjectFile(null);
+      setShowScrollBottom(false);
+      setServicesPanelOpen(false);
+      setMobileMenuOpen(false);
       const loadedProjectId = data.projectId ?? data.conversation?.projectId ?? knownProjectId ?? conversations.find(c => c.id === id)?.projectId ?? null;
       setActiveProjectId(loadedProjectId);
       setProjectAgent(projectMetadata.data?.find(p => p.id === loadedProjectId)?.type === "fullstack");
@@ -1154,6 +1185,7 @@ export default function AgentPage() {
       setConversationId(id);
       setVisualAuditConsent(false);
       setHistoryOpen(false);
+      setVersionsOpen(false);
       // Reset composer + queue when switching conversations so the previous
       // chat's typed-but-unsent prompt (often the URL-based project
       // description) and queued prompts don't leak into the new context.
@@ -1162,6 +1194,10 @@ export default function AgentPage() {
       setPendingAttachments([]);
       setQueue([]);
       initialDescriptionSentRef.current = true;
+      requestAnimationFrame(() => {
+        const el = scrollRef.current;
+        if (el) el.scrollTo({ top: el.scrollHeight, behavior: "auto" });
+      });
       if (msgs.length === 0) {
         toast({
           title: t("chat.toastEmptyConv"),
@@ -1248,19 +1284,28 @@ export default function AgentPage() {
         abortRef.current = null;
         setWorking(false);
         setRequestActivity(null);
+        setFailedTurn(null);
+        setProviderNotice(null);
+        setProjectUsage(null);
+        setSourceSyncError(null);
+        setWorkspaceError(null);
         setWorkingStatus("");
         setSearchActivity(null);
         setToolActivity([]);
         setOpenedProjectFile(null);
         setActiveProjectId(null);
         setPreviewOpen(false);
+        setWorkspaceMobileView("chat");
         setLastIntent(null);
         setProjectPanelOpen(false);
+        setServicesPanelOpen(false);
+        setMobileMenuOpen(false);
         setProjectAgent(false);
         setConversationId(null);
         setVisualAuditConsent(false);
         setMessages([]);
         setQueue([]);
+        setShowScrollBottom(false);
         // Clear the composer and any in-flight UI so the user gets a truly
         // blank slate. Without this the previous project description
         // (set from the URL ?description= param) sticks in the textarea.
@@ -1276,6 +1321,7 @@ export default function AgentPage() {
         setPublishOpen(false);
         setGithubExportOpen(false);
         setQueueDrainTrigger(0);
+        scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
         setLocation("/chat", { replace: true });
         toast({ title: t("chat.toastStartedNew") });
   };
@@ -1432,35 +1478,41 @@ export default function AgentPage() {
 
   // ---------- Render ----------
   const emptyEntry = messages.length === 0 && !working && !activeProjectId && !projectName && !projectPanelOpen;
+  const latestHtml = latestAssistantHtml();
+  const hasHtmlOutput = Boolean(latestHtml) || Boolean(activePublishedApp);
+  const hasFilesOrWorkspace = activeProjectId !== null || isFullstack || projectAgent || Boolean(projectProposal) || Boolean(openedProjectFile);
+  const showMobileWorkspaceBar = hasHtmlOutput || hasFilesOrWorkspace || previewOpen;
+  const showDesktopPreviewToggle = hasHtmlOutput || hasFilesOrWorkspace || previewOpen;
+  const showDesktopPublish = !isFullstack && (hasHtmlOutput || activeProjectId !== null);
 
   return (
-    <div ref={shellRef} style={{ "--studio-chat-width": `${workspaceChatWidth}%` } as CSSProperties} className={`agent-shell ${previewOpen ? "workspace-split" : ""} flex flex-col bg-zinc-950 text-zinc-100 md:grid md:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] ${emptyEntry ? "agent-new-entry" : ""}`} data-testid="agent-shell">
+    <div ref={shellRef} style={{ "--studio-chat-width": `${workspaceChatWidth}%` } as CSSProperties} className={`agent-shell ${previewOpen ? "workspace-split" : ""} flex h-dvh flex-col bg-[var(--chat-bg)] text-[var(--chat-fg)] md:grid md:grid-rows-[auto_auto_minmax(0,1fr)_auto_auto_auto_auto] ${emptyEntry ? "agent-new-entry" : ""}`} data-testid="agent-shell">
       <input ref={fileInputRef} type="file" accept="image/*,.pdf,.txt,.md,.csv,.json" multiple className="hidden" onChange={handleFileChange} data-testid="input-file" />
 
       {/* Top bar */}
-      <header className="agent-header flex items-center justify-between gap-2 px-2 sm:px-3 py-2 border-b border-zinc-800/80 flex-shrink-0 min-w-0 md:col-span-2 md:row-start-1">
+      <header className="agent-header flex items-center justify-between gap-2 px-2 sm:px-3 py-2 flex-shrink-0 min-w-0 md:col-span-2 md:row-start-1">
         <div className="flex items-center gap-1 shrink-0">
-          {chrome?.leading ?? <Button variant="ghost" size="icon" aria-label={t("chat.goBack")} title={t("chat.goBack")} className="agent-tooltip h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-hint="Back to dashboard" onClick={() => setLocation("/dashboard")} data-testid="button-back">
+          {chrome?.leading ?? <Button variant="ghost" size="icon" aria-label={t("chat.goBack")} title={t("chat.goBack")} className="agent-tooltip h-9 w-9 text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)]" data-hint="Back to dashboard" onClick={() => setLocation("/dashboard")} data-testid="button-back">
             <ArrowLeft className="w-4 h-4" />
           </Button>}
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetContent side="left" className="bg-zinc-950 border-zinc-800 text-zinc-100 w-80">
+            <SheetContent side="left" className="bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)] w-80">
               <SheetHeader>
-                <SheetTitle className="text-zinc-100">{t("chat.conversationHistory")}</SheetTitle>
+                <SheetTitle className="text-[var(--chat-fg)]">{t("chat.conversationHistory")}</SheetTitle>
               </SheetHeader>
               <div className="mt-4 space-y-1 overflow-y-auto max-h-[calc(100vh-100px)]">
                 {conversations.length === 0 && (
-                  <p className="text-sm text-zinc-500 px-2 py-3">{t("chat.agentNoConversations")}</p>
+                  <p className="text-sm text-[var(--chat-fg-muted)] px-2 py-3">{t("chat.agentNoConversations")}</p>
                 )}
                 {conversations.map(c => (
                   <button
                     key={c.id}
                     onClick={() => loadConversation(c.id, c.projectId)}
-                    className={`w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-900 transition-colors ${conversationId === c.id ? "bg-zinc-900 border border-violet-500/30" : ""}`}
+                    className={`w-full text-left px-3 py-2 rounded-lg hover:bg-[var(--chat-surface-elevated)] transition-colors ${conversationId === c.id ? "bg-[var(--chat-surface-elevated)] border border-[var(--chat-border-strong)]" : ""}`}
                     data-testid={`button-history-conv-${c.id}`}
                   >
-                    <p className="text-sm text-zinc-200 truncate">{c.title || t("chat.untitled")}</p>
-                    <p className="text-[10px] text-zinc-500 mt-0.5">{new Date(c.createdAt).toLocaleString()}</p>
+                    <p className="text-sm text-[var(--chat-fg)] truncate">{c.title || t("chat.untitled")}</p>
+                    <p className="text-[10px] text-[var(--chat-fg-muted)] mt-0.5">{new Date(c.createdAt).toLocaleString()}</p>
                   </button>
                 ))}
               </div>
@@ -1470,28 +1522,28 @@ export default function AgentPage() {
 
           {/* Versions panel trigger */}
           <Sheet open={versionsOpen} onOpenChange={setVersionsOpen}>
-            <SheetContent side="right" className="bg-zinc-950 border-zinc-800 text-zinc-100 w-full sm:w-96 p-0 flex flex-col">
-              <SheetHeader className="px-4 py-3 border-b border-zinc-800">
-                <SheetTitle className="text-zinc-100 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-violet-400" />
+            <SheetContent side="right" className="bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)] w-full sm:w-96 p-0 flex flex-col">
+              <SheetHeader className="px-4 py-3 border-b border-[var(--chat-border)]">
+                <SheetTitle className="text-[var(--chat-fg)] flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[var(--chat-gold)]" />
                   {t("chat.versionHistory")}
                   {appVersionsList.length > 0 && (
-                    <span className="text-xs text-zinc-500 bg-zinc-800 px-1.5 py-0.5 rounded-full font-normal">
+                    <span className="text-xs text-[var(--chat-fg-muted)] bg-[var(--chat-surface-elevated)] px-1.5 py-0.5 rounded-full font-normal">
                       {appVersionsList.length}
                     </span>
                   )}
                 </SheetTitle>
               </SheetHeader>
-              <div className="px-4 py-2 bg-violet-500/5 border-b border-zinc-800 text-xs text-zinc-400">
+              <div className="px-4 py-2 bg-[var(--chat-user-bubble-bg)] border-b border-[var(--chat-border)] text-xs text-[var(--chat-fg-muted)]">
                 {t("chat.versionsNote")}
               </div>
               <div className="flex-1 overflow-y-auto p-3 space-y-2">
                 {appVersionsList.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-12">
-                    <Clock className="w-10 h-10 text-zinc-700" />
+                    <Clock className="w-10 h-10 text-[var(--chat-fg-muted)] opacity-50" />
                     <div>
-                      <div className="font-medium text-zinc-400 text-sm">{t("chat.noVersions")}</div>
-                      <div className="text-xs text-zinc-600 mt-1">{t("chat.noVersionsDesc")}</div>
+                      <div className="font-medium text-[var(--chat-fg)] text-sm">{t("chat.noVersions")}</div>
+                      <div className="text-xs text-[var(--chat-fg-muted)] mt-1">{t("chat.noVersionsDesc")}</div>
                     </div>
                   </div>
                 ) : (
@@ -1503,24 +1555,24 @@ export default function AgentPage() {
                     return (
                       <div
                         key={ver.id}
-                        className={`rounded-xl border p-3 space-y-2 transition-all ${isLatest ? "border-violet-500/40 bg-violet-500/5" : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700"}`}
+                        className={`rounded-xl border p-3 space-y-2 transition-all ${isLatest ? "border-[var(--chat-border-strong)] bg-[var(--chat-user-bubble-bg)]" : "border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] hover:border-[var(--chat-border-strong)]"}`}
                         data-testid={`card-version-${ver.id}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className={`w-2 h-2 rounded-full shrink-0 ${isLatest ? "bg-violet-500" : "bg-zinc-700"}`} />
-                            <span className="font-medium text-sm text-zinc-100 truncate">
+                            <div className={`w-2 h-2 rounded-full shrink-0 ${isLatest ? "bg-[var(--chat-gold)]" : "bg-[var(--chat-fg-muted)]/40"}`} />
+                            <span className="font-medium text-sm text-[var(--chat-fg)] truncate">
                               {ver.label || t("chat.version", { n: appVersionsList.length - idx })}
                             </span>
                             {isLatest && (
-                              <span className="text-[10px] bg-violet-500/20 text-violet-300 px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap">
+                              <span className="text-[10px] bg-[var(--chat-user-bubble-bg)] text-[var(--chat-gold)] px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap">
                                 {t("chat.latest")}
                               </span>
                             )}
                           </div>
-                          <span className="text-xs text-zinc-500 shrink-0">{timeStr}</span>
+                          <span className="text-xs text-[var(--chat-fg-muted)] shrink-0">{timeStr}</span>
                         </div>
-                        <div className="text-xs text-zinc-500">{dateStr} · {(ver.htmlContent.length / 1024).toFixed(1)} KB</div>
+                        <div className="text-xs text-[var(--chat-fg-muted)]">{dateStr} · {(ver.htmlContent.length / 1024).toFixed(1)} KB</div>
                         <div className="flex gap-2">
                           <button
                             disabled={staticControlsBlocked}
@@ -1528,14 +1580,14 @@ export default function AgentPage() {
                               if (staticControlsBlocked) return;
                               setVersionPreviewHtml(extractWebsiteHtml(ver.htmlContent) ?? ver.htmlContent);
                             }}
-                            className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-700 hover:border-violet-500/40 hover:text-violet-300 text-xs font-medium text-zinc-300 transition-all"
+                            className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--chat-border)] hover:border-[var(--chat-border-strong)] hover:text-[var(--chat-gold)] text-xs font-medium text-[var(--chat-fg)] transition-all"
                             data-testid={`button-preview-version-${ver.id}`}
                           >
                             <Eye className="w-3 h-3" />
                             {t("chat.versionPreview")}
                           </button>
                           {isLatest ? (
-                            <div className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-violet-500/10 text-violet-300 text-xs font-medium">
+                            <div className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--chat-user-bubble-bg)] text-[var(--chat-gold)] text-xs font-medium">
                               <CheckCircle2 className="w-3 h-3" />
                               {t("chat.current")}
                             </div>
@@ -1543,7 +1595,7 @@ export default function AgentPage() {
                             <button
                               disabled={staticControlsBlocked}
                               onClick={() => restoreVersion(ver)}
-                              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium transition-all"
+                              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)] text-xs font-medium transition-all"
                               data-testid={`button-restore-version-${ver.id}`}
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -1562,18 +1614,27 @@ export default function AgentPage() {
 
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Sheet open={projectPanelOpen} onOpenChange={setProjectPanelOpen}>
-            <SheetContent side="right" className="bg-zinc-950 text-zinc-100 border-zinc-800 w-full sm:w-[560px] flex flex-col overflow-hidden">
-              <SheetHeader><SheetTitle className="text-zinc-100">Project files &amp; review</SheetTitle></SheetHeader>
+            <SheetContent side="right" className="bg-[var(--chat-surface)] text-[var(--chat-fg)] border-[var(--chat-border)] w-full sm:w-[560px] flex flex-col overflow-hidden">
+              <SheetHeader><SheetTitle className="text-[var(--chat-fg)]">Project files &amp; review</SheetTitle></SheetHeader>
               {isFullstack && !projectBlocked && <p className="rounded-md border border-amber-400/25 bg-amber-400/5 p-3 text-xs text-amber-200">{FULLSTACK_SOURCE_NOTICE}</p>}
-              <p className="text-xs text-zinc-400">Project agent only reads and proposes text changes. It never runs commands or saves automatically.</p>
+              <p className="text-xs text-[var(--chat-fg-muted)]">Project agent only reads and proposes text changes. It never runs commands or saves automatically.</p>
               {proposalLoadError && <p role="alert" className="text-xs text-red-400">{proposalLoadError.message}</p>}
               <div className="min-h-0 flex-1 overflow-y-auto space-y-4">
                 {conversationId && <ProjectWorkbench conversationId={conversationId} onRepair={request => { setProjectAgent(true); setInput(request); }} />}
+                {conversationId && <details className="min-w-0 rounded-lg border border-[var(--chat-border)] bg-[var(--chat-bg)]/40" data-testid="panel-screenshot-run-history">
+                  <summary className="cursor-pointer px-3 py-2.5 text-xs font-medium text-[var(--chat-fg)]">Screenshot uploads &amp; run history</summary>
+                  <div className="min-w-0 px-2 pb-2"><ProjectEvidencePanel
+                    conversationId={conversationId}
+                    onRepair={request => { setProjectAgent(true); setInput(request); }}
+                    maxJobTokens={maxJobTokens}
+                    onMaxJobTokensChange={setMaxJobTokens}
+                  /></div>
+                </details>}
                 {conversationId && !isFullstack && <Button variant="outline" disabled={sourceSyncBusy || working} onClick={() => void retrySourceSync()}>
                   {sourceSyncBusy ? "Syncing source…" : "Sync saved website to Files"}
                 </Button>}
                 {isFullstack && activeProject && <FullstackInfrastructure key={activeProject.id} project={activeProject} />}
-                <div className="h-64 border border-zinc-800 rounded-md overflow-hidden">
+                <div className="h-64 border border-[var(--chat-border)] rounded-md overflow-hidden">
                   <FileTreeSidebar conversationId={conversationId} openedFileId={openedProjectFile?.id ?? null}
                     onFileOpen={file => {
                       setOpenedProjectFile(file);
@@ -1591,7 +1652,7 @@ export default function AgentPage() {
                     setWorkspaceMobileView("preview");
                     setProjectPanelOpen(false);
                   }}>Preview HTML</Button>}
-                  <pre className="whitespace-pre-wrap break-all max-h-40 overflow-auto border border-zinc-800 p-2">{openedProjectFile.encoding === "base64" ? "Binary asset (not readable by project agent)" : openedProjectFile.content}</pre>
+                  <pre className="whitespace-pre-wrap break-all max-h-40 overflow-auto border border-[var(--chat-border)] p-2">{openedProjectFile.encoding === "base64" ? "Binary asset (not readable by project agent)" : openedProjectFile.content}</pre>
                 </div>}
                 {toolActivity.length > 0 && <section aria-label="Project tool activity" className="text-xs space-y-1">
                   <strong>Tool activity</strong>
@@ -1599,12 +1660,12 @@ export default function AgentPage() {
                 </section>}
                 {projectProposal && <section aria-label="Pending project proposal" className="space-y-3">
                   <strong>Review changes before saving</strong>
-                  <p className="text-xs text-zinc-400">Expires {new Date(projectProposal.expires).toLocaleString()}. A changed file will block the entire apply.</p>
-                  {projectProposal.changes.map(change => <div key={change.file.path} className="border border-zinc-800 rounded p-2 text-xs">
+                  <p className="text-xs text-[var(--chat-fg-muted)]">Expires {new Date(projectProposal.expires).toLocaleString()}. A changed file will block the entire apply.</p>
+                  {projectProposal.changes.map(change => <div key={change.file.path} className="border border-[var(--chat-border)] rounded p-2 text-xs">
                     <strong>{change.file.path} ({change.before ? "update" : "new"})</strong>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 min-w-0">
-                      <div><span>Before</span><pre className="whitespace-pre-wrap break-all overflow-auto max-h-64 bg-zinc-900 p-2">{change.before?.content ?? "(new file)"}</pre></div>
-                      <div><span>After</span><pre className="whitespace-pre-wrap break-all overflow-auto max-h-64 bg-zinc-900 p-2">{change.file.content}</pre></div>
+                      <div><span>Before</span><pre className="whitespace-pre-wrap break-all overflow-auto max-h-64 bg-[var(--chat-surface-elevated)] p-2">{change.before?.content ?? "(new file)"}</pre></div>
+                      <div><span>After</span><pre className="whitespace-pre-wrap break-all overflow-auto max-h-64 bg-[var(--chat-surface-elevated)] p-2">{change.file.content}</pre></div>
                     </div>
                   </div>)}
                   <div className="flex gap-2">
@@ -1615,67 +1676,81 @@ export default function AgentPage() {
               </div>
             </SheetContent>
           </Sheet>
-          <div className="hidden sm:flex w-5 h-5 rounded bg-violet-500/20 items-center justify-center shrink-0">
-            <Sparkles className="w-3 h-3 text-violet-400" />
+          <div className="hidden sm:flex w-5 h-5 rounded bg-[var(--chat-user-bubble-bg)] items-center justify-center shrink-0">
+            <Sparkles className="w-3 h-3 text-[var(--chat-gold)]" />
           </div>
           <span className="font-semibold text-sm truncate" data-testid="text-project-name">{projectName || t("chat.agent")}</span>
-          {projectProposal && <button type="button" onClick={() => setProjectPanelOpen(true)} className="shrink-0 text-[10px] rounded bg-amber-400/15 px-1.5 py-1 text-amber-300 hover:bg-amber-400/25" data-testid="status-review-pending">Review pending</button>}
-          {working && <span role="status" className="hidden sm:inline shrink-0 text-[11px] text-zinc-400" data-testid="status-working-header">Working…</span>}
+          {projectProposal && <button type="button" onClick={() => setProjectPanelOpen(true)} className="shrink-0 text-[10px] rounded bg-[var(--chat-user-bubble-bg)] px-1.5 py-1 text-[var(--chat-gold)] hover:bg-[var(--chat-chip-hover-bg)]" data-testid="status-review-pending">Review pending</button>}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {chrome && <div className="agent-header-prefs hidden sm:flex items-center">{chrome.trailing}</div>}
-          <Button
+          {showDesktopPreviewToggle && <Button
             type="button"
             variant="ghost"
             size="icon"
             aria-label={previewOpen ? "Hide project preview" : "Show project preview"}
             aria-pressed={previewOpen}
             data-hint={previewOpen ? "Hide project preview" : "Show project preview"}
-            className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800 border border-zinc-700/70"
+            className="agent-tooltip hidden md:inline-flex h-9 w-9 text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)] border border-[var(--chat-border)]"
             onClick={() => setPreviewOpen(prev => !prev)}
             data-testid="button-toggle-preview"
           >
             {previewOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
-          </Button>
+          </Button>}
           <AgentSearchButton
-            code={extractHtml([...messages].reverse().find(m => m.role === "assistant" && extractHtml(m.content))?.content || "") || ""}
+            code={latestHtml || ""}
             activities={[...messages.flatMap(m => m.searchActivity ? [m.searchActivity] : []), ...(working && searchActivity ? [searchActivity] : [])]}
           />
           {isFullstack ? <Button
             size="sm"
-            className="h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
+            className="h-9 px-3 bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)] font-semibold gap-1.5"
             onClick={openGithubExport}
             disabled={exportBlocked}
             title={FULLSTACK_EXPORT_NOTICE}
             data-testid="button-github-export"
           ><Github className="w-4 h-4" />Export to GitHub</Button> :
-          <Button
+          showDesktopPublish ? <Button
             size="sm"
             aria-label={isProjectPublished ? "Republish" : t("chat.publish")}
-            className="h-9 px-3 bg-violet-600 hover:bg-violet-500 text-white gap-1.5"
+            className="h-9 px-3 bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)] font-semibold gap-1.5"
             onClick={() => void openPublishFromLatest()}
             disabled={staticControlsBlocked}
             data-testid="button-publish"
           >
             <Rocket className="w-4 h-4" />
             <span className="hidden sm:inline">{isProjectPublished ? "Republish" : t("chat.publish")}</span>
-          </Button>}
+          </Button> : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t("chat.moreOptions")} data-hint="More options" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800" data-testid="button-menu">
+              <Button variant="ghost" size="icon" aria-label={t("chat.moreOptions")} data-hint="More options" className="agent-tooltip hidden md:inline-flex h-9 w-9 text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)]" data-testid="button-menu">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72 max-h-[min(80vh,560px)] overflow-y-auto bg-zinc-900 border-zinc-800 text-zinc-100">
+            <DropdownMenuContent align="end" className="w-72 max-h-[min(80vh,560px)] overflow-y-auto bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)]">
+              <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-[var(--chat-fg-muted)]">Conversation</DropdownMenuLabel>
               <DropdownMenuItem disabled={false} onSelect={() => { startNewChat(); }} data-testid="menu-new-chat">
                 <MessageSquarePlus className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.agentNewChat")}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={false} onSelect={() => { setHistoryOpen(true); }} data-testid="menu-history">
                 <History className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.conversationHistory")}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={copyShareLink} data-testid="menu-copy-link">
+                <Copy className="w-4 h-4 mr-2" /> {t("chat.copyLink")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportChat} data-testid="menu-export">
+                <Download className="w-4 h-4 mr-2" /> {t("chat.exportChat")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[var(--chat-border)]" />
+              <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-[var(--chat-fg-muted)]">Workspace</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-project-files">
+                <PanelRightOpen className="w-4 h-4 mr-2" aria-hidden="true" /> Project files &amp; review{projectProposal && <span className="ml-auto text-xs text-[var(--chat-gold)]">Review</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!conversationId} onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-screenshot-history">
+                <ImageIcon className="w-4 h-4 mr-2" aria-hidden="true" /> Screenshot uploads &amp; run history
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={false} onSelect={() => { setVersionsOpen(true); }} data-testid="menu-versions">
-                <Layers className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.versionHistory")}{appVersionsList.length > 0 && <span className="ml-auto text-xs text-zinc-500">{appVersionsList.length}</span>}
+                <Layers className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.versionHistory")}{appVersionsList.length > 0 && <span className="ml-auto text-xs text-[var(--chat-fg-muted)]">{appVersionsList.length}</span>}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!canUndo || staticControlsBlocked} onSelect={() => { handleUndo(); }} data-testid="menu-undo">
                 <Undo2 className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.undoLabel")}
@@ -1683,20 +1758,18 @@ export default function AgentPage() {
               <DropdownMenuItem disabled={!canRedo || staticControlsBlocked} onSelect={() => { handleRedo(); }} data-testid="menu-redo">
                 <Redo2 className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.redoLabel")}
               </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-zinc-800" />
-              <DropdownMenuItem onSelect={() => { setProjectPanelOpen(true); }} data-testid="menu-project-files">
-                <PanelRightOpen className="w-4 h-4 mr-2" aria-hidden="true" /> Project files &amp; review{projectProposal && <span className="ml-auto text-xs text-amber-300">Review</span>}
-              </DropdownMenuItem>
               <DropdownMenuItem disabled={working} onSelect={() => { resetGithubImportOptions(); setGithubImportUrl(""); setGithubImportOpen(true); }} data-testid="menu-github-import">
                 <Github className="w-4 h-4 mr-2" aria-hidden="true" /> Import from GitHub
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => { toggleProjectAgent(); }} aria-checked={projectAgent} role="menuitemcheckbox" data-testid="menu-project-agent">
                 <FileEdit className="w-4 h-4 mr-2" aria-hidden="true" />
-                <span className="flex flex-col"><span>Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""}</span><span className="text-[11px] text-zinc-500">Text only, review before saving</span></span>
+                <span className="flex flex-col"><span>Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""}</span><span className="text-[11px] text-[var(--chat-fg-muted)]">Text only, review before saving</span></span>
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={staticControlsBlocked} onSelect={() => { setPreviewOpen(prev => !prev); if (!previewOpen && (activeProjectId || latestAssistantHtml())) setWorkspacePreviewTarget({ kind: "website" }); }} data-testid="menu-preview">
+              <DropdownMenuItem disabled={staticControlsBlocked} onSelect={() => { setPreviewOpen(prev => !prev); if (!previewOpen && (activeProjectId || latestHtml)) setWorkspacePreviewTarget({ kind: "website" }); }} data-testid="menu-preview">
                 <Monitor className="w-4 h-4 mr-2" aria-hidden="true" /> {previewOpen ? "Hide preview" : "Show preview"}
               </DropdownMenuItem>
+              <DropdownMenuSeparator className="bg-[var(--chat-border)]" />
+              <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wider text-[var(--chat-fg-muted)]">Developer &amp; Account</DropdownMenuLabel>
               <DropdownMenuItem disabled={false} onSelect={() => { goToCode(); }} data-testid="menu-classic">
                 <Square className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.classic")}
               </DropdownMenuItem>
@@ -1709,14 +1782,6 @@ export default function AgentPage() {
               <DropdownMenuItem disabled={false} onSelect={() => { goToTasks(); }} data-testid="menu-dashboard">
                 <ListChecks className="w-4 h-4 mr-2" aria-hidden="true" /> {t("chat.nav.dashboard")}
               </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-zinc-800" />
-              <DropdownMenuItem onClick={copyShareLink} data-testid="menu-copy-link">
-                <Copy className="w-4 h-4 mr-2" /> {t("chat.copyLink")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={exportChat} data-testid="menu-export">
-                <Download className="w-4 h-4 mr-2" /> {t("chat.exportChat")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-zinc-800" />
               <DropdownMenuItem onClick={() => setLocation("/settings")} data-testid="menu-settings">
                 <Settings className="w-4 h-4 mr-2" /> {t("chat.settings")}
               </DropdownMenuItem>
@@ -1727,13 +1792,13 @@ export default function AgentPage() {
           </DropdownMenu>
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" aria-label="Open chat menu" className="md:hidden h-10 w-10 px-0 text-zinc-300 hover:text-zinc-100" data-testid="button-mobile-menu">
+              <Button variant="ghost" size="sm" aria-label="Open chat menu" className="md:hidden h-10 w-10 px-0 text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]" data-testid="button-mobile-menu">
                 <MoreVertical className="h-4 w-4" aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-[min(88vw,340px)] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto">
-              <SheetHeader><SheetTitle className="text-zinc-100">Chat menu</SheetTitle></SheetHeader>
-              {chrome && <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-400" data-testid="mobile-menu-preferences"><span>Language and theme</span>{chrome.trailing}</div>}
+            <SheetContent side="right" className="w-[min(88vw,340px)] bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)] overflow-y-auto">
+              <SheetHeader><SheetTitle className="text-[var(--chat-fg)]">Chat menu</SheetTitle></SheetHeader>
+              {chrome && <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-[var(--chat-border)] px-3 py-2 text-sm text-[var(--chat-fg-muted)]" data-testid="mobile-menu-preferences"><span>Language and theme</span>{chrome.trailing}</div>}
               <div className="mt-6 grid gap-2">
                 <Button variant={projectAgent ? "secondary" : "ghost"} aria-pressed={projectAgent} onClick={toggleProjectAgent} className="h-11 w-full justify-start" data-testid="button-mobile-project-agent">
                   Project tools: {projectAgent ? "on" : "off"}{isFullstack ? " (always on)" : ""} · review before saving
@@ -1745,6 +1810,7 @@ export default function AgentPage() {
                   ["Undo previous version", handleUndo],
                   ["Redo version", handleRedo],
                   ["Project files & review", () => setProjectPanelOpen(true)],
+                  ["Screenshot uploads & run history", () => setProjectPanelOpen(true)],
                   ["Import from GitHub", () => { resetGithubImportOptions(); setGithubImportUrl(""); setGithubImportOpen(true); }],
                   ["Classic builder", goToCode],
                   ["Open published site", goToWeb],
@@ -1755,7 +1821,7 @@ export default function AgentPage() {
                   ["Settings", () => setLocation("/settings")],
                   ["Sign out", handleLogout],
                 ] as [string, () => void][]).map(([label, action]) => (
-                  <Button key={label} variant="ghost" className="h-11 w-full justify-start text-zinc-200 hover:bg-zinc-800" disabled={(label === "Export to GitHub" && exportBlocked) || (label === "Undo previous version" && !canUndo) || (label === "Redo version" && !canRedo) || (staticControlsBlocked && ["Undo previous version", "Redo version", "Publish site", "Open published site"].includes(label))} data-testid={`menu-mobile-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} onClick={() => { setMobileMenuOpen(false); action(); }}>{label}</Button>
+                  <Button key={label} variant="ghost" className="h-11 w-full justify-start text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)]" disabled={(label === "Export to GitHub" && exportBlocked) || (label === "Undo previous version" && !canUndo) || (label === "Redo version" && !canRedo) || (label === "Screenshot uploads & run history" && !conversationId) || (staticControlsBlocked && ["Undo previous version", "Redo version", "Publish site", "Open published site"].includes(label))} data-testid={`menu-mobile-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} onClick={() => { setMobileMenuOpen(false); action(); }}>{label}</Button>
                 ))}
               </div>
             </SheetContent>
@@ -1768,42 +1834,38 @@ export default function AgentPage() {
         {FULLSTACK_SOURCE_NOTICE}
         <Button size="sm" variant="outline" className="ml-2 mt-2" onClick={() => setProjectPanelOpen(true)}>Database infrastructure</Button>
       </div>}
-      {projectBlocked && <div className="shrink-0 border-b border-violet-500/25 bg-violet-500/5 px-4 py-3 text-xs text-zinc-300 md:col-span-2 md:row-start-2" role="status">
+      {projectBlocked && <div className="shrink-0 border-b border-[var(--chat-border-strong)] bg-[var(--chat-user-bubble-bg)] px-4 py-3 text-xs text-[var(--chat-fg)] md:col-span-2 md:row-start-2" role="status">
         {setupBlocked ? activeProject?.status === "initializing" ? "Starter setup is still initializing. Return to the dashboard to check progress." : "Starter setup failed. Return to the dashboard and use Retry setup on this project." : projectMetadata.isError ? "Could not verify project metadata. Sending, Preview and Publish are blocked until verified." : projectMetadata.isSuccess ? "Project not found. Return to the dashboard or retry the project check." : "Checking project metadata…"}
         {(projectMetadata.isError || projectMetadata.isSuccess) && !setupBlocked && <Button size="sm" variant="ghost" className="ml-2" onClick={() => projectMetadata.refetch()}>Retry project check</Button>}
         {setupBlocked && <Button size="sm" variant="ghost" className="ml-2" onClick={() => setLocation("/dashboard")}>Back to dashboard</Button>}
       </div>}
 
-      {workspaceError && <div className="shrink-0 border-b border-red-500/30 bg-red-500/5 px-4 py-3 text-xs text-zinc-200 md:col-span-2 md:row-start-2 flex flex-wrap items-center gap-2" role="alert" data-testid="alert-workspace-error">
+      {workspaceError && <div className="shrink-0 border-b border-red-500/30 bg-red-500/5 px-4 py-3 text-xs text-[var(--chat-fg)] md:col-span-2 md:row-start-2 flex flex-wrap items-center gap-2" role="alert" data-testid="alert-workspace-error">
         <span className="flex-1 min-w-[12rem]">{workspaceError.message}</span>
         {workspaceError.editorHref && <Button size="sm" variant="outline" asChild><Link href={workspaceError.editorHref} data-testid="link-back-to-editor">{t("ws.backToEditor")}</Link></Button>}
         {workspaceError.retry && <Button size="sm" variant="outline" onClick={workspaceError.retry} data-testid="button-retry-workspace">{t("ws.retry")}</Button>}
       </div>}
-      <div className="flex shrink-0 border-b border-zinc-800 bg-[#171923] px-2 py-1.5 md:hidden" role="group" aria-label="Workspace view">
-        {(["chat", "preview"] as const).map(view => <button key={view} type="button" aria-pressed={workspaceMobileView === view} onClick={() => setWorkspaceMobileView(view)} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold capitalize ${workspaceMobileView === view ? "bg-amber-200 text-zinc-950" : "text-zinc-400 hover:text-zinc-100"}`}>{view === "chat" ? "Chat" : "Preview"}</button>)}
-        <button type="button" onClick={() => setProjectPanelOpen(true)} className="flex-1 rounded-md px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100" data-testid="button-mobile-files">{projectProposal ? "Review" : "Files"}</button>
-      </div>
+      {showMobileWorkspaceBar && <div className="flex shrink-0 border-b border-[var(--chat-border)] bg-[var(--chat-surface)] px-2 py-1.5 gap-1 md:hidden" role="group" aria-label="Workspace view" data-testid="mobile-workspace-bar">
+        <button type="button" aria-pressed={workspaceMobileView === "chat"} onClick={() => setWorkspaceMobileView("chat")} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold ${workspaceMobileView === "chat" ? "bg-[var(--chat-gold-strong)] text-[var(--chat-gold-fg)]" : "text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]"}`}>Chat</button>
+        {(hasHtmlOutput || previewOpen || activeProjectId !== null) && <button type="button" aria-pressed={workspaceMobileView === "preview"} onClick={() => setWorkspaceMobileView("preview")} className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold ${workspaceMobileView === "preview" ? "bg-[var(--chat-gold-strong)] text-[var(--chat-gold-fg)]" : "text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]"}`}>Preview</button>}
+        <button type="button" onClick={() => setProjectPanelOpen(true)} className="flex-1 rounded-md px-3 py-2 text-xs font-semibold text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]" data-testid="button-mobile-files">{projectProposal ? "Review" : "Files"}</button>
+      </div>}
 
       {/* Messages */}
       <div id="agent-messages" role="region" aria-label="Conversation" ref={scrollRef} onScroll={handleMessagesScroll} className={`agent-scroll relative min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-24 space-y-5 md:col-start-1 md:row-start-3 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`} data-testid="agent-messages">
         {messages.length === 0 && !working && (
-          <NewChatEntry name={user?.firstName} onSuggestion={value => {
-            setInput(value);
-            shellRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
-          }} />
+          <div className="min-h-full flex items-center justify-center py-6">
+            <NewChatEntry name={user?.firstName} onSuggestion={value => {
+              setInput(value);
+              composerRef.current?.focus();
+            }} />
+          </div>
         )}
 
-        {!conversationId && <AgentSearchContext.Provider value={messages.flatMap(m => m.searchActivity ? [m.searchActivity] : [])}>
-          {messages.map(msg => msg.role === "web-search"
-            ? msg.searchActivity && <ChatSearchCard key={msg.id} activity={msg.searchActivity} />
-            : <MessageBlock key={msg.id} msg={msg} previewBlocked={staticControlsBlocked} onPublish={staticControlsBlocked ? undefined : openPublishFor} />)}
-          {working && searchActivity && <ChatSearchCard activity={searchActivity} />}
-          {working && streamingContent && <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={value => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div>}
-        </AgentSearchContext.Provider>}
-        {providerNotice && <p role="status" className="rounded-lg border border-zinc-800/80 bg-zinc-900/50 px-3 py-1.5 text-xs text-zinc-400">{providerNotice}</p>}
-        {conversationId && <ProjectVisualAuditChat
-          key={conversationId}
+        {providerNotice && <p role="status" className="rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 py-1.5 text-xs text-[var(--chat-fg-muted)]">{providerNotice}</p>}
+        {(messages.length > 0 || working || conversationId !== null) && <ProjectVisualAuditChat
           compactTools
+          showProjectTools={hasFilesOrWorkspace}
           conversationId={conversationId}
           onRepair={request => { setProjectAgent(true); setInput(request); }}
           visualAuditConsent={visualAuditConsent}
@@ -1819,13 +1881,23 @@ export default function AgentPage() {
             })),
             ...(working && searchActivity ? [{ id: "live-search", timestamp: Date.now(), node: <ChatSearchCard activity={searchActivity} /> }] : []),
             ...(working && streamingContent ? [{ id: "live-response", timestamp: Date.now() + 1, node: <div data-testid="text-streaming"><AgentStructuredText text={streamingContent} renderText={(value) => <MarkdownText text={value} previewBlocked={staticControlsBlocked} />} /></div> }] : []),
-            ...(requestActivity && requestActivity.status !== "received" ? [{
+            ...(working && !streamingContent ? [{
+              id: "live-thinking",
+              timestamp: Date.now() + 1,
+              node: (
+                <div className="flex items-center gap-2 text-sm text-[var(--chat-gold)]" role="status" data-testid="text-working-status">
+                  <span className="inline-flex h-2 w-2 rounded-full bg-[var(--chat-gold)] animate-pulse" aria-hidden="true" />
+                  <span>{workingStatus || t("chat.working")}</span>
+                </div>
+              ),
+            }] : []),
+            ...(requestActivity && !working && requestActivity.status !== "received" ? [{
               id: `request-status-${requestActivity.status}`,
               timestamp: Date.now() + 2,
               node: (
                 <div className="space-y-2">
                   <ChatRequestActivity status={requestActivity.status} mode={requestActivity.mode} />
-                  {requestActivity.status === "failed" && failedTurn && !working && (
+                  {requestActivity.status === "failed" && failedTurn && (
                     <div
                       role="alert"
                       data-testid="agent-failed-turn-retry"
@@ -1847,18 +1919,10 @@ export default function AgentPage() {
             }] : []),
           ]}
         />}
-        {conversationId && (projectAgent || activeProjectId !== null) && <details className="my-3 min-w-0 rounded-lg border border-zinc-800/80 bg-zinc-950/25">
-          <summary className="cursor-pointer px-3 py-2.5 text-xs font-medium text-zinc-300">Screenshot uploads &amp; run history</summary>
-          <div className="min-w-0 px-2"><ProjectEvidencePanel
-          conversationId={conversationId}
-          onRepair={request => { setProjectAgent(true); setInput(request); }}
-          maxJobTokens={maxJobTokens}
-          onMaxJobTokensChange={setMaxJobTokens}
-        /></div></details>}
         {conversationId && <ProductActionCards owner={owner} conversationId={conversationId} />}
         {projectUsage && (
-          <section aria-label="Project usage" className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 text-xs">
-            <p className="text-zinc-300">
+          <section aria-label="Project usage" className="rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-xs">
+            <p className="text-[var(--chat-fg-muted)]">
               Usage {projectUsage.totalTokens ?? [projectUsage.inputTokens, projectUsage.outputTokens].filter(value => value != null).reduce<number>((sum, value) => sum + (value || 0), 0)} tokens
               {projectUsage.estimatedCost != null || projectUsage.estimatedCostUsd != null || projectUsage.estimatedUsd != null ? ` · estimated ${projectUsage.estimatedCost ?? projectUsage.estimatedCostUsd ?? projectUsage.estimatedUsd}` : ""}
             </p>
@@ -1868,11 +1932,6 @@ export default function AgentPage() {
           <p>{sourceSyncError}</p>
           <Button type="button" size="sm" variant="outline" className="mt-2" disabled={sourceSyncBusy || working} onClick={() => void retrySourceSync()}>{sourceSyncBusy ? "Syncing source…" : "Retry file sync"}</Button>
         </div>}
-        {working && (
-          <div className="text-sm text-violet-400" role="status" data-testid="text-working-status">
-            {workingStatus || t("chat.working")}
-          </div>
-        )}
       </div>
       <div id="workspace-preview-container" role="region" aria-label="Preview" className={`${workspaceMobileView === "preview" ? "flex" : "hidden"} min-h-0 flex-1 ${previewOpen ? "md:flex md:col-start-2 md:row-start-3 md:row-span-4" : "md:hidden"}`}>
         <ProjectWorkspacePreview
@@ -1968,14 +2027,14 @@ export default function AgentPage() {
       )}
 
       {/* Input area */}
-      <div className={`agent-composer relative border-t border-zinc-800/80 bg-zinc-950 px-3 py-3 flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
+      <div className={`agent-composer relative px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
         <div className="pointer-events-none absolute -top-12 right-4 z-20">
           <div className="pointer-events-auto">
             <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
           </div>
         </div>
         <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
-          <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-zinc-950 border-zinc-800 text-zinc-100 overflow-y-auto p-4 pt-12">
+          <SheetContent side="right" aria-describedby={undefined} className="agent-services-sheet w-full sm:w-[440px] bg-[var(--chat-surface)] border-[var(--chat-border)] text-[var(--chat-fg)] overflow-y-auto p-4 pt-12">
             <SheetHeader className="sr-only"><SheetTitle>Connect services (MCP)</SheetTitle></SheetHeader>
             {servicesPanelOpen && <ProductServicesPanel
           owner={owner}
@@ -1986,7 +2045,7 @@ export default function AgentPage() {
           onActiveChange={value => { if (value && (working || projectAgent || isFullstack)) return; setServicesMode(value); if (value) setPendingAttachments([]); }}
           onClose={() => setServicesPanelOpen(false)}
         />}
-            <p className="mt-3 text-xs text-zinc-500">Regular chat keeps working even if services are unavailable. Services mode only turns on when you choose it.</p>
+            <p className="mt-3 text-xs text-[var(--chat-fg-muted)]">Regular chat keeps working even if services are unavailable. Services mode only turns on when you choose it.</p>
           </SheetContent>
         </Sheet>
         <div className="mx-auto w-full max-w-3xl">
@@ -1994,11 +2053,11 @@ export default function AgentPage() {
             <span>Services mode · text only · you approve every action</span>
             <button type="button" onClick={() => setServicesMode(false)} disabled={working} className="shrink-0 underline underline-offset-2 disabled:opacity-50" data-testid="button-exit-services-banner">Exit</button>
           </div>}
-          {projectAgent && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5 text-xs text-amber-200">
+          {projectAgent && <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-[var(--chat-border-strong)] bg-[var(--chat-user-bubble-bg)] px-2.5 py-1.5 text-xs text-[var(--chat-gold)]">
             <span>Project agent · text only · review before saving</span>
-            <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">{isFullstack ? "Open files" : "Turn off"}</button>
+            <button type="button" onClick={toggleProjectAgent} className="shrink-0 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--chat-gold)]">{isFullstack ? "Open files" : "Turn off"}</button>
           </div>}
-          {(activeProjectId !== null || Boolean(latestAssistantHtml())) && messages.length > 0 && !working && (
+          {(activeProjectId !== null || Boolean(latestHtml)) && messages.length > 0 && !working && (
             <WorkspaceQuickChips
               hasWorkspaceFiles={activeProjectId !== null}
               disabled={projectBlocked}
@@ -2007,37 +2066,38 @@ export default function AgentPage() {
               }}
             />
           )}
-          <div className="agent-composer-shell flex flex-col rounded-2xl border border-zinc-700/75 bg-zinc-900/90 focus-within:border-amber-400/75 transition-colors">
+          <div className="agent-composer-shell flex flex-col rounded-2xl border transition-colors">
             <Textarea
+              ref={composerRef}
               disabled={projectBlocked}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.metaKey) { e.preventDefault(); handleSend(); } }}
               placeholder={t("chat.inputPlaceholder")}
               aria-label="Message to Afro AI"
-              className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm text-zinc-100 placeholder:text-zinc-400 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-36"
+              className="block w-full resize-none border-0 bg-transparent px-4 pt-3 pb-2 text-sm text-[var(--chat-fg)] placeholder:text-[var(--chat-fg-muted)] shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 min-h-[44px] max-h-44 overflow-y-auto"
               rows={1}
               data-testid="input-prompt"
             />
 
             <div className="flex items-center justify-between gap-2 px-3 pb-2.5 pt-1 min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent || servicesMode} className="agent-tooltip h-8 shrink-0 rounded-lg px-2.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800/80" data-hint="Attach file" data-testid="button-attach">
+                <Button variant="ghost" size="sm" aria-label={t("chat.attachFile")} title={t("chat.attachFile")} onClick={handleAttachClick} disabled={projectAgent || servicesMode} className="agent-tooltip h-8 shrink-0 rounded-lg px-2.5 text-xs text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)] hover:bg-[var(--chat-surface)]" data-hint="Attach file" data-testid="button-attach">
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline ml-1">Attach</span>
                 </Button>
-                <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Connect services (MCP)" onClick={() => setServicesPanelOpen(v => !v)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs hover:bg-zinc-800/80 ${servicesMode ? "text-teal-300" : "text-zinc-300 hover:text-zinc-100"}`} data-testid="button-services">
+                <Button variant="ghost" size="sm" aria-pressed={servicesMode} aria-expanded={servicesPanelOpen} aria-label="Connect services (MCP)" onClick={() => setServicesPanelOpen(v => !v)} className={`h-8 shrink-0 rounded-lg px-2.5 text-xs hover:bg-[var(--chat-surface)] ${servicesMode ? "text-teal-400" : "text-[var(--chat-fg-muted)] hover:text-[var(--chat-fg)]"}`} data-testid="button-services">
                   <Briefcase className="w-4 h-4" />
                   <span className="hidden sm:inline ml-1">MCP</span>
                 </Button>
               </div>
 
               {working ? (
-                <Button size="icon" aria-label={t("chat.stopGeneration")} title={t("chat.stopGeneration")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950" data-hint="Stop generation" onClick={stopAgent} data-testid="button-stop">
+                <Button size="icon" aria-label={t("chat.stopGeneration")} title={t("chat.stopGeneration")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)]" data-hint="Stop generation" onClick={stopAgent} data-testid="button-stop">
                   <Square className="w-3.5 h-3.5 fill-current" />
                 </Button>
               ) : (
-                <Button size="icon" aria-label={t("chat.sendMessage")} title={t("chat.sendMessage")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 disabled:bg-zinc-800 disabled:text-zinc-400" data-hint="Send message" onClick={handleSend} disabled={projectBlocked || (!input.trim() && pendingAttachments.length === 0)} data-testid="button-send">
+                <Button size="icon" aria-label={t("chat.sendMessage")} title={t("chat.sendMessage")} className="agent-tooltip h-9 w-9 shrink-0 rounded-xl bg-[var(--chat-gold-strong)] hover:bg-[var(--chat-gold-strong-hover)] text-[var(--chat-gold-fg)] disabled:bg-[var(--chat-surface)] disabled:text-[var(--chat-fg-muted)]" data-hint="Send message" onClick={handleSend} disabled={projectBlocked || (!input.trim() && pendingAttachments.length === 0)} data-testid="button-send">
                   <ArrowUp className="w-4 h-4" />
                 </Button>
               )}
@@ -2137,10 +2197,10 @@ function isFullstackPublishIntent(text: string): boolean {
 
 function renderInline(text: string): React.ReactNode {
   return renderSafeInlineMarkdown(text, {
-    strongClassName: "text-zinc-100 font-semibold",
-    codeClassName: "inline px-1 py-0.5 bg-zinc-900 border border-zinc-800 rounded text-[0.8em] font-mono text-violet-300",
-    emClassName: "italic text-zinc-300",
-    linkClassName: "underline underline-offset-2 font-medium text-amber-300 break-all hover:text-amber-200",
+    strongClassName: "text-[var(--chat-fg)] font-semibold",
+    codeClassName: "inline px-1 py-0.5 bg-[var(--chat-code-bg)] border border-[var(--chat-border)] rounded text-[0.8em] font-mono text-[var(--chat-code-fg)]",
+    emClassName: "italic text-[var(--chat-fg-muted)]",
+    linkClassName: "underline underline-offset-2 font-medium text-[var(--chat-gold)] break-all hover:opacity-80",
   });
 }
 
@@ -2156,7 +2216,7 @@ function MarkdownText({ text, className, previewBlocked = false, onPublish }: { 
   }
   const parts = text.split(/(```[\s\S]*?```|```[\s\S]*$)/g);
   return (
-    <div className={className ?? "text-sm text-zinc-200 leading-relaxed space-y-2"}>
+    <div className={className ?? "text-sm text-[var(--chat-fg)] leading-relaxed space-y-2"}>
       {parts.map((part, i) => {
         if (part.startsWith("```")) {
           const complete = part.endsWith("```") && part.length >= 6;
@@ -2180,7 +2240,7 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
   if (msg.role === "user") {
     return (
       <div className="flex flex-col items-end gap-1" data-testid={`message-user-${msg.id}`}>
-        <div className="max-w-[85%] px-3 py-2 rounded-2xl bg-violet-500/15 text-zinc-100 text-sm">
+        <div className="max-w-[85%] px-3.5 py-2.5 rounded-2xl border border-[var(--chat-user-bubble-border)] bg-[var(--chat-user-bubble-bg)] text-[var(--chat-fg)] text-sm">
           {msg.content}
           {msg.attachments && msg.attachments.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2287,26 +2347,26 @@ function ProgressSteps({ step, status, hasStreamed }: { step: number; status: st
                 <div
                   className={`w-7 h-7 rounded-md flex items-center justify-center transition-all duration-300 ${
                     isActive
-                      ? "border border-violet-500/60 bg-violet-500/20 scale-110"
+                      ? "border border-[var(--chat-border-strong)] bg-[var(--chat-user-bubble-bg)] scale-110"
                       : isDone
                       ? "border border-emerald-500/40 bg-emerald-500/10"
-                      : "border border-zinc-800 bg-zinc-900/50"
+                      : "border border-[var(--chat-border)] bg-[var(--chat-surface)]"
                   }`}
                 >
                   <Icon
                     className={`w-3.5 h-3.5 ${
                       isActive
-                        ? "text-violet-300 animate-pulse"
+                        ? "text-[var(--chat-gold)] animate-pulse"
                         : isDone
                         ? "text-emerald-400"
-                        : "text-zinc-600"
+                        : "text-[var(--chat-fg-muted)]"
                     }`}
                   />
                 </div>
                 {i < steps.length - 1 && (
                   <div
                     className={`h-0.5 w-3 rounded-full transition-colors duration-300 ${
-                      isDone ? "bg-emerald-500/50" : "bg-zinc-800"
+                      isDone ? "bg-emerald-500/50" : "bg-[var(--chat-border)]"
                     }`}
                   />
                 )}
@@ -2314,52 +2374,52 @@ function ProgressSteps({ step, status, hasStreamed }: { step: number; status: st
             );
           })}
         </div>
-        <span className="text-sm text-violet-400 font-medium ml-1 flex-1 truncate" data-testid="text-working-status">
+        <span className="text-sm text-[var(--chat-gold)] font-medium ml-1 flex-1 truncate" data-testid="text-working-status">
           {status || t("chat.working")}
         </span>
         {!hasStreamed && (
           <span className="flex gap-0.5">
-            <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: "0ms" }} />
-            <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: "150ms" }} />
-            <span className="w-1 h-1 rounded-full bg-violet-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+            <span className="w-1 h-1 rounded-full bg-[var(--chat-gold)] animate-bounce" style={{ animationDelay: "0ms" }} />
+            <span className="w-1 h-1 rounded-full bg-[var(--chat-gold)] animate-bounce" style={{ animationDelay: "150ms" }} />
+            <span className="w-1 h-1 rounded-full bg-[var(--chat-gold)] animate-bounce" style={{ animationDelay: "300ms" }} />
           </span>
         )}
-        <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`w-4 h-4 text-[var(--chat-fg-muted)] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
-        <div className="ml-1 pl-4 border-l border-zinc-800 space-y-2.5 py-2" data-testid="progress-dropdown">
+        <div className="ml-1 pl-4 border-l border-[var(--chat-border)] space-y-2.5 py-2" data-testid="progress-dropdown">
           {steps.map((s, i) => {
             const Icon = s.icon;
             const isActive = i === step;
             const isDone = i < step;
             const stateLabel = isDone ? t("chat.stateDone") : isActive ? t("chat.stateInProgress") : t("chat.stateWaiting");
-            const stateColor = isDone ? "text-emerald-400" : isActive ? "text-violet-300" : "text-zinc-500";
+            const stateColor = isDone ? "text-emerald-400" : isActive ? "text-[var(--chat-gold)]" : "text-[var(--chat-fg-muted)]";
             return (
               <div key={i} className="flex items-start gap-2.5" data-testid={`progress-item-${i}`}>
                 <div
                   className={`w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5 ${
                     isActive
-                      ? "bg-violet-500/20 border border-violet-500/50"
+                      ? "bg-[var(--chat-user-bubble-bg)] border border-[var(--chat-border-strong)]"
                       : isDone
                       ? "bg-emerald-500/15 border border-emerald-500/40"
-                      : "bg-zinc-900 border border-zinc-800"
+                      : "bg-[var(--chat-surface)] border border-[var(--chat-border)]"
                   }`}
                 >
                   <Icon
                     className={`w-3 h-3 ${
-                      isActive ? "text-violet-300" : isDone ? "text-emerald-400" : "text-zinc-600"
+                      isActive ? "text-[var(--chat-gold)]" : isDone ? "text-emerald-400" : "text-[var(--chat-fg-muted)]"
                     }`}
                   />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className={`text-sm font-medium ${isActive ? "text-zinc-100" : isDone ? "text-zinc-300" : "text-zinc-500"}`}>
+                    <span className={`text-sm font-medium ${isActive ? "text-[var(--chat-fg)]" : isDone ? "text-[var(--chat-fg)]/80" : "text-[var(--chat-fg-muted)]"}`}>
                       {s.label}
                     </span>
                     <span className={`text-[11px] ${stateColor}`}>{stateLabel}</span>
                   </div>
-                  <p className="text-xs text-zinc-500 leading-snug">{s.desc}</p>
+                  <p className="text-xs text-[var(--chat-fg-muted)] leading-snug">{s.desc}</p>
                 </div>
               </div>
             );
@@ -2369,11 +2429,11 @@ function ProgressSteps({ step, status, hasStreamed }: { step: number; status: st
 
       {!hasStreamed && !open && (
         <div className="space-y-1.5 mt-1.5">
-          <div className="h-2 w-full rounded bg-zinc-900 overflow-hidden">
-            <div className="h-full w-1/3 bg-gradient-to-r from-violet-500/40 to-transparent animate-pulse" />
+          <div className="h-2 w-full rounded bg-[var(--chat-surface)] overflow-hidden">
+            <div className="h-full w-1/3 bg-gradient-to-r from-[var(--chat-gold)]/40 to-transparent animate-pulse" />
           </div>
-          <div className="h-2 w-4/5 rounded bg-zinc-900 overflow-hidden">
-            <div className="h-full w-1/4 bg-gradient-to-r from-violet-500/30 to-transparent animate-pulse" style={{ animationDelay: "200ms" }} />
+          <div className="h-2 w-4/5 rounded bg-[var(--chat-surface)] overflow-hidden">
+            <div className="h-full w-1/4 bg-gradient-to-r from-[var(--chat-gold)]/30 to-transparent animate-pulse" style={{ animationDelay: "200ms" }} />
           </div>
         </div>
       )}

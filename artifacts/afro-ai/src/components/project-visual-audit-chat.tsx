@@ -230,25 +230,26 @@ function mergeActivity(previous: Activity[], incoming: Activity[]): Activity[] {
 }
 
 export function ProjectVisualAuditChat({
-  conversationId, onRepair, visualAuditConsent, onVisualAuditConsentChange, messageItems = [], onOpenPreview, liveToolActivity = [], compactTools = false,
+  conversationId, onRepair, visualAuditConsent, onVisualAuditConsentChange, messageItems = [], onOpenPreview, liveToolActivity = [], compactTools = false, showProjectTools = false,
 }: {
-  conversationId: number;
+  conversationId: number | null;
   onRepair: (request: string) => void;
   visualAuditConsent: boolean;
   onVisualAuditConsentChange: (consent: boolean) => void;
   messageItems?: { id: string; timestamp: number; node: ReactNode }[];
   onOpenPreview?: (target: WorkspacePreviewTarget) => void;
   compactTools?: boolean;
+  showProjectTools?: boolean;
   liveToolActivity?: { tool: string; callId: string; status: string; persisted?: boolean; summary?: string; id?: string; jobId?: string; createdAt?: string; paths?: string[] }[];
 }) {
   const queryClient = useQueryClient();
   const [activity, setActivity] = useState<Activity[]>([]);
-  const [activityLoading, setActivityLoading] = useState(true);
+  const [activityLoading, setActivityLoading] = useState(Boolean(conversationId));
   const [olderLoading, setOlderLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
   const [olderError, setOlderError] = useState("");
   const [activityPage, setActivityPage] = useState<ActivityPage | null>(null);
-  const [streamState, setStreamState] = useState("connecting");
+  const [streamState, setStreamState] = useState(conversationId ? "connecting" : "idle");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [captureTarget, setCaptureTarget] = useState<"before" | "after" | null>(null);
   const [reviewTarget, setReviewTarget] = useState<CaptureRun | null>(null);
@@ -257,7 +258,8 @@ export function ProjectVisualAuditChat({
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(true);
-  const conversationIdRef = useRef(conversationId);
+  const conversationIdRef = useRef<number | null>(conversationId);
+  const prevConversationIdRef = useRef<number | null>(conversationId);
   conversationIdRef.current = conversationId;
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [proposalDialogOpen, setProposalDialogOpen] = useState(false);
@@ -270,7 +272,7 @@ export function ProjectVisualAuditChat({
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const audit = useQuery<VisualAuditResponse>({
-    queryKey: auditKey(conversationId),
+    queryKey: auditKey(conversationId ?? 0),
     enabled: !!conversationId,
     queryFn: async () => {
       const response = await fetch(`/api/conversations/${conversationId}/workbench/visual-audit`, { credentials: "include" });
@@ -282,7 +284,7 @@ export function ProjectVisualAuditChat({
     },
   });
   const evidence = useQuery<{ items: Evidence[]; fingerprint?: string }>({
-    queryKey: evidenceKey(conversationId),
+    queryKey: evidenceKey(conversationId ?? 0),
     enabled: !!conversationId,
     queryFn: async () => {
       const response = await fetch(`/api/conversations/${conversationId}/workbench/evidence`, { credentials: "include" });
@@ -317,12 +319,31 @@ export function ProjectVisualAuditChat({
   const currentStatus = (run: CaptureRun) => !fingerprint || run.fingerprint !== fingerprint ? "stale" : run.status;
 
   useEffect(() => {
+    const prev = prevConversationIdRef.current;
+    prevConversationIdRef.current = conversationId;
+    const isSwitchingOrClearing = prev !== null && prev !== conversationId;
+    if (isSwitchingOrClearing) {
+      setSettingsOpen(false);
+      setCaptureTarget(null);
+      setReviewTarget(null);
+      setRepairTarget(null);
+      setProposalDialogOpen(false);
+      setProposalError("");
+      setError("");
+      setFailedImages({});
+      setOpenGroups({});
+    }
     setActivity([]);
     setActivityPage(null);
     setActivityError("");
     setOlderError("");
-    setActivityLoading(true);
     setOlderLoading(false);
+    if (!conversationId) {
+      setActivityLoading(false);
+      setStreamState("idle");
+      return;
+    }
+    setActivityLoading(true);
     setStreamState("connecting");
     let disposed = false;
     const isCurrent = () => !disposed;
@@ -386,7 +407,7 @@ export function ProjectVisualAuditChat({
   }, [conversationId, queryClient]);
 
   const loadOlderActivity = async () => {
-    if (!activityPage?.nextBefore || olderLoading) return;
+    if (!conversationId || !activityPage?.nextBefore || olderLoading) return;
     setOlderLoading(true);
     setOlderError("");
     try {
@@ -547,25 +568,32 @@ export function ProjectVisualAuditChat({
   const evidenceImage = (item: Evidence) => `/api/conversations/${conversationId}/workbench/evidence/${encodeURIComponent(item.id)}/image`;
 
   const ToolsContainer = compactTools ? "details" : "div";
-  return <section aria-label="Conversation and visual tools" className="my-2 min-w-0 text-zinc-100">
-    <ToolsContainer className={compactTools ? "mb-3 rounded-lg border border-zinc-800/60 px-3" : undefined} data-testid={compactTools ? "project-tools-disclosure" : undefined}>
-      {compactTools && <summary className="cursor-pointer py-2.5 text-xs text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400">Project tools</summary>}
-    <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+  const shouldRenderCompactTools = Boolean(
+    conversationId && (showProjectTools || activity.length > 0 || runs.length > 0 || uniqueEvidence.length > 0 || liveToolActivity.length > 0 || settingsOpen),
+  );
+  const toolsBlock = (!compactTools || shouldRenderCompactTools) ? (
+    <ToolsContainer className={compactTools ? "mt-4 rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3" : undefined} data-testid={compactTools ? "project-tools-disclosure" : undefined}>
+      {compactTools && <summary className="cursor-pointer py-2.5 text-xs text-[var(--chat-fg-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--chat-gold)]">Project tools</summary>}
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--chat-border)] pb-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className={`h-2 w-2 shrink-0 rounded-full ${streamState === "connected" ? "bg-emerald-400" : streamState === "connecting" ? "bg-amber-300" : "bg-zinc-500"}`} />
-        <span className="truncate text-xs text-zinc-400">Saved project activity · {streamState}</span>
+        <span className="truncate text-xs text-[var(--chat-fg-muted)]">Saved project activity · {streamState}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <Button type="button" size="sm" variant="outline" className="h-8 border-zinc-700 bg-zinc-900/50 px-2.5 text-xs text-zinc-200 hover:bg-zinc-800" onClick={() => { setProposalError(""); setProposalDialogOpen(true); }}>
+        <Button type="button" size="sm" variant="outline" className="h-8 border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] px-2.5 text-xs text-[var(--chat-fg)] hover:border-[var(--chat-border-strong)]" onClick={() => { setProposalError(""); setProposalDialogOpen(true); }}>
           <Plus className="mr-1.5 h-3.5 w-3.5" />Save design proposal
         </Button>
-        <Button type="button" size="sm" variant="outline" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="h-8 border-zinc-700 bg-zinc-900/50 px-2.5 text-xs text-zinc-200 hover:bg-zinc-800">
-          <Camera className="mr-1.5 h-3.5 w-3.5 text-amber-200" />Visual tools
+        <Button type="button" size="sm" variant="outline" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(value => !value)} className="h-8 border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] px-2.5 text-xs text-[var(--chat-fg)] hover:border-[var(--chat-border-strong)]">
+          <Camera className="mr-1.5 h-3.5 w-3.5 text-[var(--chat-gold)]" />Visual tools
           <ChevronDown className={`ml-1.5 h-3.5 w-3.5 transition-transform ${settingsOpen ? "rotate-180" : ""}`} />
         </Button>
       </div>
     </header>
     </ToolsContainer>
+  ) : null;
+
+  return <section aria-label="Conversation and visual tools" className="min-w-0 text-[var(--chat-fg)]">
+    {!compactTools && toolsBlock}
 
     {(runs.some(run => run.status === "captured" && run.evidenceIds.length > 0) || uniqueEvidence.length > 0) && <section aria-label="Saved visual artifacts" className="mb-4">
       <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500"><ImageIcon className="h-3.5 w-3.5" />Saved visuals</div>
@@ -605,10 +633,10 @@ export function ProjectVisualAuditChat({
       </div>
     </section>}
 
-    <ol className="space-y-3" aria-label="Chronological conversation and project activity">
+    <ol className="space-y-4" aria-label="Chronological conversation and project activity">
       {timeline.map(entry => entry.kind === "message"
-        ? <li key={`message-${entry.key}`} className="min-w-0 py-1">
-          <div className="min-w-0 text-sm text-zinc-200">{entry.item.node}</div>
+        ? <li key={`message-${entry.key}`} className="min-w-0 py-0.5">
+          <div className="min-w-0 text-sm text-[var(--chat-fg)]">{entry.item.node}</div>
         </li>
         : entry.kind === "proposal" ? <li key={`proposal-${entry.key}`} className="min-w-0 py-1">
           {(() => {
@@ -680,10 +708,11 @@ export function ProjectVisualAuditChat({
           })()}
         </li>)}
     </ol>
-    {activityLoading && activity.length === 0 && <div role="status" aria-label="Loading saved activity" className="mt-3 space-y-2">
+    {activityLoading && activity.length === 0 && messageItems.length === 0 && <div role="status" aria-label="Loading saved activity" className="mt-3 space-y-2">
       <div className="h-9 animate-pulse rounded-md bg-zinc-800/50" /><div className="h-9 animate-pulse rounded-md bg-zinc-800/50" />
     </div>}
-    {!activityLoading && !activityError && activity.length === 0 && messageItems.length === 0 && <p className="mt-3 rounded-md border border-dashed border-zinc-700 p-4 text-center text-xs text-zinc-500">Your project conversation will appear here.</p>}
+    {!activityLoading && !activityError && activity.length === 0 && messageItems.length === 0 && <p className="mt-3 rounded-md border border-dashed border-[var(--chat-border)] p-4 text-center text-xs text-[var(--chat-fg-muted)]">Your project conversation will appear here.</p>}
+    {compactTools && toolsBlock}
     {activityError && <div role="alert" className="mt-3 rounded-md border border-amber-900/60 bg-amber-950/20 p-3 text-xs text-amber-100">
       <p>Saved activity could not be loaded. {activityError}</p>
       <Button size="sm" variant="outline" className="mt-2 h-8 border-amber-900 text-amber-100" onClick={() => {
