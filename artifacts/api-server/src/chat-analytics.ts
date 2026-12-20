@@ -123,6 +123,8 @@ export interface AnalyticsRowLike {
 export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: string) {
   const counts: Record<string, number> = {};
   const models: Record<string, number> = {};
+  const skills: Record<string, { activations: number; up: number; down: number }> = {};
+  const conversationSkills = new Map<number, string[]>();
   const uniqueUsers = new Set<string>();
   const kbMisses: Array<{ prompt: string; conversationId: number; ts: string }> = [];
   const downVoteReasons: Array<{ reason: string; conversationId: number; ts: string }> = [];
@@ -142,14 +144,32 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
     if (row.kind === "completed" || row.kind === "project_agent_completed" || row.kind === "project_mode_completed") {
       completedTurns++;
       if (row.metadata && row.metadata.versionSaved === true) versionSavedTurns++;
+      const activeSkills = Array.isArray(row.metadata?.activeSkills)
+        ? (row.metadata.activeSkills as unknown[]).filter((s): s is string => typeof s === "string" && s.length > 0)
+        : [];
+      if (activeSkills.length > 0) {
+        conversationSkills.set(row.conversationId, activeSkills);
+        for (const name of activeSkills) {
+          if (!skills[name]) skills[name] = { activations: 0, up: 0, down: 0 };
+          skills[name].activations++;
+        }
+      }
     } else if (row.kind === "provider_error" || row.kind === "project_edit_failed") {
       errorTurns++;
     } else if (row.kind === "quota_or_budget_blocked") {
       quotaBlockedTurns++;
     } else if (row.kind === "user_feedback_up") {
       feedbackUp++;
+      for (const name of conversationSkills.get(row.conversationId) || []) {
+        if (!skills[name]) skills[name] = { activations: 0, up: 0, down: 0 };
+        skills[name].up++;
+      }
     } else if (row.kind === "user_feedback_down") {
       feedbackDown++;
+      for (const name of conversationSkills.get(row.conversationId) || []) {
+        if (!skills[name]) skills[name] = { activations: 0, up: 0, down: 0 };
+        skills[name].down++;
+      }
       if (row.detail && downVoteReasons.length < 30) {
         downVoteReasons.push({
           reason: row.detail,
@@ -176,6 +196,7 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
     activeUsers: uniqueUsers.size,
     counts,
     models,
+    skills,
     rates: {
       errorRate: roundRate(errorTurns, totalAttempts),
       quotaBlockRate: roundRate(quotaBlockedTurns, totalAttempts),

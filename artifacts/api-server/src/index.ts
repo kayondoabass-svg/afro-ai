@@ -520,6 +520,14 @@ httpServer.listen(
     console.error("[scheduler] Monthly chat digest failed to start:", e);
   }
 
+  // Warm Afro AI Agent Skills catalog (logs startup warning if 0 skills load)
+  try {
+    const { warmAgentSkillsCatalog } = await import("./agent-skills");
+    warmAgentSkillsCatalog();
+  } catch (e) {
+    console.error("[agent-skills] Failed to warm skills catalog:", e);
+  }
+
   // Sentry's Express error handler must come BEFORE our custom one so unhandled
   // exceptions flowing through Express middleware are captured automatically.
   // No-op if Sentry was not initialised (no DSN).

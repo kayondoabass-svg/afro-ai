@@ -75,6 +75,7 @@ async function buildAll() {
 
   // Bundle modular Agent Skills (.md playbooks + references) alongside dist/index.cjs
   await cp("artifacts/api-server/src/skills", "dist/skills", { recursive: true });
+  await cp(".agents/skills", "dist/agent-skills", { recursive: true });
 }
 
 buildAll().catch((err) => {

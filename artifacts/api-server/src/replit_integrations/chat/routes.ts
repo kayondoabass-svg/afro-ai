@@ -2355,6 +2355,28 @@ export function registerChatRoutes(app: Express): void {
           return;
         }
       }
+      // === Modular Afro AI Agent Skills (strictly intent-gated, invisible on customer turns) ===
+      // Injected BEFORE untrusted workspace/RAG content so pinned platform limits & security rules stay last.
+      let activeSkillNames: string[] = [];
+      if (!isFounderRequest) {
+        try {
+          const { listAgentSkillsWithPolicies, selectSkillsForTurn } = await import("../../agent-skills");
+          const catalog = await listAgentSkillsWithPolicies();
+          const selected = selectSkillsForTurn({
+            intent: routedIntent.intent,
+            prompt: userContent,
+            catalog,
+            plan: userProfile.plan || "starter",
+          });
+          if (selected.promptBlock) {
+            contextPrompt += selected.promptBlock;
+            activeSkillNames = selected.names;
+          }
+        } catch (skillErr) {
+          console.error("[agent-skills] Skill selection failed:", skillErr);
+        }
+      }
+
       if (workspaceContext.systemPrompt) {
         contextPrompt += `\n\n=== ACTIVE WORKSPACE FILES ===\n${workspaceContext.systemPrompt}\n=== END ACTIVE WORKSPACE FILES ===`;
       }
@@ -2738,6 +2760,7 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           intent: routedIntent.intent,
           intentConfidence: routedIntent.confidence,
           intentSource: routedIntent.source,
+          activeSkills: activeSkillNames,
         },
       });
 
@@ -2904,6 +2927,74 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
     } catch (error) {
       console.error("Error sending founder chat analytics report:", error);
       res.status(500).json({ error: "Could not send monthly chat report" });
+    }
+  });
+
+  app.get("/api/admin/agent-skills", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const claimEmail = String((req as any).user?.claims?.email || "").toLowerCase();
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      if (!userId || !isFounderEmail(claimEmail)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const [dbUser] = await db.select().from(users).where(eq(users.id, userId));
+      if (!dbUser || !isFounderEmail(String(dbUser.email || "").toLowerCase())) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const { listAgentSkillsWithPolicies } = await import("../../agent-skills");
+      const skills = await listAgentSkillsWithPolicies();
+      res.json({
+        count: skills.length,
+        skills: skills.map((s) => ({
+          name: s.name,
+          description: s.description,
+          defaultPolicy: s.defaultPolicy,
+          policy: s.policy,
+          isOverridden: s.isOverridden,
+          updatedAt: s.updatedAt,
+        })),
+      });
+    } catch (error) {
+      console.error("Error listing agent skills:", error);
+      res.status(500).json({ error: "Could not load agent skills" });
+    }
+  });
+
+  app.post("/api/admin/agent-skills/:name", isAuthenticated, async (req: Request, res: Response) => {
+    try {
+      const claimEmail = String((req as any).user?.claims?.email || "").toLowerCase();
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.claims?.id;
+      if (!userId || !isFounderEmail(claimEmail)) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const [dbUser] = await db.select().from(users).where(eq(users.id, userId));
+      if (!dbUser || !isFounderEmail(String(dbUser.email || "").toLowerCase())) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const skillName = String(req.params.name || "").trim();
+      const policy = req.body?.policy;
+      const { isValidSkillPolicy, setSkillPolicyOverride } = await import("../../agent-skills");
+      if (!skillName || !isValidSkillPolicy(policy)) {
+        return res.status(400).json({ error: "policy must be required, available, or disabled" });
+      }
+      const updated = await setSkillPolicyOverride(skillName, policy, String(dbUser.email || userId));
+      if (!updated) {
+        return res.status(404).json({ error: "Skill not found" });
+      }
+      res.json({
+        ok: true,
+        skill: {
+          name: updated.name,
+          description: updated.description,
+          defaultPolicy: updated.defaultPolicy,
+          policy: updated.policy,
+          isOverridden: updated.isOverridden,
+          updatedAt: updated.updatedAt,
+        },
+      });
+    } catch (error) {
+      console.error("Error updating agent skill policy:", error);
+      res.status(500).json({ error: "Could not update skill policy" });
     }
   });
 }

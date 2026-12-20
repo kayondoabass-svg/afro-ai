@@ -16,11 +16,21 @@ import {
   HelpCircle,
   Mail,
   Send,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   TrendingUp,
   Users,
 } from "lucide-react";
+
+interface AgentSkillItem {
+  name: string;
+  description: string;
+  defaultPolicy: "required" | "available" | "disabled";
+  policy: "required" | "available" | "disabled";
+  isOverridden: boolean;
+  updatedAt: string | null;
+}
 
 interface ChatAnalyticsReport {
   month: string;
@@ -28,6 +38,7 @@ interface ChatAnalyticsReport {
   activeUsers: number;
   counts: Record<string, number>;
   models: Record<string, number>;
+  skills?: Record<string, { activations: number; up: number; down: number }>;
   rates: {
     errorRate: number;
     quotaBlockRate: number;
@@ -100,6 +111,36 @@ export default function FounderChatReviewsPage() {
         description: err?.message || "Please try again.",
         variant: "destructive",
       });
+    },
+  });
+
+  const { data: skillsData, refetch: refetchSkills } = useQuery<{ count: number; skills: AgentSkillItem[] }>({
+    queryKey: ["/api/admin/agent-skills"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/agent-skills", { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+  });
+
+  const updateSkillPolicy = useMutation({
+    mutationFn: async ({ name, policy }: { name: string; policy: "required" | "available" | "disabled" }) => {
+      const res = await fetch(`/api/admin/agent-skills/${encodeURIComponent(name)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ policy }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not update skill policy.");
+      return body;
+    },
+    onSuccess: (_res, vars) => {
+      toast({ title: "Skill policy updated", description: `${vars.name} is now ${vars.policy}.` });
+      void refetchSkills();
+    },
+    onError: (err: any) => {
+      toast({ title: "Update failed", description: err?.message || "Try again.", variant: "destructive" });
     },
   });
 
@@ -331,6 +372,71 @@ export default function FounderChatReviewsPage() {
                     </Badge>
                   ))}
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Afro AI Agent Skills Policy & Impact (Founder-only) */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  Afro AI Agent Skills ({skillsData?.count ?? 0} loaded)
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  Applied silently on builder, document, and video turns
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {!skillsData?.skills?.length ? (
+                <p className="text-sm text-muted-foreground py-3 text-center">No agent skills loaded.</p>
+              ) : (
+                skillsData.skills.map((skill) => {
+                  const stats = data.skills?.[skill.name];
+                  return (
+                    <div
+                      key={skill.name}
+                      className="rounded-lg border border-border/70 bg-muted/15 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      data-testid={`skill-row-${skill.name}`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-semibold">{skill.name}</span>
+                          {stats ? (
+                            <Badge variant="outline" className="text-[11px]">
+                              {stats.activations} run{stats.activations === 1 ? "" : "s"} · {stats.up} liked · {stats.down} disliked
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-[11px]">0 runs in {month}</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-2">{skill.description}</p>
+                      </div>
+                      <div className="inline-flex rounded-md border bg-background p-0.5 shrink-0">
+                        {(["required", "available", "disabled"] as const).map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            disabled={updateSkillPolicy.isPending}
+                            onClick={() => {
+                              if (skill.policy !== p) updateSkillPolicy.mutate({ name: skill.name, policy: p });
+                            }}
+                            className={`px-2.5 py-1 text-xs rounded capitalize transition-colors ${
+                              skill.policy === p
+                                ? "bg-primary text-primary-foreground font-medium"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                            data-testid={`skill-policy-${skill.name}-${p}`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </CardContent>
           </Card>
