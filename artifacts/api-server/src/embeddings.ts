@@ -142,13 +142,71 @@ export async function embedBatchWithModel(
   return { vectors, model: tag };
 }
 
-/** Embed a single text with a shorter default timeout so live chat turns never hang. */
+const QUERY_EMBED_CACHE_MAX = 384;
+const QUERY_EMBED_CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
+
+interface QueryEmbedCacheEntry {
+  vector: number[];
+  model: string;
+  expiresAt: number;
+}
+
+const queryEmbedCache = new Map<string, QueryEmbedCacheEntry>();
+
+export function normalizeEmbeddingQuery(text: string): string {
+  return (text || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function clearQueryEmbeddingCache(): void {
+  queryEmbedCache.clear();
+}
+
+export function getQueryEmbeddingCacheStats(): { size: number; maxEntries: number; ttlMs: number } {
+  return { size: queryEmbedCache.size, maxEntries: QUERY_EMBED_CACHE_MAX, ttlMs: QUERY_EMBED_CACHE_TTL_MS };
+}
+
+/** Embed a single text with a shorter default timeout + bounded LRU/TTL query cache. */
 export async function embedTextWithModel(
   text: string,
-  opts?: { timeoutMs?: number },
-): Promise<{ vector: number[]; model: string }> {
+  opts?: { timeoutMs?: number; bypassCache?: boolean; nowMs?: number },
+): Promise<{ vector: number[]; model: string; cached?: boolean }> {
+  const modelKey = activeEmbeddingModel();
+  const normalized = normalizeEmbeddingQuery(text);
+  const now = opts?.nowMs ?? Date.now();
+  const cacheKey = modelKey && normalized ? `${modelKey}\0${normalized}` : "";
+
+  if (!opts?.bypassCache && cacheKey) {
+    const hit = queryEmbedCache.get(cacheKey);
+    if (hit) {
+      if (hit.expiresAt > now) {
+        // Refresh LRU recency
+        queryEmbedCache.delete(cacheKey);
+        queryEmbedCache.set(cacheKey, hit);
+        return { vector: [...hit.vector], model: hit.model, cached: true };
+      }
+      queryEmbedCache.delete(cacheKey);
+    }
+  }
+
   const { vectors, model } = await embedBatchWithModel([text], { timeoutMs: opts?.timeoutMs ?? 8_000 });
-  return { vector: vectors[0], model };
+  const vector = vectors[0];
+
+  if (!opts?.bypassCache && normalized && model && Array.isArray(vector) && vector.length > 0) {
+    const resolvedKey = `${model}\0${normalized}`;
+    if (queryEmbedCache.has(resolvedKey)) {
+      queryEmbedCache.delete(resolvedKey);
+    } else if (queryEmbedCache.size >= QUERY_EMBED_CACHE_MAX) {
+      const oldestKey = queryEmbedCache.keys().next().value;
+      if (oldestKey !== undefined) queryEmbedCache.delete(oldestKey);
+    }
+    queryEmbedCache.set(resolvedKey, {
+      vector: [...vector],
+      model,
+      expiresAt: now + QUERY_EMBED_CACHE_TTL_MS,
+    });
+  }
+
+  return { vector, model, cached: false };
 }
 
 /** Backwards-compatible wrappers */

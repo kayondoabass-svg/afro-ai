@@ -124,7 +124,9 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
   const counts: Record<string, number> = {};
   const models: Record<string, number> = {};
   const skills: Record<string, { activations: number; up: number; down: number }> = {};
+  const promptVersions: Record<string, { runs: number; up: number; down: number; trimmedTurns: number }> = {};
   const conversationSkills = new Map<number, string[]>();
+  const conversationPromptVersion = new Map<number, string>();
   const uniqueUsers = new Set<string>();
   const kbMisses: Array<{ prompt: string; conversationId: number; ts: string }> = [];
   const downVoteReasons: Array<{ reason: string; conversationId: number; ts: string }> = [];
@@ -154,6 +156,14 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
           skills[name].activations++;
         }
       }
+      const pv = typeof row.metadata?.promptVersion === "string" ? row.metadata.promptVersion : "";
+      if (pv) {
+        conversationPromptVersion.set(row.conversationId, pv);
+        if (!promptVersions[pv]) promptVersions[pv] = { runs: 0, up: 0, down: 0, trimmedTurns: 0 };
+        promptVersions[pv].runs++;
+        const tt = Number(row.metadata?.trimmedTurns);
+        if (Number.isFinite(tt) && tt > 0) promptVersions[pv].trimmedTurns += tt;
+      }
     } else if (row.kind === "provider_error" || row.kind === "project_edit_failed") {
       errorTurns++;
     } else if (row.kind === "quota_or_budget_blocked") {
@@ -164,12 +174,16 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
         if (!skills[name]) skills[name] = { activations: 0, up: 0, down: 0 };
         skills[name].up++;
       }
+      const pvUp = conversationPromptVersion.get(row.conversationId);
+      if (pvUp && promptVersions[pvUp]) promptVersions[pvUp].up++;
     } else if (row.kind === "user_feedback_down") {
       feedbackDown++;
       for (const name of conversationSkills.get(row.conversationId) || []) {
         if (!skills[name]) skills[name] = { activations: 0, up: 0, down: 0 };
         skills[name].down++;
       }
+      const pvDown = conversationPromptVersion.get(row.conversationId);
+      if (pvDown && promptVersions[pvDown]) promptVersions[pvDown].down++;
       if (row.detail && downVoteReasons.length < 30) {
         downVoteReasons.push({
           reason: row.detail,
@@ -197,6 +211,7 @@ export function summarizeMonthlyChatAnalytics(rows: AnalyticsRowLike[], month: s
     counts,
     models,
     skills,
+    promptVersions,
     rates: {
       errorRate: roundRate(errorTurns, totalAttempts),
       quotaBlockRate: roundRate(quotaBlockedTurns, totalAttempts),

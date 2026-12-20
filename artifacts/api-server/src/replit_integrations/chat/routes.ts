@@ -2537,6 +2537,12 @@ You are now in EDITOR MODE. Your workflow:
         role: "system" as const,
         content: contextPrompt,
       };
+      const { resolvePromptVersion, getIntentFewShotBlock, trimConversationHistoryForBudget } = await import("../../chat-prompt-budget");
+      const promptVersion = resolvePromptVersion(isFounderRequest, routedIntent.intent);
+      const fewShotBlock = !isFounderRequest ? getIntentFewShotBlock(routedIntent.intent) : "";
+      if (fewShotBlock) {
+        systemMessage.content += fewShotBlock;
+      }
 
       const buildTurn = isBuilderIntent
         ? currentBuildTurn(userContent, Boolean(customerProjectName || lastGeneratedCode))
@@ -2560,6 +2566,17 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
         const activity = await recordChatExecutionActivity(userId, conversationId, requestBudget!.id, tool, status, title, paths);
         if (!res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify({ type: "project-tool", ...activity, summary: activity.message || activity.title })}\n\n`);
       };
+      let trimmedTurns = 0;
+      if (!founderAccess && !isFounderRequest && modelChatMessages.length > 1) {
+        const trimRes = trimConversationHistoryForBudget({
+          systemContent: systemMessage.content,
+          history: modelChatMessages,
+          maxBudgetTokens: chatTokenBudget(req.body.maxJobTokens),
+          reservedOutputTokens: Math.min(maxTokens, 1024),
+        });
+        modelChatMessages = trimRes.messages;
+        trimmedTurns = trimRes.trimmedTurns;
+      }
       emitStatus("Drafting reply...");
       const streamResult = await completeWithAutomaticSearch({
         messages: [systemMessage, ...modelChatMessages],
@@ -2761,6 +2778,8 @@ Use each asset's path in img src or CSS url(). Include stock attribution. Images
           intentConfidence: routedIntent.confidence,
           intentSource: routedIntent.source,
           activeSkills: activeSkillNames,
+          promptVersion,
+          trimmedTurns,
         },
       });
 
