@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { getEmbeddingModelDefaults } from "./config/models";
 
 /**
  * Embeddings service for semantic RAG.
@@ -11,16 +12,15 @@ import OpenAI from "openai";
 type Provider = "gemini" | "openai";
 
 function geminiEmbedModel(): string {
-  return (process.env.GEMINI_EMBED_MODEL || "gemini-embedding-2").trim();
+  return getEmbeddingModelDefaults().geminiModel;
 }
 
 function openaiEmbedModel(): string {
-  return (process.env.OPENAI_EMBED_MODEL || "text-embedding-3-small").trim();
+  return getEmbeddingModelDefaults().openaiModel;
 }
 
 function embedDimensions(): number | undefined {
-  const raw = Number(process.env.EMBED_DIMENSIONS);
-  return Number.isSafeInteger(raw) && raw > 0 ? raw : undefined;
+  return getEmbeddingModelDefaults().dimensions;
 }
 
 function isUsableKey(key: string | undefined): key is string {

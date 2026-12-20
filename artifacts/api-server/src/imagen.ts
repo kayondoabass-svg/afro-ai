@@ -1,6 +1,6 @@
 import OpenAI from "openai";
+import { getImageModelConfig } from "./config/models";
 
-const IMAGEN_MODEL = "imagen-3.0-generate-002";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta";
 
 export interface ImagenResult {
@@ -23,7 +23,8 @@ export async function generateImageWithImagen(
   const apiKey = key();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
-  const url = `${ENDPOINT}/models/${IMAGEN_MODEL}:predict?key=${encodeURIComponent(apiKey)}`;
+  const model = getImageModelConfig().primary;
+  const url = `${ENDPOINT}/models/${model}:predict?key=${encodeURIComponent(apiKey)}`;
   const body = {
     instances: [{ prompt }],
     parameters: {
@@ -68,7 +69,7 @@ export async function generateImageWithOpenAIFallback(
   if (!apiKey) throw new Error("No OpenAI key configured for image fallback.");
   const client = new OpenAI({ apiKey, maxRetries: 0 });
   const response = await client.images.generate({
-    model: "gpt-image-1",
+    model: getImageModelConfig().openaiFallback,
     prompt,
     n: 1,
     size,

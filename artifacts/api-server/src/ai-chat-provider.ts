@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { enterBoundedProvider, recordBoundedProviderFailure, recordBoundedProviderSuccess } from "./provider-availability";
+import { GEMINI_CHAT_MODELS_BY_TIER, MAX_OUTPUT_TOKENS_BY_TIER_CONFIG } from "./config/models";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -34,24 +35,11 @@ export interface ChatCompleteOptions {
   noAmbiguousRetry?: boolean;
 }
 
-// Gemini model selection per plan. Free tier uses the cheapest model so a
-// runaway free user can't burn $50 of credits in an afternoon. Business gets
-// the flagship model for code-generation quality.
-const GEMINI_MODEL_BY_TIER: Record<UserTier, string> = {
-  starter:  "gemini-2.5-flash-lite", // ~$0.10 / 1M input — cheapest current model
-  pro:      "gemini-2.5-flash",      // ~$0.30 / 1M input
-  business: "gemini-2.5-pro",        // ~$1.25 / 1M input — best quality
-  payg:     "gemini-2.5-pro",        // PAYG users metered per token, give them best
-};
+// Gemini model selection per plan — centralized in config/models.ts.
+const GEMINI_MODEL_BY_TIER: Record<UserTier, string> = GEMINI_CHAT_MODELS_BY_TIER;
 
-// Hard ceiling on output tokens per reply, by tier. Stops a single chat from
-// producing a 50,000-token response that costs more than the user's plan.
-export const MAX_OUTPUT_TOKENS_BY_TIER: Record<UserTier, number> = {
-  starter:  8_000,   // raised from 2k — 2k truncates HTML code-gen mid-build
-  pro:      16_000,  // raised from 8k for the same reason on bigger pages
-  business: 32_000,
-  payg:     64_000,
-};
+// Hard ceiling on output tokens per reply, by tier — centralized in config/models.ts.
+export const MAX_OUTPUT_TOKENS_BY_TIER: Record<UserTier, number> = MAX_OUTPUT_TOKENS_BY_TIER_CONFIG;
 
 export function geminiModelForTier(tier?: UserTier): string {
   return GEMINI_MODEL_BY_TIER[tier || "starter"];

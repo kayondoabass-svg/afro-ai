@@ -528,6 +528,14 @@ httpServer.listen(
     console.error("[agent-skills] Failed to warm skills catalog:", e);
   }
 
+  // Log resolved active AI model IDs once at startup (flags any retired env overrides)
+  try {
+    const { logResolvedModelRegistry } = await import("./config/models");
+    logResolvedModelRegistry();
+  } catch (e) {
+    console.error("[models] Failed to log model registry:", e);
+  }
+
   // Sentry's Express error handler must come BEFORE our custom one so unhandled
   // exceptions flowing through Express middleware are captured automatically.
   // No-op if Sentry was not initialised (no DSN).

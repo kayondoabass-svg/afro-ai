@@ -6,7 +6,8 @@
 // duration at 5 seconds and gate the route to BUSINESS plan + above
 // (see server/replit_integrations/quota.ts DAILY_REQUEST_LIMITS.video).
 
-const VEO_MODEL = "veo-2.0-generate-001";
+import { getVideoModelConfig } from "./config/models";
+
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_DURATION_SECONDS = 5;
 const POLL_INTERVAL_MS = 5_000;
@@ -27,7 +28,8 @@ export function isVeoAvailable(): boolean {
 }
 
 async function startGeneration(prompt: string, durationSeconds: number, apiKey: string, signal?: AbortSignal): Promise<string> {
-  const url = `${ENDPOINT}/models/${VEO_MODEL}:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
+  const model = getVideoModelConfig().primary;
+  const url = `${ENDPOINT}/models/${model}:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
   const body = {
     instances: [{ prompt }],
     parameters: {
