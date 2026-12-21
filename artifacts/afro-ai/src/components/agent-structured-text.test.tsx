@@ -16,8 +16,8 @@ describe("agent structured response", () => {
   it("does not alter markup in fenced code or an incomplete streamed plan", () => {
     const content = '```html\n<style>body::before { content: "[BUILD PLAN]"; }</style>\n```\n[BUILD PLAN]\nBuilding: Home';
     const chunks = splitAgentText(content);
-    expect(chunks).toHaveLength(3);
+    expect(chunks).toHaveLength(2);
     expect(chunks[0].content).toContain('"[BUILD PLAN]"');
-    expect(chunks[2]).toEqual({ type: "plan", content: "Building: Home" });
+    expect(chunks[1]).toEqual({ type: "plan", content: "Building: Home" });
   });
 });
