@@ -66,8 +66,8 @@ async function main() {
     const hasOpenAiKey = Boolean(process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY);
     record(
       "media-config",
-      isImagenAvailable() && isVeoAvailable(),
-      `imagen=${isImagenAvailable() ? "configured" : "missing"}, veo=${isVeoAvailable() ? "configured" : "missing"}, audio=${hasOpenAiKey ? "configured" : "missing"}`,
+      isImagenAvailable() && hasOpenAiKey,
+      `imagen=${isImagenAvailable() ? "configured" : "missing"}, veo=${isVeoAvailable() ? "configured" : "temporarily-unavailable"}, audio=${hasOpenAiKey ? "configured" : "missing"}`,
     );
 
     // 4. Live intent routing check

@@ -24,11 +24,16 @@ function key(): string | undefined {
 }
 
 export function isVeoAvailable(): boolean {
-  return Boolean(key());
+  return Boolean(key() && getVideoModelConfig().available);
 }
 
 async function startGeneration(prompt: string, durationSeconds: number, apiKey: string, signal?: AbortSignal): Promise<string> {
-  const model = getVideoModelConfig().primary;
+  const { primary: model, available } = getVideoModelConfig();
+  if (!available) {
+    const err: any = new Error("AI video generation is temporarily unavailable while the video provider model is being upgraded.");
+    err.status = 503;
+    throw err;
+  }
   const url = `${ENDPOINT}/models/${model}:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
   const body = {
     instances: [{ prompt }],

@@ -59,5 +59,25 @@ describe("config/models central AI model registry", () => {
     });
     expect(getImageModelConfig().primary).toBe("imagen-3.0-generate-002");
     expect(getVideoModelConfig().primary).toBe("veo-2.0-generate-001");
+    expect(getVideoModelConfig().available).toBe(false);
+  });
+
+  it("Task #190: uses active replacements by default and flags retired gpt-4.1-nano, gpt-image-1, imagen-3, and veo-2", () => {
+    delete process.env.IMAGEN_MODEL;
+    delete process.env.OPENAI_IMAGE_MODEL;
+    delete process.env.VEO_MODEL;
+
+    const img = getImageModelConfig();
+    expect(img.primary).toBe("gemini-2.5-flash-image");
+    expect(img.openaiFallback).toBe("gpt-image-2");
+    expect(img.apiMode).toBe("generateContent");
+
+    const vid = getVideoModelConfig();
+    expect(vid.available).toBe(false);
+
+    expect(checkRetiredModel("gpt-4.1-nano")?.replacement).toBe("gpt-5.4-nano");
+    expect(checkRetiredModel("gpt-image-1")?.replacement).toBe("gpt-image-2");
+    expect(checkRetiredModel("imagen-3.0-generate-002")?.replacement).toBe("gemini-2.5-flash-image");
+    expect(checkRetiredModel("veo-2.0-generate-001")).toBeTruthy();
   });
 });

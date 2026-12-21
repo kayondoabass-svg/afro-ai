@@ -105,7 +105,7 @@ function getModelForPlan(plan: UserPlan): { model: string; maxTokens: number } {
       return { model: "gpt-4.1-mini", maxTokens: 32000 };
     case "starter":
     default:
-      return { model: "gpt-4.1-nano", maxTokens: 16000 };
+      return { model: "gpt-5.4-nano", maxTokens: 16000 };
   }
 }
 

@@ -27,10 +27,25 @@ export const RETIRED_MODEL_IDS: Record<string, RetiredModelNotice> = {
     replacement: "gemini-2.5-flash-lite",
     note: "Retired for new keys; use gemini-2.5-flash-lite.",
   },
+  "gpt-4.1-nano": {
+    retiredOn: "2026-12-21",
+    replacement: "gpt-5.4-nano",
+    note: "Unavailable on active OpenAI API key; use gpt-5.4-nano.",
+  },
+  "gpt-image-1": {
+    retiredOn: "2026-12-21",
+    replacement: "gpt-image-2",
+    note: "Unavailable on active OpenAI API key; use gpt-image-2.",
+  },
   "imagen-3.0-generate-002": {
     retiredOn: "2026-08-17",
     replacement: "gemini-2.5-flash-image",
     note: "No longer served on Gemini :predict; use gemini-2.5-flash-image via :generateContent.",
+  },
+  "veo-2.0-generate-001": {
+    retiredOn: "2026-12-21",
+    replacement: "configure VEO_MODEL when an active video model is available",
+    note: "Unavailable on active Gemini API key; video generation requires an explicitly configured live VEO_MODEL.",
   },
   "imagen-4.0-generate-001": {
     retiredOn: "2026-08-17",
@@ -87,7 +102,7 @@ export const GEMINI_CHAT_MODELS_BY_TIER: Record<UserTier, string> = {
 };
 
 export const OPENAI_CHAT_FALLBACKS_BY_TIER: Record<UserTier, string> = {
-  starter: "gpt-4.1-nano",
+  starter: "gpt-5.4-nano",
   pro: "gpt-4.1-mini",
   business: "gpt-4.1",
   payg: "gpt-4.1",
@@ -123,19 +138,22 @@ export function getImageModelConfig(): {
   const primary = (process.env.IMAGEN_MODEL || "gemini-2.5-flash-image").trim();
   return {
     primary,
-    openaiFallback: (process.env.OPENAI_IMAGE_MODEL || "gpt-image-1").trim(),
+    openaiFallback: (process.env.OPENAI_IMAGE_MODEL || "gpt-image-2").trim(),
     apiMode: /^imagen-/i.test(primary) ? "predict" : "generateContent",
   };
 }
 
 export function getVideoModelConfig(): {
   primary: string;
+  available: boolean;
   apiMode: "predictLongRunning";
 } {
+  const configured = (process.env.VEO_MODEL || "").trim();
   return {
-    // Audited: veo.ts calls :predictLongRunning (currently veo-2.0-generate-001).
-    // Note: migrating to gemini-omni-1.2-flash requires verifying the new REST payload contract first.
-    primary: (process.env.VEO_MODEL || "veo-2.0-generate-001").trim(),
+    // Only mark video available when an active VEO_MODEL is explicitly configured
+    // and not in RETIRED_MODEL_IDS, preventing raw 404s or silent billing attempts.
+    primary: configured || "unconfigured",
+    available: Boolean(configured) && !checkRetiredModel(configured),
     apiMode: "predictLongRunning",
   };
 }
