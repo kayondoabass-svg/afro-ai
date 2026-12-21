@@ -259,16 +259,24 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
     triggerBlobDownload(blob, `${slug}.csv`);
   };
 
+  const isSlides = /\b(slides?|ppt|pptx|presentation)\b/i.test(label || "");
+
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-800/80"
+      className="space-y-1.5 pt-2 border-t border-[var(--chat-border)]"
       data-testid="document-export-bar"
     >
+      {isSlides && (
+        <p className="text-[11px] text-[var(--chat-fg-muted)]" data-testid="document-slides-note">
+          Copy-ready slide outline — export as Word or Print/PDF below (native .pptx download not yet available).
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="h-7 px-2.5 text-xs border-zinc-700 bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800 gap-1.5"
+        className="h-7 px-2.5 text-xs border-[var(--chat-border)] bg-[var(--chat-surface)] text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)] gap-1.5"
         onClick={() => void handleCopy()}
         data-testid="button-export-copy"
       >
@@ -279,7 +287,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
         type="button"
         variant="outline"
         size="sm"
-        className="h-7 px-2.5 text-xs border-zinc-700 bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800 gap-1.5"
+        className="h-7 px-2.5 text-xs border-[var(--chat-border)] bg-[var(--chat-surface)] text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)] gap-1.5"
         onClick={handlePrintPdf}
         data-testid="button-export-pdf"
       >
@@ -290,7 +298,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
         type="button"
         variant="outline"
         size="sm"
-        className="h-7 px-2.5 text-xs border-zinc-700 bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800 gap-1.5"
+        className="h-7 px-2.5 text-xs border-[var(--chat-border)] bg-[var(--chat-surface)] text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)] gap-1.5"
         onClick={handleDownloadWord}
         data-testid="button-export-word"
       >
@@ -302,7 +310,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
           type="button"
           variant="outline"
           size="sm"
-          className="h-7 px-2.5 text-xs border-zinc-700 bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800 gap-1.5"
+          className="h-7 px-2.5 text-xs border-[var(--chat-border)] bg-[var(--chat-surface)] text-[var(--chat-fg)] hover:bg-[var(--chat-surface-elevated)] gap-1.5"
           onClick={handleDownloadCsv}
           data-testid="button-export-csv"
         >
@@ -310,6 +318,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
           Download CSV
         </Button>
       )}
+      </div>
     </div>
   );
 }

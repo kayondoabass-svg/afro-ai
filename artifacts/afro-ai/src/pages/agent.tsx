@@ -27,6 +27,7 @@ import { AgentStructuredText } from "@/components/agent-structured-text";
 import { AgentCodeBlock, AgentHtmlPreview } from "@/components/agent-code-block";
 import { AgentSearchButton, AgentSearchContext } from "@/components/agent-search-button";
 import { DocumentExportBar } from "@/components/document-export-bar";
+import { ChatInlineProductCard } from "@/components/chat-inline-products";
 import { FullstackInfrastructure } from "@/components/fullstack-infrastructure";
 import { ProjectWorkbench } from "@/components/project-workbench";
 import { ProjectEvidencePanel } from "@/components/project-evidence-panel";
@@ -2316,6 +2317,14 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
       <ChatSourcePills sources={msg.groundedSources} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <DocumentExportBar content={msg.content} label={msg.intentLabel} />
+      )}
+      {msg.intent !== "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
+        <ChatInlineProductCard
+          conversationId={conversationId}
+          messageId={msg.id}
+          sourcePrompt={msg.sourcePrompt}
+          intent={msg.intent}
+        />
       )}
       {conversationId && msg.content.trim().length > 0 && (
         <ReplyFeedbackButtons

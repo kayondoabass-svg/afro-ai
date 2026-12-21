@@ -1686,14 +1686,18 @@ export async function registerRoutes(
       const userId = req.user?.claims?.sub;
       const { name, description, fields, submitButtonText, successMessage, notificationEmail } = req.body;
       if (!name?.trim()) return res.status(400).json({ message: "Form name is required" });
+      const cleanEmail = typeof notificationEmail === "string" ? notificationEmail.trim() : "";
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ message: "Enter a valid notification email address" });
+      }
       const form = await storage.createForm({
         userId,
-        name: name.trim(),
+        name: name.trim().slice(0, 120),
         description: description || null,
-        fields: fields || [],
+        fields: Array.isArray(fields) ? fields.slice(0, 25) : [],
         submitButtonText: submitButtonText || "Submit",
         successMessage: successMessage || "Thank you! Your submission has been received.",
-        notificationEmail: notificationEmail || null,
+        notificationEmail: cleanEmail || null,
         isActive: true,
       });
       res.status(201).json(form);
@@ -1778,21 +1782,37 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/forms/:id/submit", async (req: any, res) => {
+  app.post("/api/forms/:id/submit", apiLimiter, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const form = await storage.getForm(id);
       if (!form) return res.status(404).json({ message: "Form not found" });
       if (!form.isActive) return res.status(403).json({ message: "This form is not accepting submissions" });
+      const payload = (req.body && typeof req.body === "object") ? { ...req.body } : {};
+      // Basic honeypot spam guard: bots filling hidden _hp field are silently discarded.
+      if (typeof payload._hp === "string" && payload._hp.trim().length > 0) {
+        return res.json({ success: true, message: form.successMessage });
+      }
+      delete payload._hp;
+      // Validate email-typed fields when present.
+      const configuredFields: any[] = Array.isArray(form.fields) ? form.fields : [];
+      for (const f of configuredFields) {
+        if (f?.type === "email" && f?.name) {
+          const val = String(payload[f.name] ?? "").trim();
+          if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+            return res.status(400).json({ message: `Please enter a valid email for ${f.label || f.name}` });
+          }
+        }
+      }
       const submitterIp = req.ip || req.headers["x-forwarded-for"] as string || "";
       const submission = await storage.createFormSubmission({
         formId: id,
-        data: req.body || {},
+        data: payload,
         submitterIp: submitterIp.toString().slice(0, 45),
       });
       res.json({ success: true, message: form.successMessage, submissionId: submission.id });
       // Fire form.submitted webhooks (fire-and-forget)
-      fireWebhooks(form.userId, "form.submitted", { formId: id, formName: form.name, submissionId: submission.id, data: req.body || {} }).catch(() => {});
+      fireWebhooks(form.userId, "form.submitted", { formId: id, formName: form.name, submissionId: submission.id, data: payload }).catch(() => {});
     } catch (error) {
       res.status(500).json({ message: "Failed to submit form" });
     }
