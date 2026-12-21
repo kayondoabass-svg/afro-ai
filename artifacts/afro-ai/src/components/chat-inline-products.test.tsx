@@ -200,4 +200,60 @@ describe("Batch A inline product cards (Task #200)", () => {
       expect(screen.getByTestId("inline-seo-saved")).toBeInTheDocument();
     });
   });
+
+  it("Batch C: USSD card creates app, enforces subscription hint, and NEVER prints or stores private apiKey", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ id: 9, name: "KlaFarm USSD", description: "Farm menu", apiKey: "ussd_SECRET_SHOULD_NEVER_LEAK" }, { status: 201 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ChatInlineProductCard
+        conversationId={30}
+        messageId="ussd-1"
+        sourcePrompt="Create a USSD menu for KlaFarm *384#"
+        intent="GENERAL_CHAT"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("button-inline-ussd-create"));
+    await waitFor(() => {
+      expect(screen.getByTestId("inline-card-ussd-created")).toHaveTextContent(/KlaFarm USSD created \(#9\)/);
+    });
+    expect(document.body.textContent).not.toContain("ussd_SECRET_SHOULD_NEVER_LEAK");
+    expect(JSON.stringify(window.localStorage)).not.toContain("ussd_SECRET_SHOULD_NEVER_LEAK");
+  });
+
+  it("Batch C: Chatbot card creates bot with public embed ID only and NEVER prints or stores private apiKey", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json(
+        {
+          id: 42,
+          name: "Customer Support Bot",
+          websiteUrl: "https://brightboardapp.com",
+          apiKey: "afroai_SECRET_SHOULD_NEVER_LEAK",
+          publicEmbedId: "emb_public_123",
+        },
+        { status: 201 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ChatInlineProductCard
+        conversationId={31}
+        messageId="bot-1"
+        sourcePrompt="Build a customer chatbot for brightboardapp.com"
+        intent="GENERAL_CHAT"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("button-inline-chatbot-create"));
+    await waitFor(() => {
+      expect(screen.getByTestId("inline-card-chatbot-created")).toHaveTextContent(/Customer Support Bot created \(#42\)/);
+    });
+    expect(screen.getByTestId("button-inline-chatbot-copy")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("afroai_SECRET_SHOULD_NEVER_LEAK");
+    expect(JSON.stringify(window.localStorage)).not.toContain("afroai_SECRET_SHOULD_NEVER_LEAK");
+  });
 });

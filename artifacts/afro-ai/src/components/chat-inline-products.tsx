@@ -8,6 +8,7 @@ import {
   InlineSeoPwaCard,
   InlineVideoUnavailableCard,
 } from "./chat-inline-batch-b";
+import { InlineChatbotCard, InlineUssdCard } from "./chat-inline-batch-c";
 
 export type InlineProductKind =
   | "analytics"
@@ -17,7 +18,9 @@ export type InlineProductKind =
   | "billing"
   | "domain"
   | "seo"
-  | "pwa";
+  | "pwa"
+  | "ussd"
+  | "chatbot";
 
 const ANALYTICS_PROMPT_RE =
   /\b(?:how many (?:visitors|views|visits|people|users)|site traffic|website traffic|app traffic|my analytics|site analytics|visitor stats|page ?views|traffic stats|who visited my (?:site|website|app))\b/i;
@@ -43,8 +46,14 @@ const SEO_PROMPT_RE =
 const PWA_PROMPT_RE =
   /\b(?:make|turn|convert)\s+(?:my\s+)?(?:site|website|app)\s+(?:into\s+)?(?:a\s+)?(?:pwa|installable|mobile app)\b|\bgenerate\s+pwa\b/i;
 
+const USSD_PROMPT_RE =
+  /\b(?:create|build|make|set ?up|need)\s+(?:me\s+)?(?:a\s+|an\s+)?ussd(?:\s+(?:app|menu|service|code|flow))?\b|\*\d{2,4}#/i;
+
+const CHATBOT_PROMPT_RE =
+  /\b(?:create|build|make|set ?up|need|add)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:customer\s+|support\s+|website\s+|ai\s+)?chatbot\b/i;
+
 /**
- * Deterministic detector for Wave 1 & 2 inline product cards (Batches A & B).
+ * Deterministic detector for Wave 1 & 2 inline product cards (Batches A, B & C).
  * Returns at most ONE card kind per assistant turn (and null on greetings,
  * documents, or unrelated turns so chat stays clutter-free).
  */
@@ -64,6 +73,8 @@ export function detectInlineProductKind(
   if (DOMAIN_PROMPT_RE.test(text)) return "domain";
   if (SEO_PROMPT_RE.test(text)) return "seo";
   if (PWA_PROMPT_RE.test(text)) return "pwa";
+  if (USSD_PROMPT_RE.test(text)) return "ussd";
+  if (CHATBOT_PROMPT_RE.test(text)) return "chatbot";
   return null;
 }
 
@@ -441,5 +452,9 @@ export function ChatInlineProductCard({
       return <InlineSeoPwaCard mode="seo" />;
     case "pwa":
       return <InlineSeoPwaCard mode="pwa" />;
+    case "ussd":
+      return <InlineUssdCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
+    case "chatbot":
+      return <InlineChatbotCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
   }
 }
