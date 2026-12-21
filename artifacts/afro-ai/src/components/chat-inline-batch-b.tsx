@@ -67,15 +67,50 @@ export function extractCraftedImagePrompt(assistantContent?: string, fallbackPro
   return (fallbackPrompt || "").trim();
 }
 
-export function InlineVideoUnavailableCard() {
+export function InlineVideoUnavailableCard({
+  sourcePrompt,
+  assistantContent,
+}: {
+  sourcePrompt?: string;
+  assistantContent?: string;
+} = {}) {
+  const [copied, setCopied] = useState(false);
+  const craftedPrompt = extractCraftedImagePrompt(assistantContent, sourcePrompt);
+
+  const handleCopy = async () => {
+    if (!craftedPrompt) return;
+    try {
+      await navigator.clipboard.writeText(craftedPrompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted contexts
+    }
+  };
+
   return (
     <div
-      className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-xs text-[var(--chat-fg)] space-y-1.5"
+      className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-xs text-[var(--chat-fg)] space-y-2"
       data-testid="inline-card-video-unavailable"
     >
-      <div className="flex items-center gap-2">
-        <VideoOff className="w-4 h-4 text-[var(--chat-gold)] shrink-0" aria-hidden="true" />
-        <span className="font-semibold">AI Video Generation Temporarily Unavailable</span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <VideoOff className="w-4 h-4 text-[var(--chat-gold)] shrink-0" aria-hidden="true" />
+          <span className="font-semibold truncate">AI Video Generation Temporarily Unavailable</span>
+        </div>
+        {craftedPrompt && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleCopy()}
+            className="h-7 px-2.5 text-[11px] text-[var(--chat-gold)] hover:text-[var(--chat-fg)] gap-1 shrink-0"
+            data-testid="button-inline-video-copy-prompt"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copied ? "Copied" : "Copy prompt"}</span>
+          </Button>
+        )}
       </div>
       <p className="text-[var(--chat-fg-muted)] leading-relaxed">
         Video generation is paused while we upgrade to the next-generation video model. No credits or daily video quota were used.

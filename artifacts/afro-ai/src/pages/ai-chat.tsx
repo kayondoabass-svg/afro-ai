@@ -5,6 +5,8 @@ import { FileTreeSidebar, saveProjectFiles, isBinaryProjectFile, type ProjectFil
 import { GithubProjectDialog, githubRepositoryUrl } from "@/components/github-project-dialog";
 import { VibePanel, parseVibeMarkers } from "@/components/vibe-chips";
 import { NextStepsCard } from "@/components/next-steps-card";
+import { DocumentExportBar } from "@/components/document-export-bar";
+import { ChatInlineProductCard } from "@/components/chat-inline-products";
 import { renderSafeInlineMarkdown, ReplyFeedbackButtons, resolveProjectRequest } from "@/lib/chat-markdown-inline";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -3218,9 +3220,14 @@ export default function AIChatPage() {
                       ))}
                     </div>
                   ) : (
-                    messages.map((msg) => msg.role === "web-search" ? (
+                    messages.map((msg, msgIdx) => msg.role === "web-search" ? (
                       parseSearchActivity(msg.content) && <ChatSearchCard key={msg.id} activity={parseSearchActivity(msg.content)!} />
-                    ) : (
+                    ) : (() => {
+                      const prevUserMsg = msg.role === "assistant"
+                        ? [...messages.slice(0, msgIdx)].reverse().find((m) => m.role === "user")
+                        : undefined;
+                      const prevUserPrompt = prevUserMsg?.content;
+                      return (
                       <div key={msg.id} className="flex gap-3" data-testid={`message-${msg.id}`}>
                         <Avatar className="w-8 h-8 flex-shrink-0">
                           <AvatarFallback className={msg.role === "assistant" ? "bg-primary/10 text-primary" : "bg-secondary"}>
@@ -3238,6 +3245,17 @@ export default function AIChatPage() {
                           <div className="text-sm leading-relaxed">
                             {renderMessageContent(msg.content, msg.role)}
                           </div>
+                          {msg.role === "assistant" && (
+                            <div className="space-y-2 pt-1">
+                              <DocumentExportBar content={msg.content} />
+                              <ChatInlineProductCard
+                                conversationId={activeConversation}
+                                messageId={String(msg.id)}
+                                sourcePrompt={prevUserPrompt}
+                                assistantContent={msg.content}
+                              />
+                            </div>
+                          )}
                           {msg.role === "assistant" && msg.id === messages.filter(m => m.role === "assistant").at(-1)?.id && latestGroundedSources.length > 0 && (
                             <ChatSourcePills sources={latestGroundedSources} />
                           )}
@@ -3246,7 +3264,8 @@ export default function AIChatPage() {
                           )}
                         </div>
                       </div>
-                    ))
+                      );
+                    })())
                   )}
 
                   {searchActivity && <ChatSearchCard activity={searchActivity} />}

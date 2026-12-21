@@ -9,12 +9,15 @@ import {
   InlineVideoUnavailableCard,
 } from "./chat-inline-batch-b";
 import { InlineChatbotCard, InlineUssdCard } from "./chat-inline-batch-c";
+import { InlineGameTurn } from "./inline-game-turn";
+import { isStandaloneGameRequest } from "@shared/ui-card";
 
 export type InlineProductKind =
   | "analytics"
   | "forms"
   | "image"
   | "video"
+  | "game"
   | "billing"
   | "domain"
   | "seo"
@@ -67,6 +70,7 @@ export function detectInlineProductKind(
   if (text.length < 6) return null;
   if (VIDEO_PROMPT_RE.test(text)) return "video";
   if (intent === "IMAGE_GEN" || IMAGE_PROMPT_RE.test(text)) return "image";
+  if (isStandaloneGameRequest(text)) return "game";
   if (ANALYTICS_PROMPT_RE.test(text)) return "analytics";
   if (FORMS_PROMPT_RE.test(text)) return "forms";
   if (BILLING_PROMPT_RE.test(text)) return "billing";
@@ -452,7 +456,19 @@ export function ChatInlineProductCard({
         />
       );
     case "video":
-      return <InlineVideoUnavailableCard />;
+      return (
+        <InlineVideoUnavailableCard
+          sourcePrompt={sourcePrompt || ""}
+          assistantContent={assistantContent}
+        />
+      );
+    case "game":
+      return (
+        <InlineGameTurn
+          sourcePrompt={sourcePrompt || ""}
+          assistantContent={assistantContent}
+        />
+      );
     case "billing":
       return <InlineBillingCard storageKey={key} />;
     case "domain":

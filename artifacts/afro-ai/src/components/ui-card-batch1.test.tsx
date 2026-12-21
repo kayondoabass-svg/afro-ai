@@ -8,7 +8,9 @@ import {
   sanitizeCsvText,
 } from "@shared/ui-card";
 import { InlineMediaTurn } from "./inline-media-turn";
-import { extractCraftedImagePrompt } from "./chat-inline-batch-b";
+import { extractCraftedImagePrompt, InlineVideoUnavailableCard } from "./chat-inline-batch-b";
+import { InlineGameTurn } from "./inline-game-turn";
+import { detectInlineProductKind } from "./chat-inline-products";
 
 afterEach(() => {
   cleanup();
@@ -87,5 +89,34 @@ describe("Task #201 Batch 1 & security guardrails", () => {
         prompt: "Add warm fairy lights",
       });
     });
+  });
+
+  it("renders strictly sandboxed InlineGameTurn with CSP and keeps website-embedded games in builder lane", () => {
+    expect(detectInlineProductKind("Build me a snake game")).toBe("game");
+    expect(detectInlineProductKind("Add a game to my website")).toBeNull();
+
+    const gameReply = "Here is your game!\n```html\n<!DOCTYPE html><html><head><title>Neon Snake</title></head><body><canvas id='c'></canvas></body></html>\n```";
+    render(<InlineGameTurn sourcePrompt="Build me a snake game" assistantContent={gameReply} />);
+    const iframe = screen.getByTestId("iframe-inline-game");
+    expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+    expect(iframe.getAttribute("srcdoc")).toContain("Content-Security-Policy");
+    expect(screen.getByTestId("inline-card-game")).toHaveTextContent("Neon Snake");
+
+    // Fullscreen modal opens and closes cleanly
+    fireEvent.click(screen.getByTestId("button-inline-game-fullscreen"));
+    expect(screen.getByTestId("modal-inline-game-fullscreen")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("modal-inline-game-fullscreen")).not.toBeInTheDocument();
+  });
+
+  it("renders honest Video unavailable card with prompt copy button", () => {
+    render(
+      <InlineVideoUnavailableCard
+        sourcePrompt="Make a promo video for BrightBoard"
+        assistantContent="Video generation is paused.\n> Cinematic 5-second pan across an African classroom using BrightBoard"
+      />,
+    );
+    expect(screen.getByTestId("inline-card-video-unavailable")).toHaveTextContent(/temporarily unavailable/i);
+    expect(screen.getByTestId("button-inline-video-copy-prompt")).toBeInTheDocument();
   });
 });

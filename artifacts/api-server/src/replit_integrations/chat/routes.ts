@@ -56,6 +56,7 @@ import { guardFullstackProject } from "../../fullstack-access";
 import { CUSTOMER_BRANDING_POLICY, customerNameQuestion, hasForbiddenCustomerBrand } from "../../customer-branding";
 import { CUSTOMER_DESIGN_POLICY, customerIntake, customerBriefContext } from "../../customer-intake";
 import { extractWebsiteHtml } from "../../../shared/html-extraction";
+import { isStandaloneGameRequest } from "@shared/ui-card";
 import { ensureConversationProject } from "../../project-lifecycle";
 import {
   classifyIntent,
@@ -2328,6 +2329,9 @@ export function registerChatRoutes(app: Express): void {
       let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
       if (!isFounderRequest && !isBuilderIntent) {
         contextPrompt = buildCapabilitySystemPrompt(routedIntent.intent as Exclude<ChatIntent, "APP_OR_WEBSITE">);
+      }
+      if (!isFounderRequest && isBuilderIntent && isStandaloneGameRequest(userContent)) {
+        contextPrompt += `\n\nSTANDALONE HTML5 GAME RULES:\n- Output ONE complete, self-contained <!DOCTYPE html> game with inline CSS and inline JS (no external CDN scripts, fonts, or network requests).\n- NEVER call localStorage, sessionStorage, alert(), confirm(), or prompt() — the game plays inside a strict sandbox="allow-scripts" iframe where storage and dialogs are blocked. Keep scores and state in memory.\n- Include both keyboard and mobile touch controls plus a visible Restart button.`;
       }
       if (!isFounderRequest && isBuilderIntent) {
         // Reuse `messages` already loaded above to avoid a duplicate DB round-trip.

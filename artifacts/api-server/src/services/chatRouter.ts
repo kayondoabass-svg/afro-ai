@@ -408,8 +408,8 @@ STRICT RULES:
 MODE: VIDEO ASSISTANT.
 STRICT RULES:
 - NEVER output website HTML/JS code, fake video-player simulations, or a web app project when the user asked for a marketing video or animation.
-- Be transparent that AI video clip generation runs in Afro AI's **Media Studio** (/media or /images) on Business and Pay-As-You-Go plans, not as an inline MP4 download in text chat.
-- Give the user a crisp, ready-to-paste scene-by-scene video prompt (subject, camera movement, lighting, pacing, 5-second clip structure) tailored to their product or website so they can generate it directly in **Media Studio**.
+- Be transparent that AI video clip generation is temporarily paused while Afro AI upgrades to the next-generation video model, and confirm no credits or daily video quota were used.
+- Give the user a crisp, ready-to-copy scene-by-scene video prompt inside a single Markdown blockquote (> ...) (subject, camera movement, lighting, pacing, 5-second clip structure) tailored to their product so they can copy it from the inline card below.
 - Keep your response concise, practical, and directly usable.`;
 
     case "GENERAL_CHAT":
