@@ -23,13 +23,50 @@ export async function generateImageWithImagen(
   const apiKey = key();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
 
-  const model = getImageModelConfig().primary;
+  const { primary: model, apiMode } = getImageModelConfig();
+  const aspectRatio = opts.aspectRatio || "1:1";
+
+  if (apiMode === "generateContent") {
+    const url = `${ENDPOINT}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const body = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseModalities: ["IMAGE"],
+        imageConfig: { aspectRatio },
+      },
+    };
+    const res = await fetch(url, {
+      signal: opts.signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      const err: any = new Error(
+        `Gemini image request failed (${res.status}): ${txt.slice(0, 300)}`,
+      );
+      err.status = res.status;
+      throw err;
+    }
+    const data: any = await res.json().catch(() => ({}));
+    const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find((p) => p?.inlineData?.data);
+    if (!imgPart?.inlineData?.data) {
+      throw new Error("Image model returned no image data — try a different prompt.");
+    }
+    return {
+      b64_json: imgPart.inlineData.data,
+      mimeType: imgPart.inlineData.mimeType || "image/png",
+    };
+  }
+
   const url = `${ENDPOINT}/models/${model}:predict?key=${encodeURIComponent(apiKey)}`;
   const body = {
     instances: [{ prompt }],
     parameters: {
       sampleCount: 1,
-      aspectRatio: opts.aspectRatio || "1:1",
+      aspectRatio,
     },
   };
 

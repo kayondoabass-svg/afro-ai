@@ -27,6 +27,11 @@ export const RETIRED_MODEL_IDS: Record<string, RetiredModelNotice> = {
     replacement: "gemini-2.5-flash-lite",
     note: "Retired for new keys; use gemini-2.5-flash-lite.",
   },
+  "imagen-3.0-generate-002": {
+    retiredOn: "2026-08-17",
+    replacement: "gemini-2.5-flash-image",
+    note: "No longer served on Gemini :predict; use gemini-2.5-flash-image via :generateContent.",
+  },
   "imagen-4.0-generate-001": {
     retiredOn: "2026-08-17",
     replacement: "gemini-nano-banana-2.1",
@@ -113,14 +118,13 @@ export function getEmbeddingModelDefaults(): {
 export function getImageModelConfig(): {
   primary: string;
   openaiFallback: string;
-  apiMode: "predict";
+  apiMode: "generateContent" | "predict";
 } {
+  const primary = (process.env.IMAGEN_MODEL || "gemini-2.5-flash-image").trim();
   return {
-    // Audited: imagen.ts calls :predict (currently imagen-3.0-generate-002).
-    // Note: migrating to gemini-nano-banana-2.1 requires switching from :predict to :generateContent.
-    primary: (process.env.IMAGEN_MODEL || "imagen-3.0-generate-002").trim(),
+    primary,
     openaiFallback: (process.env.OPENAI_IMAGE_MODEL || "gpt-image-1").trim(),
-    apiMode: "predict",
+    apiMode: /^imagen-/i.test(primary) ? "predict" : "generateContent",
   };
 }
 

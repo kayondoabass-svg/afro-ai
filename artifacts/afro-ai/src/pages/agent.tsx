@@ -2026,12 +2026,10 @@ export default function AgentPage() {
       )}
 
       {/* Input area */}
-      <div className={`agent-composer relative px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
+      <div className={`agent-composer relative px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0 min-w-0 md:col-start-1 md:row-start-6 ${workspaceMobileView === "preview" ? "hidden md:block" : ""}`}>
         {showScrollBottom && (
-          <div className="pointer-events-none absolute -top-11 left-0 right-0 z-20 flex justify-center px-3">
-            <div className="pointer-events-auto">
-              <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
-            </div>
+          <div className="mb-2 flex justify-center">
+            <ScrollToBottomButton visible={showScrollBottom} onClick={scrollToLatest} />
           </div>
         )}
         <Sheet open={servicesPanelOpen} onOpenChange={setServicesPanelOpen}>
@@ -2229,9 +2227,35 @@ function MarkdownText({ text, className, previewBlocked = false, onPublish }: { 
           return <AgentCodeBlock key={i} code={code} language={language} complete={complete} previewBlocked={previewBlocked} testId={`code-block-${i}`} onPublish={onPublish} />;
         }
         if (!part) return null;
-        return part.split(/\n{2,}/).map((para, j) => (
-          <p key={`${i}-${j}`} className="whitespace-pre-wrap">{renderInline(para)}</p>
-        ));
+        return part.split(/\n{2,}/).map((block, j) => {
+          const lines = block.split("\n");
+          if (lines.every((l) => /^\s*>\s?/.test(l) || !l.trim())) {
+            const quoteText = lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n").trim();
+            return (
+              <blockquote
+                key={`${i}-${j}`}
+                className="border-l-2 border-[var(--chat-gold)] bg-[var(--chat-surface)] pl-3 pr-3 py-2 rounded-r-lg text-[var(--chat-fg)] whitespace-pre-wrap"
+              >
+                {renderInline(quoteText)}
+              </blockquote>
+            );
+          }
+          const headingMatch = lines[0]?.match(/^\s*#{1,4}\s+(.+)$/);
+          if (headingMatch) {
+            const rest = lines.slice(1).join("\n").trim();
+            return (
+              <div key={`${i}-${j}`} className="space-y-1.5">
+                <h4 className="font-semibold text-[var(--chat-fg)] text-sm tracking-tight">
+                  {renderInline(headingMatch[1].trim())}
+                </h4>
+                {rest && <p className="whitespace-pre-wrap">{renderInline(rest)}</p>}
+              </div>
+            );
+          }
+          return (
+            <p key={`${i}-${j}`} className="whitespace-pre-wrap">{renderInline(block)}</p>
+          );
+        });
       })}
     </div>
   );
