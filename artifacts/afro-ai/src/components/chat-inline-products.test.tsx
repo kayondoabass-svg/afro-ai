@@ -93,4 +93,111 @@ describe("Batch A inline product cards (Task #200)", () => {
     render(<DocumentExportBar content="# Slide 1\nWelcome" label="Document · Slides" />);
     expect(screen.getByTestId("document-slides-note")).toHaveTextContent(/native \.pptx download not yet available/i);
   });
+
+  it("Batch B: detects image, video, billing, domain, seo, and pwa prompts cleanly", () => {
+    expect(detectInlineProductKind("I need a photo for Xmas for my website brightboardapp.com", "IMAGE_GEN")).toBe("image");
+    expect(detectInlineProductKind("Generate a 5-second promo video for my shop", "GENERAL_CHAT")).toBe("video");
+    expect(detectInlineProductKind("I want to buy credits via Pesapal", "GENERAL_CHAT")).toBe("billing");
+    expect(detectInlineProductKind("Check if kampalacoffee.com is available or register a domain", "GENERAL_CHAT")).toBe("domain");
+    expect(detectInlineProductKind("Optimize my site SEO meta title", "GENERAL_CHAT")).toBe("seo");
+    expect(detectInlineProductKind("Turn my website into a PWA", "GENERAL_CHAT")).toBe("pwa");
+  });
+
+  it("Batch B: InlineImageCard submits idempotently, resumes polling across reload, and renders preview + download", async () => {
+    let pollCalls = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/media/jobs" && init?.method === "POST") {
+        const parsed = JSON.parse(String(init.body || "{}"));
+        expect(parsed.idempotencyKey).toBeTruthy();
+        return Response.json({ id: "job-xmas-1", status: "queued" }, { status: 202 });
+      }
+      if (url === "/api/media/jobs/job-xmas-1") {
+        pollCalls += 1;
+        return Response.json({ id: "job-xmas-1", status: pollCalls >= 2 ? "succeeded" : "running" });
+      }
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { unmount } = render(
+      <ChatInlineProductCard
+        conversationId={20}
+        messageId="img-1"
+        sourcePrompt="I need a photo for Xmas for my website brightboardapp.com"
+        intent="IMAGE_GEN"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("button-inline-image-generate"));
+    await waitFor(() => {
+      expect(screen.getByTestId("inline-card-image-loading")).toBeInTheDocument();
+    });
+
+    // Simulate reload mid-job: must resume polling (never reset to billable Generate button)
+    unmount();
+    render(
+      <ChatInlineProductCard
+        conversationId={20}
+        messageId="img-1"
+        sourcePrompt="I need a photo for Xmas for my website brightboardapp.com"
+        intent="IMAGE_GEN"
+      />,
+    );
+    expect(screen.queryByTestId("button-inline-image-generate")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("inline-card-image-ready")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("button-inline-image-download")).toHaveAttribute("href", "/api/media/jobs/job-xmas-1/asset");
+  });
+
+  it("Batch B: video requests show honest unavailable notice with zero billable button", () => {
+    render(
+      <ChatInlineProductCard
+        conversationId={21}
+        messageId="vid-1"
+        sourcePrompt="Generate a short promo video"
+        intent="GENERAL_CHAT"
+      />,
+    );
+    expect(screen.getByTestId("inline-card-video-unavailable")).toHaveTextContent(/temporarily unavailable/i);
+  });
+
+  it("Batch B: SEO card shows published-app picker when >1 app exists and shows diff preview before saving", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/published-apps") {
+        return Response.json([
+          { id: 101, title: "BrightBoard", subdomain: "brightboard" },
+          { id: 102, title: "Kampala Coffee", subdomain: "coffee" },
+        ]);
+      }
+      if (url === "/api/seo/101" && !init?.method) {
+        return Response.json({ metaTitle: "Old Title", metaDescription: "Old desc" });
+      }
+      if (url === "/api/seo/101" && init?.method === "PUT") {
+        return Response.json({ ok: true });
+      }
+      return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ChatInlineProductCard
+        conversationId={22}
+        messageId="seo-1"
+        sourcePrompt="Optimize my website SEO"
+        intent="GENERAL_CHAT"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("select-inline-published-app")).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByTestId("input-inline-seo-title"), { target: { value: "BrightBoard — Classroom Board" } });
+    expect(screen.getByTestId("inline-seo-diff")).toHaveTextContent(/Before: Old Title/);
+    expect(screen.getByTestId("inline-seo-diff")).toHaveTextContent(/After: BrightBoard — Classroom Board/);
+    fireEvent.click(screen.getByTestId("button-inline-seo-save"));
+    await waitFor(() => {
+      expect(screen.getByTestId("inline-seo-saved")).toBeInTheDocument();
+    });
+  });
 });

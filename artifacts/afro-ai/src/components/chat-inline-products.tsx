@@ -1,8 +1,23 @@
 import { useEffect, useState } from "react";
 import { BarChart3, Check, ChevronDown, ClipboardList, Copy, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  InlineBillingCard,
+  InlineDomainCard,
+  InlineImageCard,
+  InlineSeoPwaCard,
+  InlineVideoUnavailableCard,
+} from "./chat-inline-batch-b";
 
-export type InlineProductKind = "analytics" | "forms";
+export type InlineProductKind =
+  | "analytics"
+  | "forms"
+  | "image"
+  | "video"
+  | "billing"
+  | "domain"
+  | "seo"
+  | "pwa";
 
 const ANALYTICS_PROMPT_RE =
   /\b(?:how many (?:visitors|views|visits|people|users)|site traffic|website traffic|app traffic|my analytics|site analytics|visitor stats|page ?views|traffic stats|who visited my (?:site|website|app))\b/i;
@@ -10,8 +25,26 @@ const ANALYTICS_PROMPT_RE =
 const FORMS_PROMPT_RE =
   /\b(?:create|make|build|set ?up|need|add)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:contact|order|booking|registration|signup|sign-up|feedback|survey|lead|newsletter|inquiry|enquiry)?\s*form\b/i;
 
+const VIDEO_PROMPT_RE =
+  /\b(?:generate|create|make|render)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:(?:short|promo|marketing|ai|product|\d+-?second)\s+)*video\b/i;
+
+const IMAGE_PROMPT_RE =
+  /\b(?:generate|create|make|draw|design|need|give me)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:photo|picture|image|banner|poster|flyer|logo|illustration|artwork|thumbnail|cover image)\b/i;
+
+const BILLING_PROMPT_RE =
+  /\b(?:top ?up|buy credits?|add credits?|credit balance|my credits|pesapal|upgrade (?:my )?plan|billing status|daily quota|remaining credits)\b/i;
+
+const DOMAIN_PROMPT_RE =
+  /\b(?:buy|register|search|check|connect|link)\s+(?:a\s+|my\s+)?(?:custom\s+)?domain\b|\bis\s+[a-z0-9-]+\.[a-z]{2,10}\s+available\b/i;
+
+const SEO_PROMPT_RE =
+  /\b(?:update|improve|optimize|edit|set|apply|fix)\s+(?:my\s+)?(?:site\s+|app\s+|website\s+)?seo\b|\bmeta\s+(?:title|description|tags)\b/i;
+
+const PWA_PROMPT_RE =
+  /\b(?:make|turn|convert)\s+(?:my\s+)?(?:site|website|app)\s+(?:into\s+)?(?:a\s+)?(?:pwa|installable|mobile app)\b|\bgenerate\s+pwa\b/i;
+
 /**
- * Deterministic detector for Batch A inline product cards.
+ * Deterministic detector for Wave 1 & 2 inline product cards (Batches A & B).
  * Returns at most ONE card kind per assistant turn (and null on greetings,
  * documents, or unrelated turns so chat stays clutter-free).
  */
@@ -23,8 +56,14 @@ export function detectInlineProductKind(
   if (intent === "DOCUMENT_GEN") return null;
   const text = sourcePrompt.trim();
   if (text.length < 6) return null;
+  if (VIDEO_PROMPT_RE.test(text)) return "video";
+  if (intent === "IMAGE_GEN" || IMAGE_PROMPT_RE.test(text)) return "image";
   if (ANALYTICS_PROMPT_RE.test(text)) return "analytics";
   if (FORMS_PROMPT_RE.test(text)) return "forms";
+  if (BILLING_PROMPT_RE.test(text)) return "billing";
+  if (DOMAIN_PROMPT_RE.test(text)) return "domain";
+  if (SEO_PROMPT_RE.test(text)) return "seo";
+  if (PWA_PROMPT_RE.test(text)) return "pwa";
   return null;
 }
 
@@ -385,8 +424,22 @@ export function ChatInlineProductCard({
   const kind = detectInlineProductKind(sourcePrompt, intent);
   if (!kind) return null;
   const key = cardStorageKey(conversationId, messageId, kind);
-  if (kind === "analytics") {
-    return <InlineAnalyticsCard storageKey={key} />;
+  switch (kind) {
+    case "analytics":
+      return <InlineAnalyticsCard storageKey={key} />;
+    case "forms":
+      return <InlineFormCreatorCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
+    case "image":
+      return <InlineImageCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
+    case "video":
+      return <InlineVideoUnavailableCard />;
+    case "billing":
+      return <InlineBillingCard storageKey={key} />;
+    case "domain":
+      return <InlineDomainCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
+    case "seo":
+      return <InlineSeoPwaCard mode="seo" />;
+    case "pwa":
+      return <InlineSeoPwaCard mode="pwa" />;
   }
-  return <InlineFormCreatorCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
 }
