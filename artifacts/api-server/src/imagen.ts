@@ -6,6 +6,7 @@ const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta";
 export interface ImagenResult {
   b64_json: string;
   mimeType: string;
+  modelUsed?: string;
 }
 
 function key(): string | undefined {
@@ -18,7 +19,12 @@ export function isImagenAvailable(): boolean {
 
 export async function generateImageWithImagen(
   prompt: string,
-  opts: { aspectRatio?: "1:1" | "16:9" | "9:16" | "4:3" | "3:4"; signal?: AbortSignal } = {},
+  opts: {
+    aspectRatio?: "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
+    signal?: AbortSignal;
+    referenceBytes?: Buffer | null;
+    referenceMimeType?: string | null;
+  } = {},
 ): Promise<ImagenResult> {
   const apiKey = key();
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured.");
@@ -28,8 +34,18 @@ export async function generateImageWithImagen(
 
   if (apiMode === "generateContent") {
     const url = `${ENDPOINT}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const contentParts: Array<Record<string, unknown>> = [];
+    if (opts.referenceBytes && opts.referenceMimeType) {
+      contentParts.push({
+        inlineData: {
+          mimeType: opts.referenceMimeType,
+          data: opts.referenceBytes.toString("base64"),
+        },
+      });
+    }
+    contentParts.push({ text: prompt });
     const body = {
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts: contentParts }],
       generationConfig: {
         responseModalities: ["IMAGE"],
         imageConfig: { aspectRatio },
@@ -58,6 +74,7 @@ export async function generateImageWithImagen(
     return {
       b64_json: imgPart.inlineData.data,
       mimeType: imgPart.inlineData.mimeType || "image/png",
+      modelUsed: model,
     };
   }
 
@@ -92,7 +109,7 @@ export async function generateImageWithImagen(
   if (!b64) {
     throw new Error("Imagen returned no image data — try a different prompt.");
   }
-  return { b64_json: b64, mimeType: pred.mimeType || "image/png" };
+  return { b64_json: b64, mimeType: pred.mimeType || "image/png", modelUsed: model };
 }
 
 // OpenAI fallback so that an Imagen outage / quota issue doesn't break
@@ -104,9 +121,10 @@ export async function generateImageWithOpenAIFallback(
 ): Promise<ImagenResult> {
   const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("No OpenAI key configured for image fallback.");
+  const fallbackModel = getImageModelConfig().openaiFallback;
   const client = new OpenAI({ apiKey, maxRetries: 0 });
   const response = await client.images.generate({
-    model: getImageModelConfig().openaiFallback,
+    model: fallbackModel,
     prompt,
     n: 1,
     size,
@@ -115,5 +133,5 @@ export async function generateImageWithOpenAIFallback(
   if (!data?.b64_json) {
     throw new Error("OpenAI image generation returned no data.");
   }
-  return { b64_json: data.b64_json, mimeType: "image/png" };
+  return { b64_json: data.b64_json, mimeType: "image/png", modelUsed: fallbackModel };
 }

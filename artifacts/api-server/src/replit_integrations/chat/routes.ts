@@ -2423,9 +2423,12 @@ export function registerChatRoutes(app: Express): void {
       );
       const { shouldIncludePlatformPublicRag } = await import("../../services/chatRouter");
       const allowPlatformPublicRag = !isPureGreeting && shouldIncludePlatformPublicRag(userContent || "", routedIntent.intent);
+      const isStandaloneMediaTurn =
+        (routedIntent.intent === "IMAGE_GEN" || routedIntent.intent === "VIDEO_GEN") &&
+        !/\b(?:my\s+(?:website|site|app|brand|business|project)|[a-z0-9-]+\.[a-z]{2,12})\b/i.test(userContent || "");
       try {
         const ragUserId = userId;
-        if (ragUserId && userContent && !isPureGreeting) {
+        if (ragUserId && userContent && !isPureGreeting && !isStandaloneMediaTurn) {
           const { retrieveKnowledgeWithDiagnostics, formatKnowledgeContext } = await import("../../knowledge");
           const diag = await retrieveKnowledgeWithDiagnostics(ragUserId, userContent, {
             topK: 5,

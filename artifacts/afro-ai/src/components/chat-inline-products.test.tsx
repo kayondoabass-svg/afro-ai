@@ -147,7 +147,7 @@ describe("Batch A inline product cards (Task #200)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("inline-card-image-ready")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("button-inline-image-download")).toHaveAttribute("href", "/api/media/jobs/job-xmas-1/asset");
+    expect(screen.getByTestId("button-inline-image-download")).toHaveAttribute("href", "/api/media/jobs/job-xmas-1/asset?download=1");
   });
 
   it("Batch B: video requests show honest unavailable notice with zero billable button", () => {

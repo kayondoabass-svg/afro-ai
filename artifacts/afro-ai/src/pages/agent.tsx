@@ -2228,7 +2228,23 @@ function MarkdownText({ text, className, previewBlocked = false, onPublish }: { 
           return <AgentCodeBlock key={i} code={code} language={language} complete={complete} previewBlocked={previewBlocked} testId={`code-block-${i}`} onPublish={onPublish} />;
         }
         if (!part) return null;
-        return part.split(/\n{2,}/).map((block, j) => {
+        const blocks: string[] = [];
+        for (const para of part.split(/\n{2,}/)) {
+          const paraLines = para.split("\n");
+          let buf: string[] = [];
+          let inQuote = false;
+          for (const line of paraLines) {
+            const isQuoteLine = /^\s*>\s?/.test(line);
+            if (buf.length > 0 && isQuoteLine !== inQuote) {
+              blocks.push(buf.join("\n"));
+              buf = [];
+            }
+            inQuote = isQuoteLine;
+            buf.push(line);
+          }
+          if (buf.length > 0) blocks.push(buf.join("\n"));
+        }
+        return blocks.map((block, j) => {
           const lines = block.split("\n");
           if (lines.every((l) => /^\s*>\s?/.test(l) || !l.trim())) {
             const quoteText = lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n").trim();
@@ -2323,6 +2339,7 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
           conversationId={conversationId}
           messageId={msg.id}
           sourcePrompt={msg.sourcePrompt}
+          assistantContent={msg.content}
           intent={msg.intent}
         />
       )}

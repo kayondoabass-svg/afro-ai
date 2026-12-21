@@ -425,11 +425,13 @@ export function ChatInlineProductCard({
   conversationId,
   messageId,
   sourcePrompt,
+  assistantContent,
   intent,
 }: {
   conversationId: number | null;
   messageId: string;
   sourcePrompt?: string;
+  assistantContent?: string;
   intent?: string;
 }) {
   const kind = detectInlineProductKind(sourcePrompt, intent);
@@ -441,7 +443,14 @@ export function ChatInlineProductCard({
     case "forms":
       return <InlineFormCreatorCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
     case "image":
-      return <InlineImageCard sourcePrompt={sourcePrompt || ""} storageKey={key} />;
+      return (
+        <InlineImageCard
+          conversationId={conversationId}
+          sourcePrompt={sourcePrompt || ""}
+          assistantContent={assistantContent}
+          storageKey={key}
+        />
+      );
     case "video":
       return <InlineVideoUnavailableCard />;
     case "billing":

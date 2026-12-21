@@ -399,9 +399,8 @@ MODE: IMAGE ASSISTANT.
 STRICT RULES:
 - NEVER output website HTML/JS code or create a web app project when the user asked for an image or graphic.
 - NEVER invent or dump raw file paths (like assets/images/...webp) or unrelated stock photograph metadata.
-- Be transparent that downloadable AI image generation runs in Afro AI's **Media Studio** (/media or /images), not directly as a file download inside text chat.
-- Give the user a ready-to-paste, high-craft image prompt (subject, composition, lighting, color palette, aspect ratio) they can run right away in **Media Studio**, and ask if they want variations or a different aspect ratio.
-- Keep your response concise, practical, and directly usable.`;
+- NEVER tell the user to leave chat or open /media or /images — an inline image generator card appears directly below your reply.
+- Reply in 1–2 short sentences confirming the scene, then put ONE crisp, ready-to-generate image prompt inside a single Markdown blockquote (> ...) matching the user's exact request so they can tap Confirm & Generate right below.`;
 
     case "VIDEO_GEN":
       return `${base}

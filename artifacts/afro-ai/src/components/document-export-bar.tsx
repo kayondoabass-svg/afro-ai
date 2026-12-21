@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { sanitizeCsvText } from "@shared/ui-card";
 
 function escapeHtml(text: string): string {
   return text
@@ -233,29 +234,37 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
 
   const handlePrintPdf = () => {
     const html = markdownToCleanDocumentHtml(content, label || "Document");
-    const win = window.open("", "_blank", "noopener,noreferrer");
-    if (!win) {
-      // Fallback: download print-ready HTML if popups are blocked
+    // Use a hidden srcDoc iframe for Print/PDF (window.open with noopener returns null per browser spec).
+    try {
+      const iframe = document.createElement("iframe");
+      iframe.style.position = "fixed";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.srcdoc = html;
+      document.body.appendChild(iframe);
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          // Ignore print dialog cancellation
+        } finally {
+          setTimeout(() => iframe.remove(), 1500);
+        }
+      };
+      return;
+    } catch {
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
       triggerBlobDownload(blob, `${slug}-print.html`);
-      return;
     }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    setTimeout(() => {
-      try {
-        win.focus();
-        win.print();
-      } catch {
-        // Ignore print dialog cancellation
-      }
-    }, 250);
   };
 
   const handleDownloadCsv = () => {
     if (!csvData) return;
-    const blob = new Blob(["\ufeff", csvData], { type: "text/csv;charset=utf-8" });
+    const safeCsv = sanitizeCsvText(csvData);
+    const blob = new Blob(["\ufeff", safeCsv], { type: "text/csv;charset=utf-8" });
     triggerBlobDownload(blob, `${slug}.csv`);
   };
 

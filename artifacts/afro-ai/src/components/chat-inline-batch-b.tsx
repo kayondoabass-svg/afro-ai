@@ -3,7 +3,6 @@ import {
   Check,
   Copy,
   CreditCard,
-  Download,
   ExternalLink,
   Globe,
   Image as ImageIcon,
@@ -14,6 +13,8 @@ import {
   VideoOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { MediaAspectRatio, UiCardStatus } from "@shared/ui-card";
+import { InlineMediaTurn } from "./inline-media-turn";
 
 function readStore<T>(key: string): T | null {
   try {
@@ -45,10 +46,25 @@ function makeIdempotencyKey(): string {
 
 interface PersistedImageJob {
   jobId: string;
-  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  status: UiCardStatus;
   prompt: string;
+  aspectRatio?: MediaAspectRatio;
   idempotencyKey: string;
   error?: string | null;
+}
+
+/** Extract crafted prompt from assistant's > blockquote so text reply & image job always match. */
+export function extractCraftedImagePrompt(assistantContent?: string, fallbackPrompt?: string): string {
+  if (assistantContent) {
+    const quoteLines = assistantContent
+      .split("\n")
+      .filter((line) => /^\s*>\s?/.test(line))
+      .map((line) => line.replace(/^\s*>\s?/, "").trim())
+      .filter(Boolean);
+    const joined = quoteLines.join(" ").trim();
+    if (joined.length >= 16) return joined.slice(0, 1000);
+  }
+  return (fallbackPrompt || "").trim();
 }
 
 export function InlineVideoUnavailableCard() {
@@ -69,58 +85,33 @@ export function InlineVideoUnavailableCard() {
 }
 
 export function InlineImageCard({
+  conversationId,
   sourcePrompt,
+  assistantContent,
   storageKey,
 }: {
+  conversationId?: number | null;
   sourcePrompt: string;
+  assistantContent?: string;
   storageKey: string;
 }) {
   const [persisted, setPersisted] = useState<PersistedImageJob | null>(() =>
     readStore<PersistedImageJob>(storageKey),
   );
-  const [prompt, setPrompt] = useState(() => persisted?.prompt || sourcePrompt.trim());
+  const [prompt, setPrompt] = useState(() =>
+    persisted?.prompt || extractCraftedImagePrompt(assistantContent, sourcePrompt),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idempRef = useRef<string>(persisted?.idempotencyKey || makeIdempotencyKey());
 
-  const persist = (next: PersistedImageJob) => {
+  const persist = (next: PersistedImageJob | null) => {
     setPersisted(next);
-    writeStore(storageKey, next);
+    if (next) writeStore(storageKey, next);
+    else {
+      try { window.localStorage.removeItem(storageKey); } catch { /* ignore */ }
+    }
   };
-
-  // Resume polling automatically if a job is queued/running (including across page refresh!)
-  useEffect(() => {
-    if (!persisted?.jobId) return;
-    if (persisted.status !== "queued" && persisted.status !== "running") return;
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const res = await fetch(`/api/media/jobs/${encodeURIComponent(persisted.jobId)}`, {
-          credentials: "include",
-        });
-        if (!res.ok || cancelled) return;
-        const job = await res.json();
-        if (cancelled) return;
-        const nextStatus = job?.status as PersistedImageJob["status"];
-        if (nextStatus && nextStatus !== persisted.status) {
-          persist({
-            ...persisted,
-            status: nextStatus,
-            error: job?.error || null,
-          });
-        }
-      } catch {
-        // Keep polling on transient network blips
-      }
-    };
-    const timer = window.setInterval(() => void poll(), 2000);
-    void poll();
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persisted?.jobId, persisted?.status]);
 
   const handleGenerate = async () => {
     const cleanPrompt = prompt.trim();
@@ -150,8 +141,9 @@ export function InlineImageCard({
       }
       persist({
         jobId: String(body.id),
-        status: (body.status || "queued") as PersistedImageJob["status"],
+        status: (body.status || "queued") as UiCardStatus,
         prompt: cleanPrompt,
+        aspectRatio: "1:1",
         idempotencyKey: idempRef.current,
         error: body.error || null,
       });
@@ -162,52 +154,32 @@ export function InlineImageCard({
     }
   };
 
-  if (persisted?.status === "queued" || persisted?.status === "running") {
+  if (persisted?.jobId) {
     return (
-      <div
-        className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-xs text-[var(--chat-fg)] space-y-2.5"
-        data-testid="inline-card-image-loading"
-      >
-        <div className="flex items-center gap-2">
-          <Loader2 className="w-4 h-4 text-[var(--chat-gold)] animate-spin shrink-0" aria-hidden="true" />
-          <span className="font-semibold">Creating your image…</span>
-        </div>
-        <div className="aspect-square max-w-[280px] w-full rounded-xl border border-[var(--chat-border)] bg-gradient-to-br from-[var(--chat-surface-elevated)] via-[var(--chat-bg)] to-[var(--chat-surface-elevated)] animate-pulse" />
-        <p className="text-[11px] text-[var(--chat-fg-muted)] truncate">Prompt: {persisted.prompt}</p>
-      </div>
-    );
-  }
-
-  if (persisted?.status === "succeeded") {
-    const assetUrl = `/api/media/jobs/${encodeURIComponent(persisted.jobId)}/asset`;
-    return (
-      <div
-        className="rounded-xl border border-[var(--chat-border)] bg-[var(--chat-surface)] p-3 text-xs text-[var(--chat-fg)] space-y-2.5"
-        data-testid="inline-card-image-ready"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Check className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-            <span className="font-semibold truncate">Image ready</span>
-          </div>
-          <a
-            href={assetUrl}
-            download={`afro-ai-image-${persisted.jobId}.png`}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--chat-border)] bg-[var(--chat-surface-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--chat-fg)] hover:border-[var(--chat-gold)]"
-            data-testid="button-inline-image-download"
-          >
-            <Download className="w-3.5 h-3.5 text-[var(--chat-gold)]" />
-            <span>Download</span>
-          </a>
-        </div>
-        <img
-          src={assetUrl}
-          alt={persisted.prompt}
-          className="w-full max-w-[360px] rounded-xl border border-[var(--chat-border)] object-cover"
-          data-testid="inline-card-image-preview"
-        />
-        <p className="text-[11px] text-[var(--chat-fg-muted)]">Available to download for 72 hours.</p>
-      </div>
+      <InlineMediaTurn
+        jobId={persisted.jobId}
+        conversationId={conversationId}
+        initialStatus={persisted.status}
+        aspectRatio={persisted.aspectRatio || "1:1"}
+        altText={persisted.prompt}
+        onStatusChange={(nextStatus, nextErr) => {
+          persist({ ...persisted, status: nextStatus, error: nextErr ?? null });
+        }}
+        onEditCreated={(nextJob) => {
+          persist({
+            jobId: nextJob.jobId,
+            status: "queued",
+            prompt: nextJob.prompt,
+            aspectRatio: nextJob.aspectRatio,
+            idempotencyKey: makeIdempotencyKey(),
+            error: null,
+          });
+        }}
+        onRetry={() => {
+          idempRef.current = makeIdempotencyKey();
+          persist(null);
+        }}
+      />
     );
   }
 

@@ -38,9 +38,32 @@ export const mediaJobs = pgTable("media_jobs", {
   assetKey: text("asset_key"),
   assetBytes: mediaBytes("asset_bytes"),
   mimeType: text("mime_type"),
+  aspectRatio: varchar("aspect_ratio", { length: 16 }).default("1:1"),
+  parentJobId: varchar("parent_job_id"),
+  altText: text("alt_text"),
+  brandDomain: text("brand_domain"),
+  modelUsed: varchar("model_used", { length: 80 }),
 }, (t) => [
   uniqueIndex("media_jobs_user_idempotency").on(t.userId, t.idempotencyKey),
   index("media_jobs_queue").on(t.status, t.createdAt),
+  index("media_jobs_parent_idx").on(t.parentJobId),
+]);
+
+export const uiCards = pgTable("ui_cards", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: varchar("user_id", { length: 128 }).notNull(),
+  conversationId: integer("conversation_id").notNull(),
+  kind: varchar("kind", { length: 32 }).notNull(),
+  status: varchar("status", { length: 24 }).notNull(),
+  mediaJobId: varchar("media_job_id", { length: 64 }),
+  payload: jsonb("payload").notNull(),
+  error: text("error"),
+  idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("ui_cards_conv_idx").on(t.userId, t.conversationId, t.createdAt),
+  uniqueIndex("ui_cards_idem_uq").on(t.userId, t.idempotencyKey),
 ]);
 
 export const projects = pgTable("projects", {

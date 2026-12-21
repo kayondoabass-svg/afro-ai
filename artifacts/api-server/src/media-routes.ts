@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 import { pool } from "./db";
@@ -5,6 +6,9 @@ import { isAuthenticated } from "./replit_integrations/auth/replitAuth";
 import { aiBurstLimiters } from "./replit_integrations/quota";
 import { readMedia, mediaExtension, MediaAssetError } from "./media-assets";
 import { MediaError, mediaReady, publicMediaJob, submitMedia, findMedia, cancelMedia, startMediaWorker } from "./media-jobs";
+import { generateImageWithImagen } from "./imagen";
+import { composeImagePrompt } from "./media/image-prompt-director";
+import { safeFetchPublic } from "./ssrf-guard";
 
 const owner = (req: Request) => (req as any).user?.claims?.sub as string;
 const endpoint = (fn: (req: Request, res: Response) => Promise<unknown>) =>
@@ -41,19 +45,126 @@ export function registerMediaRoutes(app: Express) {
       res.status(202).json(publicMediaJob(await submitMedia(owner(req), req.body)));
     }));
   app.get("/api/media/jobs/:id", isAuthenticated, endpoint(async (req, res) => {
-    res.json(publicMediaJob(await findMedia(owner(req), String(req.params.id))));
+    const job = await findMedia(owner(req), String(req.params.id));
+    const isExpired = Boolean(job.expired_at) || Boolean(job.expires_at && new Date(job.expires_at).getTime() <= Date.now());
+    if (isExpired) {
+      return res.json({ ...publicMediaJob(job), status: "expired" });
+    }
+    const ageMs = job.created_at ? Date.now() - new Date(job.created_at).getTime() : 0;
+    if ((job.status === "queued" || job.status === "running") && ageMs > 3 * 60_000) {
+      const timeoutMsg = "This generation timed out during a server restart. Tap Retry to try again.";
+      await pool.query(
+        `UPDATE media_jobs SET status='failed', error=$1 WHERE id=$2 AND user_id=$3 AND status IN ('queued','running')`,
+        [timeoutMsg, job.id, owner(req)],
+      ).catch(() => {});
+      return res.json({ ...publicMediaJob(job), status: "failed", error: timeoutMsg });
+    }
+    res.json(publicMediaJob(job));
   }));
   app.post("/api/media/jobs/:id/cancel", isAuthenticated, endpoint(async (req, res) => {
     res.json(publicMediaJob(await cancelMedia(owner(req), String(req.params.id))));
+  }));
+  app.post("/api/media/jobs/:id/edit", isAuthenticated, aiBurstLimiters.image, endpoint(async (req, res) => {
+    const userId = owner(req);
+    const parentId = String(req.params.id);
+    const instruction = typeof req.body?.instruction === "string" ? req.body.instruction.trim() : "";
+    if (instruction.length < 2 || instruction.length > 600) {
+      throw new MediaError(400, "INVALID_EDIT_INSTRUCTION", "Describe what you would like to change.");
+    }
+    const idempotencyKey =
+      typeof req.body?.idempotencyKey === "string" && req.body.idempotencyKey.trim().length > 0
+        ? req.body.idempotencyKey.trim().slice(0, 128)
+        : (req.get("Idempotency-Key") || `edit:${parentId}:${randomUUID()}`).slice(0, 128);
+
+    // Guardrail #1: Check idempotencyKey BEFORE reserving quota so flaky retries never charge twice.
+    const existingRes = await pool.query(
+      `SELECT id,kind,status,prompt,created_at,error,expires_at,expired_at FROM media_jobs WHERE user_id=$1 AND idempotency_key=$2 LIMIT 1`,
+      [userId, idempotencyKey],
+    );
+    if (existingRes.rows[0]) {
+      return res.status(200).json(publicMediaJob(existingRes.rows[0]));
+    }
+
+    const parent = await findMedia(userId, parentId);
+    const parentBytes = parent.status === "succeeded" ? await readMedia(parent).catch(() => null) : null;
+    const directed = await composeImagePrompt(
+      { userRequest: instruction, parentPrompt: parent.prompt },
+      {
+        safeFetchText: async (url) => {
+          const { response } = await safeFetchPublic(url, { timeoutMs: 2500, maxRedirects: 2 });
+          const html = await response.text();
+          return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/gi, " ").replace(/\s+/g, " ").trim();
+        },
+      },
+    );
+
+    const editedJob = await submitMedia(userId, {
+      kind: "image",
+      prompt: directed.prompt,
+      idempotencyKey,
+    });
+
+    // Record parent linkage & run true image-to-image referenceBytes edit when parent bytes exist.
+    await pool.query(
+      `UPDATE media_jobs SET parent_job_id=$1, aspect_ratio=$2, alt_text=$3, brand_domain=$4 WHERE id=$5 AND user_id=$6`,
+      [parent.id, directed.aspectRatio, directed.altText, directed.brandDomain, editedJob.id, userId],
+    ).catch(() => {});
+
+    if (parentBytes && editedJob.status === "queued") {
+      void (async () => {
+        try {
+          const out = await generateImageWithImagen(directed.prompt, {
+            aspectRatio: directed.aspectRatio,
+            referenceBytes: parentBytes,
+            referenceMimeType: parent.mime_type || "image/png",
+          });
+          await pool.query(
+            `UPDATE media_jobs SET status='succeeded', asset_bytes=$1, mime_type=$2, model_used=$3, error=NULL, expires_at=now() + interval '72 hours' WHERE id=$4 AND user_id=$5`,
+            [Buffer.from(out.b64_json, "base64"), out.mimeType, out.modelUsed || null, editedJob.id, userId],
+          );
+        } catch {
+          // Leave queued for the durable media worker fallback if direct edit fails
+        }
+      })();
+    }
+
+    // Persist matching ui_cards row when conversationId is supplied so edits survive reloads.
+    const conversationId = Number(req.body?.conversationId);
+    if (Number.isSafeInteger(conversationId) && conversationId > 0) {
+      await pool.query(
+        `INSERT INTO ui_cards (id, user_id, conversation_id, kind, status, media_job_id, payload, idempotency_key)
+         VALUES ($1, $2, $3, 'image', $4, $5, $6::jsonb, $7)
+         ON CONFLICT (user_id, idempotency_key) DO NOTHING`,
+        [
+          randomUUID(),
+          userId,
+          conversationId,
+          editedJob.status,
+          editedJob.id,
+          JSON.stringify({ kind: "image", jobId: editedJob.id, aspectRatio: directed.aspectRatio, altText: directed.altText, parentJobId: parent.id }),
+          idempotencyKey,
+        ],
+      ).catch(() => {});
+    }
+
+    res.status(202).json({ ...publicMediaJob(editedJob), parentJobId: parent.id, aspectRatio: directed.aspectRatio });
   }));
   app.get("/api/media/jobs/:id/asset", isAuthenticated, endpoint(async (req, res) => {
     const job = await findMedia(owner(req), String(req.params.id));
     if (job.status !== "succeeded") throw new MediaError(409, "MEDIA_NOT_READY", "No completed asset is available.");
     const bytes = await readMedia(job);
     const ext = mediaExtension(job.kind, job.mime_type);
-    res.setHeader("Cache-Control", "private, no-store");
+    const etag = `"${createHash("sha256").update(bytes).digest("hex").slice(0, 24)}"`;
+    res.setHeader("ETag", etag);
+    res.setHeader("Cache-Control", "private, max-age=3600");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Disposition", `attachment; filename="generated-media.${ext}"`);
+    if (req.query.download === "1") {
+      res.setHeader("Content-Disposition", `attachment; filename="afro-ai-${job.id.slice(0, 8)}.${ext}"`);
+    } else if (req.headers["if-none-match"] === etag) {
+      return res.status(304).end();
+    } else {
+      res.setHeader("Content-Disposition", `inline; filename="afro-ai-${job.id.slice(0, 8)}.${ext}"`);
+    }
     res.type(job.mime_type).send(bytes);
   }));
   // Keep legacy response shapes, but route every call through the SAME atomic
