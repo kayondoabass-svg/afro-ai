@@ -173,6 +173,16 @@ function parseBlocks(markdown: string): MarkdownBlock[] {
       };
     }
   }
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
+    if (block.type !== "diagram" || block.root !== "Main idea") continue;
+    const priorHeading = blocks.slice(0, index).reverse().find((item) => item.type === "heading");
+    const priorShortParagraph = blocks.slice(0, index).reverse().find(
+      (item) => item.type === "paragraph" && item.text.length <= 80,
+    );
+    if (priorHeading?.type === "heading") block.root = priorHeading.text;
+    else if (priorShortParagraph?.type === "paragraph") block.root = priorShortParagraph.text;
+  }
   return blocks;
 }
 

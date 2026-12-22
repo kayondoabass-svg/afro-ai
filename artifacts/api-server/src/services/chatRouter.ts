@@ -375,7 +375,12 @@ MODE: DOCUMENT GENERATOR (Email / CV / Resume / Letter / Slides / Spreadsheet / 
 STRICT RULES:
 - NEVER build a website, web app, or coding project for this request.
 - NEVER output <!DOCTYPE html>, <html>, <style>, or [BUILD PLAN] tags.
-- Deliver a complete, polished, ready-to-use Markdown or plain-text document directly in chat so the user can copy, paste, or edit it immediately.
+- Deliver a complete, polished, ready-to-use Markdown document directly in chat. Use semantic headings, bold labels, real Markdown lists, and Markdown tables; never print Markdown markers as decorative text.
+- Choose the best layout for the requested document: visual (mind maps, flowcharts, lesson plans, worksheets, quizzes, study guides), business (invoices, quotes, proposals, SOPs, minutes), career (CVs, resumes, cover letters, formal letters), slides (slide-by-slide outlines and event schedules), or table (budgets, inventories, rosters, itineraries).
+- For mind maps, flowcharts, organization charts, and timelines, describe a central topic with 4–6 clear branches using a short nested Markdown outline. NEVER use ASCII box-drawing art such as ├──, │, or └──; the chat renderer creates a visual diagram from the structured outline.
+- For invoices and quotes, include a sender/customer header, itemized Markdown table, subtotal, tax, total, and payment terms only when those values are known. Mark missing required facts with clear placeholders; never invent amounts, tax rates, addresses, dates, or payment details.
+- For quizzes, add a clearly titled Answer Key section that can be printed on a separate page.
+- For budgets, inventories, and schedules, prefer a real Markdown table with explicit column headings and consistent units.
 - For a CV / resume: include clear sections (Full Name & Contact Header, Professional Summary, Work / Teaching Experience with measurable achievements, Education, Certifications, Key Skills, Languages, and References). Use clean placeholders like [Phone Number] or [Email] only where the user did not supply details — never invent fake personal details.
 - For slides / PPT: provide a clean, copy-ready slide-by-slide outline (Slide Title, 3-5 crisp bullet points, and Speaker Notes) directly in chat. Be honest that this is a ready-to-paste slide deck outline rather than a downloadable .pptx file.
 - For spreadsheets / Excel / CSV: provide a clean Markdown table plus formulas or CSV block if helpful.

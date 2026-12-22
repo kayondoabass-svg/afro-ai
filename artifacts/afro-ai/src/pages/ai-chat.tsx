@@ -6,8 +6,9 @@ import { GithubProjectDialog, githubRepositoryUrl } from "@/components/github-pr
 import { VibePanel, parseVibeMarkers } from "@/components/vibe-chips";
 import { NextStepsCard } from "@/components/next-steps-card";
 import { DocumentExportBar } from "@/components/document-export-bar";
+import { DocumentMarkdown } from "@/components/document-markdown";
 import { ChatInlineProductCard } from "@/components/chat-inline-products";
-import { renderSafeInlineMarkdown, ReplyFeedbackButtons, resolveProjectRequest } from "@/lib/chat-markdown-inline";
+import { ReplyFeedbackButtons, resolveProjectRequest } from "@/lib/chat-markdown-inline";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -1549,52 +1550,7 @@ function RequirementsCheckCard({ content }: { content: string }) {
 }
 
 function MarkdownText({ text }: { text: string }) {
-  const lines = text.split("\n");
-  const elements: React.ReactNode[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (/^### /.test(line)) {
-      elements.push(<h3 key={i} className="text-sm font-bold mt-3 mb-1 text-foreground">{renderInline(line.slice(4))}</h3>);
-    } else if (/^## /.test(line)) {
-      elements.push(<h2 key={i} className="text-base font-bold mt-3 mb-1 text-foreground">{renderInline(line.slice(3))}</h2>);
-    } else if (/^# /.test(line)) {
-      elements.push(<h2 key={i} className="text-lg font-bold mt-3 mb-1 text-foreground">{renderInline(line.slice(2))}</h2>);
-    } else if (/^---+$/.test(line.trim())) {
-      elements.push(<hr key={i} className="border-border/50 my-2" />);
-    } else if (/^[-*] /.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^[-*] /.test(lines[i])) {
-        items.push(lines[i].slice(2));
-        i++;
-      }
-      elements.push(<ul key={`ul-${i}`} className="list-disc list-inside space-y-0.5 my-1 ml-2">{items.map((it, j) => <li key={j} className="text-sm">{renderInline(it)}</li>)}</ul>);
-      continue;
-    } else if (/^\d+\. /.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^\d+\. /.test(lines[i])) {
-        items.push(lines[i].replace(/^\d+\. /, ""));
-        i++;
-      }
-      elements.push(<ol key={`ol-${i}`} className="list-decimal list-inside space-y-0.5 my-1 ml-2">{items.map((it, j) => <li key={j} className="text-sm">{renderInline(it)}</li>)}</ol>);
-      continue;
-    } else if (line.trim() === "") {
-      if (elements.length > 0) elements.push(<div key={`sp-${i}`} className="h-1" />);
-    } else {
-      elements.push(<p key={i} className="text-sm leading-relaxed break-words">{renderInline(line)}</p>);
-    }
-    i++;
-  }
-  return <div className="space-y-0.5">{elements}</div>;
-}
-
-function renderInline(text: string): React.ReactNode[] {
-  return renderSafeInlineMarkdown(text, {
-    strongClassName: "font-semibold",
-    emClassName: "italic",
-    codeClassName: "bg-muted/60 rounded px-1 py-0.5 text-xs font-mono",
-    linkClassName: "underline underline-offset-2 font-medium text-primary break-all hover:opacity-80",
-  });
+  return <DocumentMarkdown text={text} className="space-y-2 text-sm leading-relaxed" />;
 }
 
 export default function AIChatPage() {
@@ -2642,9 +2598,7 @@ export default function AIChatPage() {
             if (data.type === "status" && typeof data.message === "string") {
               setStatusMessage(data.message);
             }
-            if (data.type === "model-fallback") {
-              setStatusMessage("Switching to backup model to finish your reply...");
-            }
+            // A successful provider fallback is operational telemetry, not a user-facing warning.
             if (data.type === "github-import") {
               setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
               setProjectGithubMode("import");
@@ -2788,9 +2742,7 @@ export default function AIChatPage() {
             if (data.type === "status" && typeof data.message === "string") {
               setStatusMessage(data.message);
             }
-            if (data.type === "model-fallback") {
-              setStatusMessage("Switching to backup model to finish your reply...");
-            }
+            // A successful provider fallback is operational telemetry, not a user-facing warning.
             if (data.type === "github-import") {
               setGithubImportUrl(typeof data.repoUrl === "string" ? data.repoUrl : "");
               setProjectGithubMode("import");

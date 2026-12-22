@@ -27,6 +27,7 @@ import { AgentStructuredText } from "@/components/agent-structured-text";
 import { AgentCodeBlock, AgentHtmlPreview } from "@/components/agent-code-block";
 import { AgentSearchButton, AgentSearchContext } from "@/components/agent-search-button";
 import { DocumentExportBar } from "@/components/document-export-bar";
+import { DocumentMarkdown } from "@/components/document-markdown";
 import { ChatInlineProductCard } from "@/components/chat-inline-products";
 import { FullstackInfrastructure } from "@/components/fullstack-infrastructure";
 import { ProjectWorkbench } from "@/components/project-workbench";
@@ -306,7 +307,6 @@ export default function AgentPage() {
   const [toolActivity, setToolActivity] = useState<ProjectToolActivity[]>([]);
   const [projectUsage, setProjectUsage] = useState<ProjectUsageActivity | null>(null);
   const [maxJobTokens, setMaxJobTokens] = useState(50000);
-  const [providerNotice, setProviderNotice] = useState<string | null>(null);
   const [openedProjectFile, setOpenedProjectFile] = useState<ProjectFile | null>(null);
   const [workspaceMobileView, setWorkspaceMobileView] = useState<"chat" | "preview">("chat");
   const [workspaceChatWidth, setWorkspaceChatWidth] = useState(52);
@@ -321,7 +321,7 @@ export default function AgentPage() {
   useEffect(() => {
     if (!working && activeProjectId) void qc.invalidateQueries({ queryKey: ["/api/projects", activeProjectId, "preview"] });
   }, [working, activeProjectId, qc]);
-  useEffect(() => { setProjectUsage(null); setProviderNotice(null); }, [conversationId]);
+  useEffect(() => { setProjectUsage(null); }, [conversationId]);
   const [workspaceError, setWorkspaceError] = useState<{ message: string; retry?: () => void; editorHref?: string } | null>(null);
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const conversationRef = useRef<number | null>(null);
@@ -674,7 +674,6 @@ export default function AgentPage() {
     setWorking(true);
     setFailedTurn(null);
     setRequestActivity({ status: "sending", mode });
-    setProviderNotice(null);
     setWorkingStatus(t("chat.statusThinking"));
     setSearchActivity(null);
     setStreamingContent("");
@@ -757,10 +756,9 @@ export default function AgentPage() {
       const activity = parseSearchActivity(evt);
       if (activity) { currentSearchActivity = activity; setSearchActivity(activity); return; }
       if (evt && evt.type === "error") { serverError = evt.message || t("chat.toastAgentError"); return; }
-      if (evt?.type === "model-fallback" && typeof evt.to === "string") {
-        setProviderNotice("The configured service was unavailable. A compatible service handled this response instead.");
-        return;
-      }
+      // Provider fallback details remain in server logs and chat analytics.
+      // A compatible response is successful, so do not add an internal warning to the conversation.
+      if (evt?.type === "model-fallback") return;
       if (evt && typeof evt.error === "string") { serverError = evt.error; return; }
       if (evt?.type === "status" && typeof evt.message === "string") {
         setWorkingStatus(evt.message);
@@ -1167,7 +1165,6 @@ export default function AgentPage() {
       setWorking(false);
       setRequestActivity(null);
       setFailedTurn(null);
-      setProviderNotice(null);
       setProjectUsage(null);
       setSourceSyncError("");
       setWorkspaceError(null);
@@ -1285,7 +1282,6 @@ export default function AgentPage() {
         setWorking(false);
         setRequestActivity(null);
         setFailedTurn(null);
-        setProviderNotice(null);
         setProjectUsage(null);
         setSourceSyncError("");
         setWorkspaceError(null);
@@ -1862,7 +1858,6 @@ export default function AgentPage() {
           </div>
         )}
 
-        {providerNotice && <p role="status" className="rounded-lg border border-[var(--chat-border)] bg-[var(--chat-surface)] px-3 py-1.5 text-xs text-[var(--chat-fg-muted)]">{providerNotice}</p>}
         {(messages.length > 0 || working || conversationId !== null) && <ProjectVisualAuditChat
           compactTools
           showProjectTools={hasFilesOrWorkspace}
@@ -2329,7 +2324,9 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
         </div>
       )}
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
-      <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />
+      {msg.intent === "DOCUMENT_GEN"
+        ? <DocumentMarkdown text={msg.content} />
+        : <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />}
       <ChatSourcePills sources={msg.groundedSources} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <DocumentExportBar content={msg.content} label={msg.intentLabel} />

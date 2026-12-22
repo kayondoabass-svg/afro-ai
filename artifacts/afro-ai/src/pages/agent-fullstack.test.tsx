@@ -96,7 +96,7 @@ describe("full-stack agent workspace", () => {
     expect(state.visualProps.mock.calls.at(-1)![0].liveToolActivity).toHaveLength(2);
   });
 
-  it("detects metadata without a mode hint, opens Files and disables static deployment", async () => {
+  it("keeps successful provider fallback internal and preserves workspace protections", async () => {
     render(<AgentPage />);
     expect(screen.getByTestId("fullstack-source-notice")).toHaveTextContent("a ready database does not mean the app is running");
     expect(screen.getByTestId("fullstack-infrastructure")).toBeInTheDocument();
@@ -114,9 +114,8 @@ describe("full-stack agent workspace", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/conversations/91/messages", expect.objectContaining({
       body: JSON.stringify({ content: "Add a health endpoint", projectAgent: true, maxJobTokens: 50000 }),
     })));
-    const fallbackNotice = await screen.findByText("The configured service was unavailable. A compatible service handled this response instead.");
-    expect(fallbackNotice).toHaveAttribute("role", "status");
-    expect(fallbackNotice).not.toHaveTextContent("gemini");
+    expect(await screen.findByText("Review ready.")).toBeInTheDocument();
+    expect(screen.queryByText(/configured service was unavailable/i)).not.toBeInTheDocument();
   });
 
   it.each(["setup_failed", "initializing"])("blocks sending and conversation creation while %s", (status) => {
