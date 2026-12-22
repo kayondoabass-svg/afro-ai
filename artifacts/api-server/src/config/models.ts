@@ -44,8 +44,8 @@ export const RETIRED_MODEL_IDS: Record<string, RetiredModelNotice> = {
   },
   "veo-2.0-generate-001": {
     retiredOn: "2026-12-21",
-    replacement: "configure VEO_MODEL when an active video model is available",
-    note: "Unavailable on active Gemini API key; video generation requires an explicitly configured live VEO_MODEL.",
+    replacement: "gemini-omni-1.2-flash",
+    note: "Unavailable on active Gemini API key; use gemini-omni-1.2-flash via the Interactions API.",
   },
   "imagen-4.0-generate-001": {
     retiredOn: "2026-08-17",
@@ -146,15 +146,13 @@ export function getImageModelConfig(): {
 export function getVideoModelConfig(): {
   primary: string;
   available: boolean;
-  apiMode: "predictLongRunning";
+  apiMode: "interactions" | "predictLongRunning";
 } {
-  const configured = (process.env.VEO_MODEL || "").trim();
+  const primary = (process.env.VEO_MODEL || "gemini-omni-1.2-flash").trim();
   return {
-    // Only mark video available when an active VEO_MODEL is explicitly configured
-    // and not in RETIRED_MODEL_IDS, preventing raw 404s or silent billing attempts.
-    primary: configured || "unconfigured",
-    available: Boolean(configured) && !checkRetiredModel(configured),
-    apiMode: "predictLongRunning",
+    primary,
+    available: Boolean(primary) && !checkRetiredModel(primary),
+    apiMode: /^veo-/i.test(primary) ? "predictLongRunning" : "interactions",
   };
 }
 

@@ -73,11 +73,13 @@ describe("config/models central AI model registry", () => {
     expect(img.apiMode).toBe("generateContent");
 
     const vid = getVideoModelConfig();
-    expect(vid.available).toBe(false);
+    expect(vid.primary).toBe("gemini-omni-1.2-flash");
+    expect(vid.available).toBe(true);
+    expect(vid.apiMode).toBe("interactions");
 
     expect(checkRetiredModel("gpt-4.1-nano")?.replacement).toBe("gpt-5.4-nano");
     expect(checkRetiredModel("gpt-image-1")?.replacement).toBe("gpt-image-2");
     expect(checkRetiredModel("imagen-3.0-generate-002")?.replacement).toBe("gemini-2.5-flash-image");
-    expect(checkRetiredModel("veo-2.0-generate-001")).toBeTruthy();
+    expect(checkRetiredModel("veo-2.0-generate-001")?.replacement).toBe("gemini-omni-1.2-flash");
   });
 });

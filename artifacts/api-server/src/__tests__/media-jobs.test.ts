@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(), connect: vi.fn(), provider: vi.fn(), store: vi.fn(), remove: vi.fn(),
 }));
 vi.mock("../db", () => ({ pool: { query: mocks.query, connect: mocks.connect } }));
-vi.mock("../replit_integrations/quota", () => ({
+vi.mock("../replit_integrations/quota", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../replit_integrations/quota")>(),
   COST_CENTS: { image: 10, video: 200 },
   DAILY_REQUEST_LIMITS: { image: { starter: 5, payg: 1000 }, video: { starter: 0, payg: 50 } },
 }));
@@ -82,11 +83,20 @@ describe("durable media jobs", () => {
   it("rolls back quota rejection without debiting or inserting", async () => {
     const c = client(sql => {
       if (sql.includes("FROM users")) return { rows: [{ id: "u", plan: "starter" }] };
+      if (sql.includes("used_week")) return { rows: [{ used_week: 5, used_month: 5 }] };
       if (sql.includes("FILTER")) return { rows: [{ used: 5, spent: 0 }] };
     });
-    await expect(submitMedia("u", input)).rejects.toMatchObject({ code: "DAILY_QUOTA_REACHED" });
+    await expect(submitMedia("u", input)).rejects.toMatchObject({ code: "WEEKLY_IMAGE_QUOTA_REACHED" });
     expect(c.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
     expect(c.query.mock.calls.some(([sql]) => sql.startsWith("INSERT") || sql.startsWith("UPDATE"))).toBe(false);
+
+    const c2 = client(sql => {
+      if (sql.includes("FROM users")) return { rows: [{ id: "u2", plan: "payg", payg_balance: 500, payg_limit: 0 }] };
+      if (sql.includes("FILTER")) return { rows: [{ used: 1000, spent: 0 }] };
+    });
+    await expect(submitMedia("u2", input)).rejects.toMatchObject({ code: "DAILY_QUOTA_REACHED" });
+    expect(c2.query.mock.calls.at(-1)?.[0]).toBe("ROLLBACK");
+    expect(c2.query.mock.calls.some(([sql]) => sql.startsWith("INSERT") || sql.startsWith("UPDATE"))).toBe(false);
   });
   it("returns an existing idempotent job without charging again", async () => {
     const old = { id: "old", kind: "image", prompt: "A tree", duration: null };
