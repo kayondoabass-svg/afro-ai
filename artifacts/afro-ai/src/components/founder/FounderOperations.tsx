@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import { useGetFounderOverview, getGetFounderOverviewQueryKey } from "@workspace/api-client-react";
 import type { FounderOverview } from "@workspace/api-client-react";
 import { AlertTriangle, ArrowUpRight, ChevronLeft, ChevronRight, CircleAlert, Database, ExternalLink, PlugZap, RefreshCw, Search, ShieldCheck } from "lucide-react";
@@ -114,10 +115,59 @@ function money(cents: number | null) {
 export function FounderOperations({ isFounder, initialSection, initialStatus, initialOwner, initialId, onClearSection }: {
   isFounder: boolean; initialSection?: SectionId | null; initialStatus?: string; initialOwner?: string; initialId?: string; onClearSection?: () => void;
 }) {
+  const { toast } = useToast();
   const [section, setSection] = useState<SectionId | null>(initialSection ?? null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [owner, setOwner] = useState(initialOwner || "");
+  const [userPlanDraft, setUserPlanDraft] = useState<Record<string, string>>({});
+  const [userCreditDraft, setUserCreditDraft] = useState<Record<string, string>>({});
+  const [userActionBusy, setUserActionBusy] = useState<Record<string, boolean>>({});
+
+  const handleUpdateUserPlan = async (userId: string, plan: string) => {
+    setUserActionBusy(prev => ({ ...prev, [userId]: true }));
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/plan`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.message || `Plan update failed (${res.status})`);
+      }
+      toast({ title: "Plan updated", description: `User ${userId} set to ${plan}.` });
+      void recordsQuery.refetch();
+    } catch (e: any) {
+      toast({ title: "Plan update failed", description: e?.message || "Could not update user plan.", variant: "destructive" });
+    } finally {
+      setUserActionBusy(prev => ({ ...prev, [userId]: false }));
+    }
+  };
+
+  const handleAddUserCredits = async (userId: string, dollars: string) => {
+    setUserActionBusy(prev => ({ ...prev, [userId]: true }));
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/credits`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dollars: parseFloat(dollars) }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.message || `Credit top-up failed (${res.status})`);
+      }
+      toast({ title: "Credits added", description: `Added $${dollars} to user ${userId}.` });
+      setUserCreditDraft(prev => ({ ...prev, [userId]: "" }));
+      void recordsQuery.refetch();
+    } catch (e: any) {
+      toast({ title: "Credit top-up failed", description: e?.message || "Could not add credits.", variant: "destructive" });
+    } finally {
+      setUserActionBusy(prev => ({ ...prev, [userId]: false }));
+    }
+  };
   const [id, setId] = useState(initialId || "");
   const [authBrandingRecordId, setAuthBrandingRecordId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -413,8 +463,65 @@ export function FounderOperations({ isFounder, initialSection, initialStatus, in
                         return <td key={column.key} className="max-w-[260px] px-4 py-3 align-top" title={value}>{renderRecordCell(column, row)}</td>;
                       })}
                       <td className="whitespace-nowrap px-4 py-3 align-top">
-                        <div className="flex items-center gap-2">
-                          {recordId !== "—" && <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => section === "apps" ? setAppDetailsId(recordId) : openRelatedRecord(section, recordId)} aria-label={`View details for record ${recordId}`}>View details</Button>}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {recordId !== "—" && <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => section === "apps" ? setAppDetailsId(recordId) : openRelatedRecord(section, recordId)} aria-label={`View details for record ${recordId}`}>{section === "apps" ? "Details / Fix HTML" : "View details"}</Button>}
+                          {section === "users" && recordId !== "—" && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => openRelatedRecord("apps", recordId)}
+                                data-testid={`button-founder-user-websites-${recordId}`}
+                              >
+                                Websites
+                              </Button>
+                              <select
+                                aria-label={`Plan for user ${recordId}`}
+                                className="h-7 rounded border border-border bg-background px-1.5 text-xs"
+                                value={userPlanDraft[recordId] ?? String(row.plan || "starter")}
+                                onChange={e => setUserPlanDraft(prev => ({ ...prev, [recordId]: e.target.value }))}
+                                data-testid={`select-founder-user-plan-${recordId}`}
+                              >
+                                <option value="starter">Starter</option>
+                                <option value="pro">Pro</option>
+                                <option value="business">Business</option>
+                                <option value="payg">PAYG</option>
+                              </select>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                disabled={Boolean(userActionBusy[recordId])}
+                                onClick={() => void handleUpdateUserPlan(recordId, userPlanDraft[recordId] ?? String(row.plan || "starter"))}
+                                data-testid={`button-founder-set-plan-${recordId}`}
+                              >
+                                Set
+                              </Button>
+                              <Input
+                                type="number"
+                                placeholder="$"
+                                aria-label={`Add credits for user ${recordId}`}
+                                className="h-7 w-14 px-1.5 text-xs"
+                                value={userCreditDraft[recordId] || ""}
+                                onChange={e => setUserCreditDraft(prev => ({ ...prev, [recordId]: e.target.value }))}
+                                data-testid={`input-founder-credits-${recordId}`}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-xs text-yellow-400 border-yellow-500/30"
+                                disabled={Boolean(userActionBusy[recordId]) || !userCreditDraft[recordId]}
+                                onClick={() => void handleAddUserCredits(recordId, userCreditDraft[recordId])}
+                                data-testid={`button-founder-add-credits-${recordId}`}
+                              >
+                                +₵
+                              </Button>
+                            </>
+                          )}
                           {(section === "auth-projects" || section === "auth-branding") && recordId !== "—" && <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => setAuthBrandingRecordId(recordId)} aria-label={`View Auth branding for project ${recordId}`}>Branding</Button>}
                           {liveHref && <a href={liveHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Live site<ExternalLink className="h-3 w-3" /></a>}
                         </div>

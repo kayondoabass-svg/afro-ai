@@ -77,9 +77,51 @@ export function FounderAppDetails({ appId, isFounder, open, onOpenChange }: {
   const [confirmSuspend, setConfirmSuspend] = useState(false);
   const [confirmReactivate, setConfirmReactivate] = useState(false);
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const [htmlEditorOpen, setHtmlEditorOpen] = useState(false);
+  const [htmlDraft, setHtmlDraft] = useState("");
+  const [htmlFixReason, setHtmlFixReason] = useState("");
+  const [htmlLoading, setHtmlLoading] = useState(false);
   const enabled = isFounder && open && appId !== null && appId !== "";
 
-  useEffect(() => { setReason(""); setConfirmSuspend(false); setConfirmReactivate(false); setConfirmRetry(false); }, [appId]);
+  useEffect(() => {
+    setReason("");
+    setConfirmSuspend(false);
+    setConfirmReactivate(false);
+    setConfirmRetry(false);
+    setHtmlEditorOpen(false);
+    setHtmlDraft("");
+    setHtmlFixReason("");
+  }, [appId]);
+
+  const loadPublicHtml = async () => {
+    if (appId === null || appId === "") return;
+    setHtmlLoading(true);
+    try {
+      const res = await apiRequest("GET", `/api/admin/published-apps/${encodeURIComponent(String(appId))}/public-html`);
+      const data = await res.json();
+      setHtmlDraft(typeof data?.htmlContent === "string" ? data.htmlContent : "");
+      setHtmlEditorOpen(true);
+    } catch (e: any) {
+      toast({ title: "Could not load public HTML", description: e?.message || "Please try again.", variant: "destructive" });
+    } finally {
+      setHtmlLoading(false);
+    }
+  };
+
+  const savePublicHtml = useMutation({
+    mutationFn: async () => {
+      await apiRequest("PUT", `/api/admin/published-apps/${encodeURIComponent(String(appId))}/public-html`, {
+        htmlContent: htmlDraft,
+        reason: htmlFixReason.trim(),
+      });
+    },
+    onSuccess: () => {
+      invalidate();
+      setHtmlFixReason("");
+      toast({ title: "Public website HTML updated", description: "Fix published and recorded in founder audit history." });
+    },
+    onError: (e: any) => toast({ title: "Save failed", description: e?.message || "Could not update public website HTML.", variant: "destructive" }),
+  });
 
   const query = useQuery<FounderAppDetailsData>({
     queryKey: founderAppDetailsKey(appId ?? ""),
@@ -216,6 +258,55 @@ export function FounderAppDetails({ appId, isFounder, open, onOpenChange }: {
                   {d.source.message && <p className="pt-1 text-xs text-muted-foreground" data-testid="text-source-message">{d.source.message}</p>}
                 </div> : <Unavailable name="source" />}
                 <p className="text-[11px] text-muted-foreground">Counts and sizes only. Private source content is never shown here.</p>
+              </Block>
+
+              <Block title="Fix visible public website errors" testId="section-public-html-fix">
+                <p className="text-xs text-muted-foreground">
+                  Public website HTML only — private user secrets, API keys, and environment variables are never exposed or editable here.
+                </p>
+                {!htmlEditorOpen ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={htmlLoading}
+                    onClick={() => void loadPublicHtml()}
+                    data-testid="button-load-public-html"
+                  >
+                    {htmlLoading ? "Loading public HTML..." : "Inspect / Edit Public Website HTML"}
+                  </Button>
+                ) : (
+                  <div className="space-y-2 rounded-lg border p-3">
+                    <Textarea
+                      value={htmlDraft}
+                      onChange={e => setHtmlDraft(e.target.value)}
+                      rows={10}
+                      className="font-mono text-xs"
+                      aria-label="Public website HTML"
+                      data-testid="textarea-public-html"
+                    />
+                    <Textarea
+                      value={htmlFixReason}
+                      onChange={e => setHtmlFixReason(e.target.value)}
+                      rows={2}
+                      maxLength={500}
+                      placeholder="Brief reason for this fix (logged in founder audit history, min 5 chars)"
+                      data-testid="input-public-html-reason"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setHtmlEditorOpen(false)}>Close</Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={!htmlDraft.trim() || htmlFixReason.trim().length < 5 || savePublicHtml.isPending}
+                        onClick={() => savePublicHtml.mutate()}
+                        data-testid="button-save-public-html"
+                      >
+                        {savePublicHtml.isPending ? "Saving..." : "Save Public HTML Fix"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </Block>
 
               <Block title="Hosting policy" testId="section-hosting">

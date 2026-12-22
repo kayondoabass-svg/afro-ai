@@ -744,6 +744,15 @@ export default function FounderDashboardPage() {
                           >
                             +₵
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="h-6 text-[10px] px-2"
+                            onClick={() => openFounderRecords("apps", "", "", u.id)}
+                            data-testid={`button-view-user-websites-${u.id}`}
+                          >
+                            Websites
+                          </Button>
                         </div>
                       </div>
                     ))

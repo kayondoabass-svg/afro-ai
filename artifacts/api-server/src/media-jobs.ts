@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pool } from "./db";
 import { queueCreditBalanceCheck } from "./credit-balance-alerts";
-import { COST_CENTS, DAILY_REQUEST_LIMITS, type UserPlan } from "./replit_integrations/quota";
+import { COST_CENTS, DAILY_REQUEST_LIMITS, evaluateFreeImageCap, type UserPlan } from "./replit_integrations/quota";
 import { generateImageWithImagen, generateImageWithOpenAIFallback, isImagenAvailable } from "./imagen";
 import { generateVideoWithVeo, isVeoAvailable } from "./veo";
 import { storeMedia, deleteStoredMedia, mediaExtension, MAX_MEDIA_BYTES, MediaAssetError } from "./media-assets";
@@ -70,11 +70,24 @@ export async function submitMedia(userId: string, raw: unknown) {
     providerReady(input.kind);
     const plan: UserPlan = ["pro", "business", "payg"].includes(user.plan) ? user.plan : "starter";
     const cost = COST_CENTS[input.kind];
+    if (input.kind === "image" && plan === "starter") {
+      const { rows: [imgUsage] } = await c.query(
+        `SELECT
+           count(*) FILTER (WHERE created_at >= now() - interval '7 days')::int AS used_week,
+           count(*)::int AS used_month
+         FROM usage_logs
+         WHERE user_id=$1 AND kind='image' AND created_at >= now() - interval '30 days'`,
+        [userId]);
+      const verdict = evaluateFreeImageCap(imgUsage?.used_week ?? 0, imgUsage?.used_month ?? 0);
+      if (!verdict.allowed) {
+        throw new MediaError(429, verdict.code || "WEEKLY_IMAGE_QUOTA_REACHED", verdict.error || "Free image limit reached.");
+      }
+    }
     const { rows: [usage] } = await c.query(
       `SELECT count(*) FILTER (WHERE kind=$2)::int AS used, coalesce(sum(cost_cents),0)::int AS spent
        FROM usage_logs WHERE user_id=$1 AND created_at >= (date_trunc('day',now() AT TIME ZONE 'UTC'))`,
       [userId, input.kind]);
-    if (usage.used >= DAILY_REQUEST_LIMITS[input.kind][plan])
+    if (!(input.kind === "image" && plan === "starter") && usage.used >= DAILY_REQUEST_LIMITS[input.kind][plan])
       throw new MediaError(429, "DAILY_QUOTA_REACHED", "Daily generation limit reached. Resets at midnight UTC.");
     if (plan === "payg") {
       if (user.payg_balance < cost) throw new MediaError(402, "PAYG_INSUFFICIENT_BALANCE", "Insufficient PAYG credits.");

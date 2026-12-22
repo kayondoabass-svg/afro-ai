@@ -246,7 +246,7 @@ export function InlineImageCard({
       </label>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] text-[var(--chat-fg-muted)]">Uses 1 image from your daily quota · 1024×1024 PNG</span>
+        <span className="text-[11px] text-[var(--chat-fg-muted)]">Free: 5 images/week (20/month) · 1024×1024 PNG</span>
         <Button
           type="button"
           size="sm"

@@ -4,6 +4,7 @@ import { publicationLinkSql } from "./founder-records";
 import { FREE_HOSTING_DAYS } from "./app-suspension-policy";
 import { removePublishedApp } from "./app-management";
 import { ProjectLifecycleError } from "./project-lifecycle";
+import { isR2Configured, putBlob } from "./r2";
 
 /** Founder-only, explicit metadata projection. No HTML/source, credentials or payment payloads. */
 export async function founderAppDetails(appId: number) {
@@ -84,5 +85,71 @@ export function registerFounderAppDetails(app: Express, isFounder: RequestHandle
       if (!details) { res.status(404).json({ message: "App not found." }); return; }
       res.json(details);
     } catch { res.status(503).json({ message: "App details are temporarily unavailable. No records were changed." }); }
+  });
+
+  // Publicly served website HTML ONLY — never queries or exposes app_secrets, API keys, env vars, or private user credentials.
+  app.get("/api/admin/published-apps/:id/public-html", isFounder, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const raw = String(req.params.id);
+    if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+      res.status(400).json({ message: "Invalid app ID." }); return;
+    }
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, title, subdomain, custom_domain AS "customDomain", html_content AS "htmlContent", updated_at AS "updatedAt"
+         FROM published_apps WHERE id=$1`,
+        [Number(raw)],
+      );
+      if (!rows.length) { res.status(404).json({ message: "App not found." }); return; }
+      res.json(rows[0]);
+    } catch {
+      res.status(503).json({ message: "Public website HTML could not be loaded right now." });
+    }
+  });
+
+  app.put("/api/admin/published-apps/:id/public-html", isFounder, async (req: any, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const raw = String(req.params.id);
+    if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+      res.status(400).json({ message: "Invalid app ID." }); return;
+    }
+    const htmlContent = typeof req.body?.htmlContent === "string" ? req.body.htmlContent : "";
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    if (!htmlContent.trim() || Buffer.byteLength(htmlContent, "utf8") > 2 * 1024 * 1024) {
+      res.status(400).json({ message: "Valid public HTML content (up to 2 MB) is required." }); return;
+    }
+    if (reason.length < 5 || reason.length > 500) {
+      res.status(400).json({ message: "Enter a brief reason (5–500 characters) for the audit log." }); return;
+    }
+    const actor = req.user?.claims?.sub;
+    if (!actor) { res.status(401).json({ message: "A signed-in founder is required." }); return; }
+    try {
+      const appId = Number(raw);
+      const { rows } = await pool.query(
+        `UPDATE published_apps SET html_content=$1, updated_at=now() WHERE id=$2
+         RETURNING id, title, subdomain, html_r2_key AS "htmlR2Key", updated_at AS "updatedAt"`,
+        [htmlContent, appId],
+      );
+      if (!rows.length) { res.status(404).json({ message: "App not found." }); return; }
+      if (isR2Configured()) {
+        try {
+          const r2Key = rows[0].htmlR2Key || `sites/${appId}.html`;
+          await putBlob(r2Key, htmlContent, "text/html; charset=utf-8");
+          if (!rows[0].htmlR2Key) {
+            await pool.query("UPDATE published_apps SET html_r2_key=$1 WHERE id=$2", [r2Key, appId]).catch(() => {});
+          }
+        } catch {
+          // Database copy remains authoritative
+        }
+      }
+      await pool.query(
+        `INSERT INTO founder_action_audit (actor_id, action, target, metadata)
+         VALUES ($1, 'update_public_html', $2, $3::jsonb)`,
+        [actor, `app:${appId}`, JSON.stringify({ reason, bytes: Buffer.byteLength(htmlContent, "utf8") })],
+      ).catch(() => {});
+      res.json({ ok: true, id: rows[0].id, updatedAt: rows[0].updatedAt });
+    } catch {
+      res.status(503).json({ message: "Could not save public HTML update right now." });
+    }
   });
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
 import { runKeys, expiredRuns, validManifest, quoteIdentifier, MAX_ARCHIVE_BYTES, MAX_WORK_BYTES } from "./policy.mjs";
@@ -75,4 +75,13 @@ test("D1 exports restore in isolated SQLite and reject missing tables or filesys
     await writeFile(`${dir}/d1/0.sql`, "ATTACH DATABASE '/tmp/not-a-backup.sqlite' AS escaped;");
     await assert.rejects(command("python3", ["scripts/backup/verify-sqlite.py"], { input }));
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+test("backup runner and systemd service default to disk-backed staging to protect low-RAM VPS hosts", async () => {
+  const runnerSrc = await readFile("scripts/backup/run.mjs", "utf8");
+  const serviceSrc = await readFile("scripts/backup/systemd/afro-ai-backup.service", "utf8");
+  assert.match(runnerSrc, /AFRO_BACKUP_STAGING_DIR/);
+  assert.match(runnerSrc, /\/var\/tmp\/afro-ai-backup/);
+  assert.doesNotMatch(runnerSrc, /const root = "\/run\/afro-ai-backup"/);
+  assert.match(serviceSrc, /AFRO_BACKUP_STAGING_DIR=\/var\/tmp\/afro-ai-backup/);
+  assert.match(serviceSrc, /MemoryMax=384M/);
 });

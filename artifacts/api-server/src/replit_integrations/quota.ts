@@ -30,6 +30,39 @@ export const DAILY_REQUEST_LIMITS: Record<AiKind, Record<UserPlan, number>> = {
   video: { starter: 0,   pro: 0,    business: 5,    payg: 50   },
 };
 
+// Free (starter) image generation is strictly capped at 5 per rolling 7-day week
+// and 20 per rolling 30-day month so free users cannot exhaust 150 images/month.
+export const FREE_IMAGE_WEEKLY_LIMIT = 5;
+export const FREE_IMAGE_MONTHLY_LIMIT = 20;
+
+export function evaluateFreeImageCap(usedWeek: number, usedMonth: number): {
+  allowed: boolean;
+  code?: "WEEKLY_IMAGE_QUOTA_REACHED" | "MONTHLY_IMAGE_QUOTA_REACHED";
+  limit?: number;
+  used?: number;
+  error?: string;
+} {
+  if (usedWeek >= FREE_IMAGE_WEEKLY_LIMIT) {
+    return {
+      allowed: false,
+      code: "WEEKLY_IMAGE_QUOTA_REACHED",
+      limit: FREE_IMAGE_WEEKLY_LIMIT,
+      used: usedWeek,
+      error: `Free accounts can generate up to ${FREE_IMAGE_WEEKLY_LIMIT} images per week (${FREE_IMAGE_MONTHLY_LIMIT} per month). Upgrade your plan or top up credits to generate more.`,
+    };
+  }
+  if (usedMonth >= FREE_IMAGE_MONTHLY_LIMIT) {
+    return {
+      allowed: false,
+      code: "MONTHLY_IMAGE_QUOTA_REACHED",
+      limit: FREE_IMAGE_MONTHLY_LIMIT,
+      used: usedMonth,
+      error: `Free accounts can generate up to ${FREE_IMAGE_MONTHLY_LIMIT} images per month (${FREE_IMAGE_WEEKLY_LIMIT} per week). Upgrade your plan or top up credits to generate more.`,
+    };
+  }
+  return { allowed: true };
+}
+
 // PAYG charge per generation. Must clear provider cost + Pesapal fees (~3.5%).
 // gemini-2.5-flash chat ~0.2c, imagen-3 ~4c, veo-2 ~5s clip ~175c.
 export const COST_CENTS: Record<AiKind, number> = {
@@ -293,6 +326,41 @@ export function aiQuotaGuard(kind: AiKind): RequestHandler {
             });
           }
         }
+      }
+
+      if (kind === "image" && plan === "starter") {
+        const weekSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const monthSince = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const [imgRow] = await db
+          .select({
+            usedWeek: sql<number>`count(*) FILTER (WHERE ${usageLogs.createdAt} >= ${weekSince})::int`,
+            usedMonth: sql<number>`count(*)::int`,
+          })
+          .from(usageLogs)
+          .where(and(eq(usageLogs.userId, userId), eq(usageLogs.kind, "image"), gte(usageLogs.createdAt, monthSince)));
+        const usedWeek = imgRow?.usedWeek ?? 0;
+        const usedMonth = imgRow?.usedMonth ?? 0;
+        const verdict = evaluateFreeImageCap(usedWeek, usedMonth);
+        if (!verdict.allowed) {
+          setQuotaHeaders(res, { kind, used: verdict.used ?? usedWeek, limit: verdict.limit ?? FREE_IMAGE_WEEKLY_LIMIT, plan });
+          void maybeSendQuotaEmail({ userId, kind, used: verdict.used ?? usedWeek, limit: verdict.limit ?? FREE_IMAGE_WEEKLY_LIMIT, plan });
+          return res.status(429).json({
+            error: verdict.error,
+            code: verdict.code,
+            kind,
+            used: verdict.used,
+            limit: verdict.limit,
+            weeklyLimit: FREE_IMAGE_WEEKLY_LIMIT,
+            monthlyLimit: FREE_IMAGE_MONTHLY_LIMIT,
+            percent: 100,
+            plan,
+            upgradeUrl: "/pricing",
+            creditsUrl: "/pricing#payg",
+          });
+        }
+        setQuotaHeaders(res, { kind, used: usedWeek + 1, limit: FREE_IMAGE_WEEKLY_LIMIT, plan });
+        anyReq.aiContext = { kind, plan, cost, userId };
+        return next();
       }
 
       const dailyMax = DAILY_REQUEST_LIMITS[kind][plan];

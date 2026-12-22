@@ -10,8 +10,7 @@ Group=afro
 WorkingDirectory=/opt/afro-ai
 EnvironmentFile=/srv/afro-ai/shared/.env
 EnvironmentFile=/srv/afro-ai/shared/backup.env
-RuntimeDirectory=afro-ai-backup
-RuntimeDirectoryMode=0700
+Environment=AFRO_BACKUP_STAGING_DIR=/var/tmp/afro-ai-backup
 UMask=0077
 ExecStart=/usr/bin/flock -s /var/lock/afro-ai-deploy.lock /usr/bin/flock -n /var/lock/afro-ai-backup.lock /usr/bin/node scripts/backup/run.mjs
 TimeoutStartSec=900

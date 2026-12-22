@@ -89,11 +89,23 @@ export const founderSections: Record<string,RecordSection> = {
       "payment_status","activation","status","created_at"].map(k=>[k,text(k)])),status:"status",
   },
   "auth-branding-audit":section("Auth branding audit","auth_branding_audit",["id","actor_id","owner_id","project_id","action","metadata","created_at"],"action"),
-  users:section("Users","users",["id","email","first_name","last_name","plan","email_verified","created_at"],"plan"),
+  users:{
+    label:"Users",
+    source:`SELECT jsonb_build_object(
+      'id',u.id,'email',u.email,'first_name',u.first_name,'last_name',u.last_name,
+      'plan',u.plan,'payg_balance',coalesce(u.payg_balance,0),
+      'apps_count',(SELECT count(*)::int FROM published_apps a WHERE a.user_id=u.id),
+      'email_verified',u.email_verified,'created_at',u.created_at) j FROM users u`,
+    fields:Object.fromEntries(["id","email","first_name","last_name","plan","payg_balance","apps_count","email_verified","created_at"].map(k=>[k,text(k)])),
+    status:"plan",
+  },
   projects:section("Projects","projects",["id","user_id","name","type","status","created_at"],"status"),
-  apps:{label:"Published apps",source:`SELECT to_jsonb(a) || jsonb_build_object('project_ids',
-    (SELECT string_agg(project_id::text,', ') FROM (${publicationLinkSql}) links)) j FROM published_apps a`,
-    fields:Object.fromEntries(["id","user_id","project_ids","title","subdomain","custom_domain","custom_domain_verified","app_status","suspend_reason","suspended_at","created_at","updated_at"].map(k=>[k,text(k)])),status:"app_status"},
+  apps:{label:"Published apps",source:`SELECT to_jsonb(a) - 'html_content' || jsonb_build_object(
+    'owner_email',u.email,
+    'owner_name',coalesce(nullif(trim(concat_ws(' ',u.first_name,u.last_name)),''),'Customer'),
+    'project_ids',(SELECT string_agg(project_id::text,', ') FROM (${publicationLinkSql}) links)) j
+    FROM published_apps a LEFT JOIN users u ON u.id=a.user_id`,
+    fields:Object.fromEntries(["id","user_id","owner_email","owner_name","project_ids","title","subdomain","custom_domain","custom_domain_verified","app_status","suspend_reason","suspended_at","created_at","updated_at"].map(k=>[k,text(k)])),status:"app_status"},
   audit:section("Founder action history","founder_action_audit",["id","actor_id","action","target","created_at"]),
   domains:section("Domain orders","domain_orders",["id","user_id","domain_name","status","expiry_date","created_at"],"status"),
   chatbots:{

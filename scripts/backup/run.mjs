@@ -9,7 +9,11 @@ import { snapshotPostgres, snapshotD1, snapshotUploads, listObjects } from "./sn
 import { verifyArchive } from "./restore.mjs";
 
 process.umask(0o077);
-const root = "/run/afro-ai-backup";
+const configuredRoot = (process.env.AFRO_BACKUP_STAGING_DIR || "/var/tmp/afro-ai-backup").trim();
+if (!configuredRoot.startsWith("/") || configuredRoot.includes("..")) {
+  throw new Error("AFRO_BACKUP_STAGING_DIR must be a safe absolute directory path");
+}
+const root = configuredRoot;
 const statusFile = process.env.AFRO_BACKUP_STATUS_FILE || "/srv/afro-ai/backups/status.json";
 const startedAt = new Date().toISOString();
 const runId = `${Date.now()}-${randomBytes(8).toString("hex")}`;
