@@ -46,10 +46,19 @@ export function FounderOperationsHealth({ isFounder }: { isFounder: boolean }) {
   });
   if (!isFounder) return null;
   const d = q.data;
+  const backupsCheck = d?.checks?.backups ?? { status: "unverified" as CheckStatus, message: "Not reported" };
+  const backupsVerified = backupsCheck.status === "ok";
   const rows: [string, string, { status: CheckStatus; message: string } | undefined, string?][] = d ? [
     ["dns", "DNS", d.checks?.dns],
     ["source", "Source storage", d.checks?.sourceStorage, "Service readiness from metadata only. Does not prove every customer file is synced."],
-    ["backups", "Backups", d.checks?.backups?.status === "ok" ? { ...d.checks.backups, status: "unverified" } : d.checks?.backups ?? { status: "unverified", message: "Not reported" }, "No automated backup verification. Treat as unverified."],
+    [
+      "backups",
+      "Backups",
+      backupsCheck,
+      backupsVerified
+        ? "Verified from the latest off-host read-back and isolated restore check (daily, 7-day retention)."
+        : "No automated backup verification. Treat as unverified.",
+    ],
   ] : [];
 
   return (
@@ -83,7 +92,7 @@ export function FounderOperationsHealth({ isFounder }: { isFounder: boolean }) {
               <div key={id} className="rounded-lg border bg-muted/20 p-3" data-testid={`check-${id}`}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">{label}</span>
-                  <span className={`flex items-center gap-1.5 text-xs font-semibold ${TONE[s] ?? ""}`} data-testid={`status-check-${id}`}><span className={`h-1.5 w-1.5 rounded-full ${DOT[s] ?? "bg-amber-600"}`} />{LABEL[s] ?? s}</span>
+                  <span className={`flex items-center gap-1.5 text-xs font-semibold ${TONE[s] ?? ""}`} data-testid={`status-check-${id}`}><span className={`h-1.5 w-1.5 rounded-full ${DOT[s] ?? "bg-amber-600"}`} />{id === "backups" && s === "ok" ? "Verified" : LABEL[s] ?? s}</span>
                 </div>
                 <p className="mt-1 break-words text-xs">{check?.message || "No message reported"}</p>
                 {note && <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>}

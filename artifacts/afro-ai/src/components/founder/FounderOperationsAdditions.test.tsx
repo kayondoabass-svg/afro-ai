@@ -86,6 +86,22 @@ describe("FounderOperationsHealth", () => {
     expect(screen.getByTestId("status-check-backups")).toHaveTextContent("Unverified");
   });
 
+  it("shows green Verified badge when backend backup verification status is ok", async () => {
+    mocks.apiRequest.mockResolvedValue(ok({
+      checkedAt: "2026-12-22T03:06:10Z",
+      release: "94d3208abcdef123",
+      featureVersion: "founder-operations-2026-11",
+      checks: {
+        dns: { status: "ok", message: "Resolves" },
+        sourceStorage: { status: "ok", message: "Reachable" },
+        backups: { status: "ok", message: "Latest private R2 archive passed read-back and isolated restores." },
+      },
+    }));
+    wrap(<FounderOperationsHealth isFounder />);
+    await waitFor(() => expect(screen.getByTestId("status-check-backups")).toHaveTextContent("Verified"));
+    expect(screen.getByTestId("check-backups")).not.toHaveTextContent("No automated backup verification");
+  });
+
   it("does not imply health when endpoint fails", async () => {
     mocks.apiRequest.mockRejectedValue(new Error("404"));
     wrap(<FounderOperationsHealth isFounder />);
