@@ -84,4 +84,5 @@ test("backup runner and systemd service default to disk-backed staging to protec
   assert.doesNotMatch(runnerSrc, /const root = "\/run\/afro-ai-backup"/);
   assert.match(serviceSrc, /AFRO_BACKUP_STAGING_DIR=\/var\/tmp\/afro-ai-backup/);
   assert.match(serviceSrc, /MemoryMax=384M/);
+  assert.match(runnerSrc, /budget\.bytes = 0;/);
 });

@@ -77,9 +77,10 @@ try {
   // off-host read-back, and the small /run filesystem must not hold four copies.
   await rm(staging, { recursive: true, force: true });
   await rm(archive);
+  budget.bytes = 0;
   stage = "archive-read-back";
   const downloaded = await backup.send(new GetObjectCommand({ Bucket: bucket, Key: keys.archive }),
-    { abortSignal: AbortSignal.timeout(60000) });
+    { abortSignal: AbortSignal.timeout(120000) });
   const recoveredFile = `${directory}/read-back.tar.gz`;
   const recovered = await saveStream(downloaded.Body, recoveredFile, budget, MAX_ARCHIVE_BYTES);
   if (recovered.sha256 !== digest.sha256 || recovered.bytes !== digest.bytes) throw new Error("Off-host archive checksum failed");
