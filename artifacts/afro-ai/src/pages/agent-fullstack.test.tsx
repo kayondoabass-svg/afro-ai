@@ -47,6 +47,7 @@ beforeEach(() => {
   state.resume = false;
   window.history.replaceState({}, "", "/chat?projectId=81&project=Kampala%20Studio");
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
+  let savedReply = false;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     // Authoritative workspace resolvers (generated client). Only a successful reply permits loading.
     const workspace = { projectId: 81, conversationId: 91, editor: "legacy", href: "/chat?projectId=81&conversation=91", name: "Kampala Studio" };
@@ -54,8 +55,16 @@ beforeEach(() => {
     if (url === "/api/conversations/91/workspace" && (!init?.method || init.method === "GET")) return Response.json(workspace);
     if (url === "/api/conversations/project/81") return Response.json(state.resume ? [{ id: 91 }] : []);
     if (url === "/api/conversations") return state.saved ? Response.json({ id: 91 }) : new Promise<Response>(() => {});
-    if (url === "/api/conversations/91/messages") return new Response('data: {"type":"model-fallback","from":"gemini-2.5-pro","to":"gemini-2.5-flash"}\n\ndata: {"type":"text","content":"Review ready."}\n\ndata: {"done":true}\n\n');
-    if (url === "/api/conversations/91") return Response.json({ projectId: 81, messages: state.resume ? [{ id: 1, role: "assistant", content: "```html\n<!DOCTYPE html><html><body>Studio portfolio</body></html>\n```" }] : [] });
+    if (url === "/api/conversations/91/messages") {
+      savedReply = true;
+      return new Response('data: {"type":"model-fallback","from":"gemini-2.5-pro","to":"gemini-2.5-flash"}\n\ndata: {"type":"text","content":"Review ready."}\n\ndata: {"done":true}\n\n');
+    }
+    if (url === "/api/conversations/91") return Response.json({
+      projectId: 81,
+      messages: state.resume
+        ? [{ id: 1, role: "assistant", content: "```html\n<!DOCTYPE html><html><body>Studio portfolio</body></html>\n```" }]
+        : savedReply ? [{ id: 2, role: "assistant", content: "Review ready." }] : [],
+    });
     throw new Error(`Unexpected request ${url}`);
   }));
 });
