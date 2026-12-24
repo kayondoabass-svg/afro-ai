@@ -154,9 +154,11 @@ function restoreDocumentTurns(messages: AgentMessage[]): AgentMessage[] {
       return message;
     }
     if (message.role !== "assistant") return message;
-    inDocument = (isDocumentRequest(request) || (inDocument && isDocumentFollowUp(request)))
-      && !/```html|<!doctype html/i.test(message.content)
-      && /^\s*(?:#|[-*] |\d+\. |\|)/m.test(message.content);
+    // A reply opening with a "# Title" is also a document: the server can recognise
+    // wording and languages these rules do not.
+    inDocument = Boolean(request) && !/```html|<!doctype html/i.test(message.content) && (/^\s*# \S/.test(message.content)
+      || ((isDocumentRequest(request) || (inDocument && isDocumentFollowUp(request)))
+        && /^\s*(?:#|[-*] |\d+\. |\|)/m.test(message.content)));
     return inDocument ? { ...message, intent: "DOCUMENT_GEN", intentLabel: "Document", sourcePrompt: request } : message;
   });
 }
@@ -932,7 +934,9 @@ export default function AgentPage() {
                   }
                   mapped[i] = {
                     ...mapped[i],
-                    ...(resolvedIntent ? { intent: resolvedIntent.intent, intentLabel: resolvedIntent.label, sourcePrompt: text } : {}),
+                    // The builder may answer an unrecognised request with a document; keep that view.
+                    ...(resolvedIntent && !(resolvedIntent.intent === "APP_OR_WEBSITE" && mapped[i].intent === "DOCUMENT_GEN")
+                      ? { intent: resolvedIntent.intent, intentLabel: resolvedIntent.label, sourcePrompt: text } : {}),
                     ...(resolvedSources ? { groundedSources: resolvedSources } : {}),
                   };
                   break;
@@ -2346,7 +2350,7 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
       )}
       {msg.actions && msg.actions.length > 0 && <ActionChipsRow actions={msg.actions} />}
       {msg.intent === "DOCUMENT_GEN"
-        ? <DocumentMarkdown text={msg.content} />
+        ? <article aria-label="Document" data-testid="document-sheet" className="min-w-0 rounded-xl border border-[var(--chat-border)] border-t-4 border-t-[var(--chat-gold)] bg-[var(--chat-surface)] p-4 shadow-lg"><DocumentMarkdown text={msg.content} /></article>
         : <AgentStructuredText text={msg.content} renderText={(value) => <MarkdownText text={value} previewBlocked={previewBlocked} onPublish={onPublish} />} />}
       <ChatSourcePills sources={msg.groundedSources} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (

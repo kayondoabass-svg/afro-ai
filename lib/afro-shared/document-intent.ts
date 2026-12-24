@@ -9,11 +9,19 @@ const EXPLICIT_DOC_WRITE_RE =
 
 const DOC_NOUN =
   "(?:mind[\\s-]?maps?|concept[\\s-]?maps?|flow[\\s-]?charts?|organi[sz]ation(?:al)? charts?|org charts?|diagrams?|lesson[\\s-]?plans?|study[\\s-]?guides?|worksheets?|quiz(?:zes)?|revision notes|invoices?|receipts?|quotations?|itinerar(?:y|ies)|time[\\s-]?tables?|check[\\s-]?lists?|meeting minutes|sops?|rosters?)";
+const SOFTWARE = "(?:web ?apps?|apps?|web ?sites?|sites?|web ?pages?|pages?|systems?|platforms?|software|generators?|builders?|tools?|makers?|dashboards?|features?|sections?|forms?|components?|buttons?|games?)";
+// Everyday words that are also parts of websites ("the menu", "our policy"), so
+// they count only when a new one is asked for: "a menu", "me a price list".
+const NEW_DOC_NOUN =
+  "(?:contract|agreement|certificate|letter|report|report card|proposal|price[\\s-]?list|menu|quote|payslip|pay slip|agenda|minutes|schedule|budget|(?:business|marketing|study|meal|workout|action|lesson|project) plan|exam|test paper|syllabus|scheme of work|notice|announcement|eulogy|invitation|questionnaire|flash ?card|handout|recipe|newsletter|press release|policy|mou|memorandum of understanding|affidavit|biography|bio)";
+const NEW_DOC_RE = new RegExp(
+  `(?:\\b(?:a|an|some)\\s+|\\bme\\s+(?:a\\s+|an\\s+)?|^)(?:(?!(?:to|the|on|in|bug)\\b)[\\w'-]+\\s+){0,2}?${NEW_DOC_NOUN}s?\\b(?![\\s-]+${SOFTWARE})`,
+  "i",
+);
 const DOC_NOUN_RE = new RegExp(`\\b${DOC_NOUN}\\b`, "i");
 const STARTS_WITH_DOC_RE = new RegExp(`^(?:a |an )?${DOC_NOUN}\\b`, "i");
 const ASK_RE = /\b(make|create|draw|do|generate|write|give|need|want|prepare|design|draft|produce|show|can you|could you|help me with)\b/i;
 
-const SOFTWARE = "(?:web ?apps?|apps?|web ?sites?|sites?|web ?pages?|pages?|systems?|platforms?|software|generators?|builders?|tools?|makers?|dashboards?|features?|sections?|forms?|components?|buttons?|games?)";
 // "an invoice app", "add a quiz to my site", "a website with a mind map".
 const SOFTWARE_REQUEST_RE = new RegExp(
   `\\b${DOC_NOUN}[\\s-]+${SOFTWARE}\\b|\\b(?:add|put|embed|insert|include)\\b.*\\b(?:to|on|in|into)\\b.*\\b${SOFTWARE}\\b|\\b(?:build|make|create|design|develop|code)\\b[^.?!]*\\b${SOFTWARE}\\b|\\bfor (?:my|our|the|this) ${SOFTWARE}\\b`,
@@ -27,11 +35,13 @@ export function isDocumentRequest(prompt: string): boolean {
   const text = (prompt || "").trim();
   if (EXPLICIT_DOCUMENT_RE.test(text)) return true;
   if (EXPLICIT_DOC_WRITE_RE.test(text) && !/\b(website|web ?app|webapp|pwa|landing page|form builder|ussd|codebase|ide project|html page|react app|mobile app|online store|e-?commerce site|portfolio site|portfolio website|dashboard app|html5 game)\b/i.test(text)) return true;
-  if (!DOC_NOUN_RE.test(text) || EDIT_START_RE.test(text)) return false;
+  const everyday = NEW_DOC_RE.test(text);
+  if ((!DOC_NOUN_RE.test(text) && !everyday) || EDIT_START_RE.test(text)) return false;
   if (SOFTWARE_REQUEST_RE.test(text.replace(ABOUT_SOFTWARE_RE, ""))) return false;
+  const question = /^(?:how|what|why|when|where|who|is|are|does|did)\b/i.test(text);
+  if (everyday) return !question && (ASK_RE.test(text) || text.split(/\s+/).length <= 8);
   // A short title-like message ("winter mind map poster for kids") is also a request.
-  const shortRequest = text.split(/\s+/).length <= 8 && !/^(?:how|what|why|when|where|who|is|are|does|did)\b/i.test(text)
-    && !/\b(?:my|our|the) /i.test(text);
+  const shortRequest = !question && text.split(/\s+/).length <= 8 && !/\b(?:my|our|the) /i.test(text);
   return ASK_RE.test(text) || STARTS_WITH_DOC_RE.test(text) || shortRequest;
 }
 

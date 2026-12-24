@@ -3,7 +3,7 @@ import "./new-chat-entry.css";
 
 export function NewChatEntry({ name, onSuggestion }: { name?: string; onSuggestion: (value: string) => void }) {
   const { t } = useLanguage();
-  const suggestions = ["Website", "App", "AI"].map(kind => ({
+  const suggestions = ["Website", "App", "AI", "MindMap", "CV", "Invoice"].map(kind => ({
     label: t(`chat.entry${kind}Label`),
     prompt: t(`chat.entry${kind}Prompt`),
   }));

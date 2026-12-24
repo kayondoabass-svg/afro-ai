@@ -140,6 +140,18 @@ describe("full-stack agent workspace", () => {
     expect(screen.getByRole("img", { name: "Winter mind map diagram" })).toBeInTheDocument();
   });
 
+  it("shows a titled reply as a document even when the rules did not know the wording", async () => {
+    state.type = "static";
+    state.resume = true;
+    state.history = [
+      { id: 1, role: "user", content: "Nisaidie kuandaa ratiba ya masomo" },
+      { id: 2, role: "assistant", content: "# Ratiba ya Masomo\n\nSomo la kwanza ni Hisabati." },
+    ];
+    render(<AgentPage />);
+    expect(await screen.findByTestId("document-sheet")).toBeInTheDocument();
+    expect(screen.getByTestId("document-export-bar")).toBeInTheDocument();
+  });
+
   it.each(["setup_failed", "initializing"])("blocks sending and conversation creation while %s", (status) => {
     state.status = status;
     render(<AgentPage />);

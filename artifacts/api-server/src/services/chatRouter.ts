@@ -143,6 +143,8 @@ const WORKSPACE_EDIT_VERBS_RE =
 const GREETING_OR_QA_RE =
   /^(?:hi|hello|hey|good (?:morning|afternoon|evening)|thanks|thank you|how are you|what is|who is|why does|why is|explain|tell me about|help me understand|compare|what are the differences|how does keyo|how do i use keyo)\b/i;
 
+const BUILDING_RE = /\b(?:make (?:it|this|the|my)|add|change|fix|update|remove|build|website|web ?app|apps?|site|page|game|store|shop|dashboard)\b/i;
+
 /**
  * Where an unrecognised message goes. A plain question ("can you do ...?") is
  * answered in chat instead of silently generating a website. Anything else keeps
@@ -151,9 +153,16 @@ const GREETING_OR_QA_RE =
 export function unclearRequestFallback(prompt: string): ChatIntent {
   const text = (prompt || "").trim();
   const question = /^(?:can|could|do|does|are|is|what|how|why|which|will|would)\b/i.test(text);
-  const building = /\b(?:make (?:it|this|the|my)|add|change|fix|update|remove|build|website|web ?app|apps?|site|page|game|store|shop|dashboard)\b/i.test(text);
-  return question && !building ? "GENERAL_CHAT" : "APP_OR_WEBSITE";
+  return question && !BUILDING_RE.test(text) ? "GENERAL_CHAT" : "APP_OR_WEBSITE";
 }
+
+/**
+ * The keyword rules cannot list every document, wording or language a client
+ * uses. Unrecognised messages go to the builder with this added, so its one
+ * reply can be a document instead, with no extra model call.
+ */
+export const UNRECOGNISED_REQUEST_POLICY = `
+IF THIS MESSAGE ASKS FOR A DOCUMENT RATHER THAN SOFTWARE (something to read, print or send: any letter, plan, report, form, certificate, speech, list, schedule, teaching material or diagram, in any language), do not build a website and do not output HTML or a build plan. Reply with the finished document in Markdown, in the user's language, starting with a specific "# Title" line, using "##" sections, lists and tables where they help, with [placeholders] for missing details. Otherwise ignore this paragraph.`;
 
 /**
  * Fast deterministic rule classifier (<1ms, zero LLM cost) for clear requests.
@@ -384,8 +393,11 @@ export function buildCapabilitySystemPrompt(intent: Exclude<ChatIntent, "APP_OR_
     case "DOCUMENT_GEN":
       return `${base}
 
-MODE: DOCUMENT GENERATOR (Email / CV / Resume / Letter / Slides / Spreadsheet / Report).
+MODE: DOCUMENT GENERATOR (any written or printable document, not only the examples below).
 STRICT RULES:
+- Make it impressive and ready to use on the first reply: start with a specific "# Title" line, then well-ordered "##" sections, with tables, checklists or numbered steps wherever they read better than paragraphs.
+- Write in the language the user wrote in, and fit local names, currency and customs only where the user's details show them.
+- Never refuse or stall for missing details: deliver the full draft with clear [placeholders], then end with one short question or offer to tailor it.
 - NEVER build a website, web app, or coding project for this request.
 - NEVER output <!DOCTYPE html>, <html>, <style>, or [BUILD PLAN] tags.
 - Deliver a complete, polished, ready-to-use Markdown document directly in chat. Use semantic headings, bold labels, real Markdown lists, and Markdown tables; never print Markdown markers as decorative text.
