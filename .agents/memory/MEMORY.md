@@ -77,3 +77,4 @@
 - [Day-one client UX](day-one-client-ux.md) — solve root UX problems for all first-time clients to retain them on Day 1, never just patch the reported sample.
 - [Chat-first African UX](chat-first-african-ux.md) — wire Afro AI products directly into chat so African/mobile users can finish tasks inline without bouncing across pages.
 - [Chat document routing](chat-document-routing.md) — unrecognised wording builds a website; test the real phrase reaches the new feature, not just that it renders.
+- [Help index upkeep](help-index-upkeep.md) — add shipped customer features to What's new, then re-index on the VPS; public content only.

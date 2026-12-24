@@ -206,7 +206,7 @@ export const AFRO_AI_FAQS: FaqItem[] = [
     category: "Pricing & Payments",
     question: "Can I start for free without a credit card?",
     answer:
-      "Yes. You can sign up and start on the Starter plan for free with no credit card required. Free accounts include daily AI chat and image quotas that reset at midnight, template and block building, and one published app on a 30-day hosting trial from first publication. Continued hosting after 30 days or higher limits require upgrading to Pro, Business, or Pay-As-You-Go.",
+      "Yes. You can sign up and start on the Starter plan for free with no credit card required. Free accounts include a daily AI chat quota that resets at midnight, up to 5 images per week (20 per month), template and block building, and one published app on a 30-day hosting trial from first publication. Continued hosting after 30 days or higher limits require upgrading to Pro, Business, or Pay-As-You-Go.",
     featured: true,
   },
   {

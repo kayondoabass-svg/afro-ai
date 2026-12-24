@@ -7,6 +7,7 @@ import { TEMPLATE_BUILDER_PRODUCT_GUIDE } from "./template-builder-product-guide
 import { PROJECT_API_PRODUCT_GUIDE } from "./project-api-product-guide";
 import { WEBSITE_IMAGE_PRODUCT_GUIDE } from "./website-image-product-guide";
 import { SECRET_HANDLING_PRODUCT_GUIDE } from "./secret-handling-product-guide";
+import { WHATS_NEW_PRODUCT_GUIDE } from "./whats-new-product-guide";
 
 export interface PlatformPublicDocSpec {
   key: string;
@@ -77,6 +78,12 @@ export function buildPlatformPublicCorpus(repoRoot = process.cwd()): PlatformPub
 
   // 3. Public product & developer guides (approved, customer-facing)
   docs.push(
+    {
+      key: "guide-whats-new",
+      title: "What's New in Afro AI",
+      sourceRef: "https://afroaigroup.com/faq#whats-new",
+      content: WHATS_NEW_PRODUCT_GUIDE.trim(),
+    },
     {
       key: "guide-afro-auth",
       title: "Afro Auth Developer Guide",
