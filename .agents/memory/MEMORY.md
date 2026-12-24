@@ -76,3 +76,4 @@
 - [Chat experience](chat-experience.md) — focused creator UI; contextual warnings and discoverable advanced actions, without permanent developer clutter.
 - [Day-one client UX](day-one-client-ux.md) — solve root UX problems for all first-time clients to retain them on Day 1, never just patch the reported sample.
 - [Chat-first African UX](chat-first-african-ux.md) — wire Afro AI products directly into chat so African/mobile users can finish tasks inline without bouncing across pages.
+- [Chat document routing](chat-document-routing.md) — unrecognised wording builds a website; test the real phrase reaches the new feature, not just that it renders.

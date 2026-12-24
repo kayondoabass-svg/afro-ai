@@ -34,6 +34,13 @@ export const AFRO_AI_FAQS: FaqItem[] = [
     featured: true,
   },
   {
+    id: "documents-and-mind-maps",
+    category: "Getting Started",
+    question: "Can Afro AI make mind maps and documents in chat?",
+    answer:
+      "Yes. Ask in chat, for example 'make a mind map about winter', 'I need a lesson plan' or 'make an invoice'. You get a document you can preview, print or save as PDF, and download, without building a website. For an illustrated mind map poster, ask for a 'mind map poster'; you confirm before it uses an image credit, and you should check the spelling on the poster.",
+  },
+  {
     id: "do-i-need-to-code",
     category: "Getting Started",
     question: "Do I need coding experience to use Afro AI?",

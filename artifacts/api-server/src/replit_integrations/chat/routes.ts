@@ -60,6 +60,7 @@ import { isStandaloneGameRequest } from "@shared/ui-card";
 import { ensureConversationProject } from "../../project-lifecycle";
 import {
   classifyIntent,
+  unclearRequestFallback,
   buildCapabilitySystemPrompt,
   type ChatIntent,
   type ClassifyIntentResult,
@@ -2304,7 +2305,7 @@ export function registerChatRoutes(app: Express): void {
         routedIntent = await classifyIntent({
           prompt: userContent,
           forcedIntent: req.body?.forcedIntent,
-          defaultFallback: "APP_OR_WEBSITE",
+          defaultFallback: unclearRequestFallback(userContent),
           activeContext: {
             currentRoute: typeof rawActive.currentRoute === "string" ? rawActive.currentRoute : null,
             activeProjectId: conversation.projectId ?? (typeof rawActive.activeProjectId === "number" ? rawActive.activeProjectId : null),
@@ -2324,7 +2325,9 @@ export function registerChatRoutes(app: Express): void {
         (routedIntent.intent === "DOCUMENT_GEN" ||
           routedIntent.intent === "IMAGE_GEN" ||
           routedIntent.intent === "VIDEO_GEN" ||
-          routedIntent.intent === "WORKSPACE_QA");
+          routedIntent.intent === "WORKSPACE_QA" ||
+          // An unrecognised question is answered in chat and never overwrites a site.
+          (routedIntent.intent === "GENERAL_CHAT" && routedIntent.source === "fallback"));
 
       let contextPrompt = isFounderRequest ? FOUNDER_COMMAND_SYSTEM_PROMPT : BUILDER_SYSTEM_PROMPT;
       if (!isFounderRequest && !isBuilderIntent) {

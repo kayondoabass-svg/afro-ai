@@ -38,4 +38,17 @@ describe("document preview and export UX", () => {
     expect(openSpy).not.toHaveBeenCalled();
     expect(window.location.href).toBe(originalUrl);
   });
+
+  it("uses the iPhone share sheet instead of a download link", () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5, share });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
+    render(<DocumentExportBar content={content} label="Weekly Budget" />);
+
+    fireEvent.click(screen.getByTestId("button-export-word"));
+
+    expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ name: "weekly-budget.doc" })] });
+    expect(click).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });

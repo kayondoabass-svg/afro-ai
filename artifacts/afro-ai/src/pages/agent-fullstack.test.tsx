@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const state = vi.hoisted(() => ({
-  status: "draft", type: "fullstack", verified: true, failed: false, saved: true, resume: false,
+  status: "draft", type: "fullstack", history: null as null | { id: number; role: string; content: string }[], verified: true, failed: false, saved: true, resume: false,
   visualProps: vi.fn(),
 }));
 vi.mock("@/components/product-chat", () => ({ ProductActionCards: () => null, ProductServicesPanel: () => null, productActionsKey: (owner: string, id: number) => [`/api/conversations/${id}/product-actions`, { owner }] }));
@@ -39,6 +39,7 @@ import AgentPage from "./agent";
 
 beforeEach(() => {
   state.status = "draft";
+  state.history = null;
   state.visualProps.mockClear();
   state.type = "fullstack";
   state.verified = true;
@@ -61,7 +62,7 @@ beforeEach(() => {
     }
     if (url === "/api/conversations/91") return Response.json({
       projectId: 81,
-      messages: state.resume
+      messages: state.history ? state.history : state.resume
         ? [{ id: 1, role: "assistant", content: "```html\n<!DOCTYPE html><html><body>Studio portfolio</body></html>\n```" }]
         : savedReply ? [{ id: 2, role: "assistant", content: "Review ready." }] : [],
     });
@@ -125,6 +126,18 @@ describe("full-stack agent workspace", () => {
     })));
     expect(await screen.findByText("Review ready.")).toBeInTheDocument();
     expect(screen.queryByText(/configured service was unavailable/i)).not.toBeInTheDocument();
+  });
+
+  it("restores the document view and export buttons after a reload", async () => {
+    state.type = "static";
+    state.resume = true;
+    state.history = [
+      { id: 1, role: "user", content: "Can you do a mindmaps" },
+      { id: 2, role: "assistant", content: "# Winter mind map\n\n## Weather\n- Snow\n\n## Clothes\n- Coat" },
+    ];
+    render(<AgentPage />);
+    expect(await screen.findByTestId("document-export-bar")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Winter mind map diagram" })).toBeInTheDocument();
   });
 
   it.each(["setup_failed", "initializing"])("blocks sending and conversation creation while %s", (status) => {

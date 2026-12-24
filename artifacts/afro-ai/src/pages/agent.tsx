@@ -27,7 +27,9 @@ import { AgentStructuredText } from "@/components/agent-structured-text";
 import { AgentCodeBlock, AgentHtmlPreview } from "@/components/agent-code-block";
 import { AgentSearchButton, AgentSearchContext } from "@/components/agent-search-button";
 import { DocumentExportBar } from "@/components/document-export-bar";
-import { DocumentMarkdown } from "@/components/document-markdown";
+import { DocumentMarkdown, buildMindMapPosterPrompt } from "@/components/document-markdown";
+import { InlineImageCard } from "@/components/chat-inline-batch-b";
+import { isDocumentFollowUp, isDocumentRequest, wantsMindMapPoster } from "@shared/document-intent";
 import { ChatInlineProductCard } from "@/components/chat-inline-products";
 import { FullstackInfrastructure } from "@/components/fullstack-infrastructure";
 import { ProjectWorkbench } from "@/components/project-workbench";
@@ -141,8 +143,26 @@ function inferActions(content: string): ActionChip[] {
   return actions.slice(0, 12);
 }
 
+// The document type is not stored with a reply, so rebuild it from the request
+// that produced it. Website replies are never treated as documents.
+function restoreDocumentTurns(messages: AgentMessage[]): AgentMessage[] {
+  let request = "";
+  let inDocument = false;
+  return messages.map(message => {
+    if (message.role === "user") {
+      request = message.content;
+      return message;
+    }
+    if (message.role !== "assistant") return message;
+    inDocument = (isDocumentRequest(request) || (inDocument && isDocumentFollowUp(request)))
+      && !/```html|<!doctype html/i.test(message.content)
+      && /^\s*(?:#|[-*] |\d+\. |\|)/m.test(message.content);
+    return inDocument ? { ...message, intent: "DOCUMENT_GEN", intentLabel: "Document", sourcePrompt: request } : message;
+  });
+}
+
 function mapAgentMessages(records: any[]): AgentMessage[] {
-  return records.flatMap((m: any): AgentMessage[] => {
+  return restoreDocumentTurns(records.flatMap((m: any): AgentMessage[] => {
     if (m.role === "web-search") {
       const activity = parseSearchActivity(m.content);
       return activity ? [{
@@ -166,7 +186,7 @@ function mapAgentMessages(records: any[]): AgentMessage[] {
       id: `db-${m.id}`, role: m.role, content,
       timestamp: new Date(m.createdAt || Date.now()).getTime(), attachments,
     }];
-  });
+  }));
 }
 
 // ---------- Component ----------
@@ -1157,6 +1177,7 @@ export default function AgentPage() {
       const data = await res.json();
       if (sequence !== loadSequenceRef.current) return;
       const msgs = mapAgentMessages(data.messages || []);
+      setLastIntent([...msgs].reverse().find(item => item.role === "assistant")?.intent ?? null);
       // Abort any in-flight generation from the previous conversation so its
       // streaming chunks don't bleed into the one we're loading.
       ++activeRequestRef.current;
@@ -2330,6 +2351,16 @@ function MessageBlock({ msg, conversationId = null, onPublish, onSwitchMode, pre
       <ChatSourcePills sources={msg.groundedSources} />
       {msg.intent === "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <DocumentExportBar content={msg.content} label={msg.intentLabel} />
+      )}
+      {msg.intent === "DOCUMENT_GEN" && wantsMindMapPoster(msg.sourcePrompt || "") && buildMindMapPosterPrompt(msg.content) && (
+        <div className="space-y-1">
+          <p className="text-xs text-[var(--chat-fg-muted)]">Optional illustrated poster. Check its spelling; the outline above is the accurate copy.</p>
+          <InlineImageCard
+            conversationId={conversationId}
+            sourcePrompt={buildMindMapPosterPrompt(msg.content)!}
+            storageKey={`afro-mindmap-poster:${conversationId}:${msg.id}`}
+          />
+        </div>
       )}
       {msg.intent !== "DOCUMENT_GEN" && msg.content.trim().length > 0 && (
         <ChatInlineProductCard

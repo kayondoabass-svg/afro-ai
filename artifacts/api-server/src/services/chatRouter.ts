@@ -1,3 +1,4 @@
+import { isDocumentFollowUp, isDocumentRequest } from "@shared/document-intent";
 export type ChatIntent =
   | "DOCUMENT_GEN"
   | "IMAGE_GEN"
@@ -29,7 +30,7 @@ export const CHAT_CAPABILITIES: Record<ChatIntent, ChatCapabilitySpec> = {
     id: "DOCUMENT_GEN",
     label: "Document",
     description:
-      "Creates structured written documents: CVs/resumes, cover letters, emails, business plans, proposals, Word/DOCX reports, PowerPoint/PPTX slide outlines, or Excel/XLSX/CSV tables.",
+      "Creates structured written documents: CVs/resumes, cover letters, emails, business plans, proposals, Word/DOCX reports, PowerPoint/PPTX slide outlines, Excel/XLSX/CSV tables, mind maps, flowcharts, lesson plans, quizzes, or invoices.",
     doNotUseFor:
       "Do NOT build a web app, HTML page, or IDE project when the user asks for an email, CV, resume, letter, PPT, slides, Excel, spreadsheet, or Word doc.",
   },
@@ -88,6 +89,7 @@ export function formatIntentBadgeLabel(intent: ChatIntent, prompt: string): stri
   if (intent === "DOCUMENT_GEN") {
     const text = (prompt || "").toLowerCase();
     if (/\b(cv|resume|curriculum vitae)\b/i.test(text)) return "Document · CV";
+    if (/\b(mind[\s-]?maps?|concept[\s-]?maps?|flow[\s-]?charts?|diagrams?)\b/i.test(text)) return "Document · Mind map";
     if (/\b(cover letter|application letter|motivation letter|email)\b/i.test(text)) return "Document · Letter";
     if (/\b(ppt|pptx|powerpoint|slide deck|slides|presentation)\b/i.test(text)) return "Document · Slides";
     if (/\b(excel|xlsx|spreadsheet|csv)\b/i.test(text)) return "Document · Sheet";
@@ -102,12 +104,6 @@ const PURE_CHITCHAT_RE =
 
 const EXPLICIT_TURN_INTO_WEB_RE =
   /\b(turn (?:this cv|this resume|this document|this|it|my cv|my resume|the cv|the resume) into (?:a |an )?(?:personal |professional )?(?:website|web ?app|portfolio(?: website| site)?|site|landing page|html|app)|make (?:a |an )?(?:cv |resume |personal )?(?:portfolio )?(?:website|web ?app|site|landing page)|build (?:me )?(?:a |an )?(?:cv |resume |personal )?(?:portfolio |website|web ?app|app|platform|generator|builder|site|landing page|dashboard|game|store|shop|ecommerce|saas)|create (?:a |an )?(?:website|web ?app|webapp|site|landing page|app|pwa|dashboard|game|portfolio website|html page))\b/i;
-
-const EXPLICIT_DOCUMENT_RE =
-  /\b(cv|resume|curriculum vitae|cover letter|application letter|motivation letter|resignation letter|recommendation letter|reference letter|ppt|pptx|powerpoint|slide deck|slides|excel|xlsx|spreadsheet|csv|word doc|docx|business plan|business proposal|project proposal|formal letter|essay|speech|minutes of meeting|memo)\b/i;
-
-const EXPLICIT_DOC_WRITE_RE =
-  /\b(?:write|draft|compose)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:\w+\s+){0,3}(?:email|apology|letter|proposal|pitch|post|caption|contract|policy|report|tweet|sms|message)\b/i;
 
 const EXPLICIT_VIDEO_RE =
   /\b(?:(?:generate|create|make|render|produce|need|want|give\s+me)\s+(?:(?:for\s+)?me\s+)?(?:a\s+|an\s+)?(?:short\s+|marketing\s+|promo(?:tional)?\s+|product\s+)?(?:video|animation|reel|clip|mp4|promo\s+video|motion\s+video)|(?:video|reel|promo\s+video)\s+(?:to\s+market|to\s+promote|for\s+my\s+website|for\s+my\s+business|for\s+my\s+app))\b/i;
@@ -148,6 +144,18 @@ const GREETING_OR_QA_RE =
   /^(?:hi|hello|hey|good (?:morning|afternoon|evening)|thanks|thank you|how are you|what is|who is|why does|why is|explain|tell me about|help me understand|compare|what are the differences|how does keyo|how do i use keyo)\b/i;
 
 /**
+ * Where an unrecognised message goes. A plain question ("can you do ...?") is
+ * answered in chat instead of silently generating a website. Anything else keeps
+ * the builder default, which intake answers and free-form edits depend on.
+ */
+export function unclearRequestFallback(prompt: string): ChatIntent {
+  const text = (prompt || "").trim();
+  const question = /^(?:can|could|do|does|are|is|what|how|why|which|will|would)\b/i.test(text);
+  const building = /\b(?:make (?:it|this|the|my)|add|change|fix|update|remove|build|website|web ?app|apps?|site|page|game|store|shop|dashboard)\b/i.test(text);
+  return question && !building ? "GENERAL_CHAT" : "APP_OR_WEBSITE";
+}
+
+/**
  * Fast deterministic rule classifier (<1ms, zero LLM cost) for clear requests.
  * Returns null when the prompt is genuinely ambiguous so an LLM classifier can decide.
  */
@@ -171,7 +179,7 @@ export function quickRuleClassify(
 
   // 2. Standalone document / email / slide / PPT requests — even when referencing
   // an existing website ("make for me a ppt to introduce that website to buyers").
-  if (EXPLICIT_DOCUMENT_RE.test(text) || (EXPLICIT_DOC_WRITE_RE.test(text) && !EXPLICIT_APP_WEBSITE_RE.test(text))) {
+  if (isDocumentRequest(text)) {
     return "DOCUMENT_GEN";
   }
 
@@ -218,6 +226,11 @@ export function quickRuleClassify(
       text,
     )
   ) {
+    return "DOCUMENT_GEN";
+  }
+
+  // 7b. Editing a document must not rewrite the website in the same chat.
+  if (activeContext.lastIntent === "DOCUMENT_GEN" && isDocumentFollowUp(text)) {
     return "DOCUMENT_GEN";
   }
 
@@ -377,7 +390,8 @@ STRICT RULES:
 - NEVER output <!DOCTYPE html>, <html>, <style>, or [BUILD PLAN] tags.
 - Deliver a complete, polished, ready-to-use Markdown document directly in chat. Use semantic headings, bold labels, real Markdown lists, and Markdown tables; never print Markdown markers as decorative text.
 - Choose the best layout for the requested document: visual (mind maps, flowcharts, lesson plans, worksheets, quizzes, study guides), business (invoices, quotes, proposals, SOPs, minutes), career (CVs, resumes, cover letters, formal letters), slides (slide-by-slide outlines and event schedules), or table (budgets, inventories, rosters, itineraries).
-- For mind maps, flowcharts, organization charts, and timelines, describe a central topic with 4–6 clear branches using a short nested Markdown outline. NEVER use ASCII box-drawing art such as ├──, │, or └──; the chat renderer creates a visual diagram from the structured outline.
+- For mind maps, flowcharts, organization charts, and timelines, start with a "# Topic mind map" (or matching) heading, then 4–6 branches as "## Branch" headings, each with 2–4 short "- " points. NEVER use ASCII box-drawing art such as ├──, │, or └──; the chat renderer creates a visual diagram from the structured outline.
+- If they ask for an illustrated mind-map poster, still give the outline; the chat shows a confirm button below it to create the poster. Do not say you cannot make images.
 - For invoices and quotes, include a sender/customer header, itemized Markdown table, subtotal, tax, total, and payment terms only when those values are known. Mark missing required facts with clear placeholders; never invent amounts, tax rates, addresses, dates, or payment details.
 - For quizzes, add a clearly titled Answer Key section that can be printed on a separate page.
 - For budgets, inventories, and schedules, prefer a real Markdown table with explicit column headings and consistent units.
@@ -426,6 +440,7 @@ STRICT RULES:
 - Answer conversationally, warmly, and concisely.
 - For greetings ("hello", "hi", "thanks"), reply briefly and naturally without switching modes, pitching templates, or generating code.
 - For open-ended business or project ideas, reply naturally and ask one helpful clarifying question to learn what the user wants next.
+- If it is unclear what they want made, say what you can do and ask whether they want a document, a mind map, an image or a website. Do not output code.
 - For factual, product, or how-to questions, lead with a 1-2 sentence direct answer followed by short scannable headings or concise bullets (never dense walls of text).
 - Do NOT launch website/app builds, do NOT output <!DOCTYPE html> or [BUILD PLAN], and do NOT ask rigid website-onboarding questions unless the user explicitly asks to build a website or app.
 - If the user asks about Afro AI or KEYO products, explain them accurately and concisely.`;

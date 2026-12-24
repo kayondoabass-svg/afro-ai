@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildMindMapPosterPrompt,
   classifyDocumentArchetype,
   DocumentMarkdown,
   markdownToDocumentBody,
@@ -61,5 +62,19 @@ describe("shared document Markdown renderer", () => {
   it("starts the quiz answer key on a separate printed page", () => {
     const html = markdownToDocumentBody("## Quiz\n\nFive questions.\n\n## Answer Key\n\n1. A");
     expect(html).toContain('<h2 class="answer-key">Answer Key</h2>');
+  });
+
+  it("keeps sub-points under their branch and builds a short poster prompt", () => {
+    const md = "# Winter mind map\n\n## Weather\n- Snow\n- Frost\n\n## Clothes\n- Coat\n- Boots";
+    const html = markdownToDocumentBody(md);
+    expect(html.match(/<figure/g)).toHaveLength(1);
+    expect(html).toContain("<li>Weather<ul><li>Snow</li><li>Frost</li></ul></li>");
+
+    const nested = markdownToDocumentBody("# Mind map\n\n- Winter\n  - Weather\n    - Snow\n  - Clothes\n    - Coat");
+    expect(nested).toContain("Winter — visual topic map");
+    expect(nested).toContain("<li>Clothes<ul><li>Coat</li></ul></li>");
+
+    expect(buildMindMapPosterPrompt(md)).toContain("Weather: Snow, Frost");
+    expect(buildMindMapPosterPrompt("# Invoice")).toBeNull();
   });
 });

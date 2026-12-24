@@ -3,17 +3,19 @@ import { renderSafeInlineMarkdown } from "@/lib/chat-markdown-inline";
 
 export type DocumentArchetype = "visual" | "business" | "career" | "slides" | "table";
 
+type OutlineNode = { label: string; children: OutlineNode[] };
+
 type MarkdownBlock =
   | { type: "heading"; level: number; text: string }
   | { type: "paragraph"; text: string }
-  | { type: "list"; ordered: boolean; items: string[] }
+  | { type: "list"; ordered: boolean; items: string[]; nodes: OutlineNode[] }
   | { type: "table"; rows: string[][] }
   | { type: "quote"; text: string }
   | { type: "code"; text: string }
   | { type: "rule" }
-  | { type: "diagram"; root: string; branches: string[] };
+  | { type: "diagram"; root: string; branches: OutlineNode[] };
 
-const TREE_LINE = /^\s*(?:[├└]──|[+`]--|\\--)\s*(.+?)\s*$/;
+const TREE_LINE = /^([\s│|]*)(?:[├└]──|[+`]--|\\--)\s*(.+?)\s*$/;
 
 export function classifyDocumentArchetype(content: string, label = ""): DocumentArchetype {
   const hint = `${label}\n${content.slice(0, 1600)}`.toLowerCase();
@@ -66,8 +68,24 @@ function parseAsciiDiagram(lines: string[]): MarkdownBlock | null {
   if (branchLines.length < 2) return null;
   const firstBranch = lines.findIndex((line) => TREE_LINE.test(line));
   const root = lines.slice(0, firstBranch).map((line) => line.trim()).filter(Boolean).at(-1) || "Main idea";
-  const branches = branchLines.map((line) => line.match(TREE_LINE)?.[1]?.trim() || "").filter(Boolean).slice(0, 8);
+  const branches = nest(branchLines.map((line) => {
+    const [, indent, label] = line.match(TREE_LINE)!;
+    return { depth: indent.length, label: label.trim() };
+  }));
   return branches.length ? { type: "diagram", root: root.replace(/^#+\s*/, ""), branches } : null;
+}
+
+/** Turns indented rows into a tree. */
+function nest(rows: { depth: number; label: string }[]): OutlineNode[] {
+  const top: OutlineNode[] = [];
+  const open: { depth: number; node: OutlineNode }[] = [];
+  for (const { depth, label } of rows) {
+    const node: OutlineNode = { label, children: [] };
+    while (open.length && open[open.length - 1].depth >= depth) open.pop();
+    (open.length ? open[open.length - 1].node.children : top).push(node);
+    open.push({ depth, node });
+  }
+  return top;
 }
 
 function parseBlocks(markdown: string): MarkdownBlock[] {
@@ -133,14 +151,17 @@ function parseBlocks(markdown: string): MarkdownBlock[] {
     const listMatch = trimmed.match(/^([-*+]|\d+[.)])\s+(.+)$/);
     if (listMatch) {
       const ordered = /^\d/.test(listMatch[1]);
-      const items: string[] = [];
+      const baseIndent = line.search(/\S/);
+      const rows: { depth: number; label: string }[] = [];
       while (i < lines.length) {
         const item = lines[i].trim().match(/^([-*+]|\d+[.)])\s+(.+)$/);
-        if (!item || /^\d/.test(item[1]) !== ordered) break;
-        items.push(item[2]);
+        const depth = lines[i].search(/\S/);
+        if (!item || (depth <= baseIndent && /^\d/.test(item[1]) !== ordered)) break;
+        rows.push({ depth, label: item[2] });
         i++;
       }
-      blocks.push({ type: "list", ordered, items });
+      const nodes = nest(rows);
+      blocks.push({ type: "list", ordered, items: nodes.map((node) => node.label), nodes });
       continue;
     }
 
@@ -162,17 +183,7 @@ function parseBlocks(markdown: string): MarkdownBlock[] {
   // If the document is explicitly a mind map, render its top-level list as a diagram.
   const firstHeading = blocks.find((block): block is Extract<MarkdownBlock, { type: "heading" }> => block.type === "heading");
   const explicitlyVisual = /\b(mind[\s-]?map|concept map|flow[\s-]?chart)\b/i.test(`${firstHeading?.text || ""}\n${markdown.slice(0, 240)}`);
-  const firstListIndex = blocks.findIndex((block) => block.type === "list");
-  if (explicitlyVisual && firstListIndex >= 0) {
-    const list = blocks[firstListIndex];
-    if (list.type === "list" && list.items.length >= 2) {
-      blocks[firstListIndex] = {
-        type: "diagram",
-        root: firstHeading?.text || "Main idea",
-        branches: list.items.slice(0, 8),
-      };
-    }
-  }
+  if (explicitlyVisual) toDiagram(blocks, firstHeading?.text || "Main idea");
   for (let index = 0; index < blocks.length; index++) {
     const block = blocks[index];
     if (block.type !== "diagram" || block.root !== "Main idea") continue;
@@ -185,6 +196,44 @@ function parseBlocks(markdown: string): MarkdownBlock[] {
     if (priorHeading?.type === "heading") block.root = priorHeading.text;
   }
   return blocks;
+}
+
+function toDiagram(blocks: MarkdownBlock[], title: string): void {
+  // Preferred outline: one "## Branch" heading followed by its points.
+  const sections: { index: number; node: OutlineNode }[] = [];
+  blocks.forEach((block, index) => {
+    const next = blocks[index + 1];
+    if (block.type === "heading" && block.level >= 2 && next?.type === "list") {
+      sections.push({ index, node: { label: block.text, children: next.nodes } });
+    }
+  });
+  if (sections.length >= 2) {
+    const shown = sections.slice(0, 8);
+    for (const { index } of [...shown].reverse()) blocks.splice(index, 2);
+    blocks.splice(shown[0].index, 0, { type: "diagram", root: title, branches: shown.map((section) => section.node) });
+    return;
+  }
+  const index = blocks.findIndex((block) => block.type === "list");
+  const list = blocks[index];
+  if (list?.type !== "list") return;
+  // A single top item is the centre of the map.
+  const single = list.nodes.length === 1 && list.nodes[0].children.length >= 2;
+  const branches = single ? list.nodes[0].children : list.nodes;
+  if (branches.length >= 2) {
+    blocks[index] = { type: "diagram", root: single ? list.nodes[0].label : title, branches: branches.slice(0, 8) };
+  }
+}
+
+/** A short poster instruction from a mind map document, or null if it has no diagram. */
+export function buildMindMapPosterPrompt(markdown: string): string | null {
+  const diagram = parseBlocks(markdown).find((block) => block.type === "diagram");
+  if (diagram?.type !== "diagram") return null;
+  // Image models misspell dense posters, so keep the labels few and short.
+  const short = (label: string) => label.replace(/[*_`]/g, "").split(/[:(–—]/)[0].trim().split(/\s+/).slice(0, 3).join(" ");
+  const branches = diagram.branches.slice(0, 5)
+    .map((branch) => `${short(branch.label)}: ${branch.children.slice(0, 3).map((child) => short(child.label)).join(", ")}`)
+    .join("; ");
+  return `Bright illustrated educational mind map poster. Centre title "${short(diagram.root.replace(/mind[\s-]?map/i, ""))}". Connected cluster cards with small flat icons: ${branches}. Large legible spelling, generous spacing, no other text, no watermark.`.slice(0, 1000);
 }
 
 const BRANCH_COLORS = ["#bd8a18", "#0f766e", "#2563eb", "#9333ea", "#c2410c", "#15803d", "#be123c", "#475569"];
@@ -205,7 +254,7 @@ function wrapSvgText(label: string, x: number, y: number, maxChars: number): str
   ).join("");
 }
 
-function diagramSvg(root: string, branches: string[]): string {
+function diagramSvg(root: string, branches: OutlineNode[]): string {
   const shown = branches.slice(0, 8);
   const width = 880;
   const centerX = width / 2;
@@ -214,11 +263,12 @@ function diagramSvg(root: string, branches: string[]): string {
   const rootH = 58;
   const columns = Math.min(4, shown.length);
   const rows = Math.ceil(shown.length / columns);
-  const rowGap = 108;
   const top = 156;
   const cellW = width / columns;
   const boxW = Math.min(180, cellW - 16);
   const boxH = 66;
+  const childCount = Math.max(0, ...shown.map((branch) => Math.min(4, branch.children.length)));
+  const rowGap = 108 + childCount * 24;
   const height = top + rows * rowGap;
   const lines: string[] = [];
   const boxes: string[] = [];
@@ -229,15 +279,25 @@ function diagramSvg(root: string, branches: string[]): string {
     const x = cellW * col + cellW / 2;
     const y = top + row * rowGap;
     const color = BRANCH_COLORS[index % BRANCH_COLORS.length];
-    lines.push(`<path d="M ${centerX} ${rootY + rootH} C ${centerX} ${rootY + rootH + 40}, ${x} ${y - 34}, ${x} ${y}" fill="none" stroke="${color}" stroke-width="3" opacity=".75"/>`);
-    boxes.push(`<g><rect x="${x - boxW / 2}" y="${y}" width="${boxW}" height="${boxH}" rx="14" fill="#fff" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y + 25}" text-anchor="middle" fill="#1f2937" font-size="14" font-weight="600">${wrapSvgText(branch, x, y + 25, 20)}</text></g>`);
+    // Lower rows are reached through the gap between columns, not across the boxes above.
+    const onRight = col < columns - 1;
+    const gap = onRight ? cellW * (col + 1) : cellW * col;
+    const route = row === 0
+      ? `C ${centerX} ${rootY + rootH + 40}, ${x} ${y - 34}, ${x} ${y}`
+      : `C ${centerX} ${rootY + rootH + 40}, ${gap} ${top - 34}, ${gap} ${top} V ${y + boxH / 2} H ${x + (onRight ? boxW / 2 : -boxW / 2)}`;
+    lines.push(`<path d="M ${centerX} ${rootY + rootH} ${route}" fill="none" stroke="${color}" stroke-width="3" opacity=".75"/>`);
+    boxes.push(`<g><rect x="${x - boxW / 2}" y="${y}" width="${boxW}" height="${boxH}" rx="14" fill="#fff" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y + 25}" text-anchor="middle" fill="#1f2937" font-size="14" font-weight="600">${wrapSvgText(branch.label, x, y + 25, 20)}</text>${branch.children.slice(0, 4).map((child, childIndex) => `<text x="${x}" y="${y + boxH + 22 + childIndex * 24}" text-anchor="middle" fill="#374151" font-size="13">${escapeHtml(child.label.length > 24 ? `${child.label.slice(0, 23)}…` : child.label)}</text>`).join("")}</g>`);
   });
 
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagram-title diagram-desc" viewBox="0 0 ${width} ${height}" class="document-diagram"><title id="diagram-title">${escapeHtml(root)} mind map</title><desc id="diagram-desc">A central topic connected to ${shown.length} branches. An accessible text outline follows the diagram.</desc><rect width="${width}" height="${height}" rx="18" fill="#faf9f6"/>${lines.join("")}<rect x="${centerX - rootW / 2}" y="${rootY}" width="${rootW}" height="${rootH}" rx="18" fill="#302819" stroke="#bd8a18" stroke-width="2"/><text x="${centerX}" y="${rootY + 35}" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">${wrapSvgText(root, centerX, rootY + 35, 26)}</text>${boxes.join("")}</svg>`;
 }
 
+function outlineHtml(nodes: OutlineNode[], tag = "ul"): string {
+  return `<${tag}>${nodes.map((node) => `<li>${inlineHtml(node.label)}${node.children.length ? outlineHtml(node.children) : ""}</li>`).join("")}</${tag}>`;
+}
+
 function diagramHtml(block: Extract<MarkdownBlock, { type: "diagram" }>): string {
-  return `<figure class="diagram-block">${diagramSvg(block.root, block.branches)}<figcaption>${escapeHtml(block.root)} — visual topic map</figcaption><details><summary>Read the diagram as an outline</summary><ul>${block.branches.map((branch) => `<li>${inlineHtml(branch)}</li>`).join("")}</ul></details></figure>`;
+  return `<figure class="diagram-block">${diagramSvg(block.root, block.branches)}<figcaption>${escapeHtml(block.root)} — visual topic map</figcaption><details><summary>Read the diagram as an outline</summary>${outlineHtml(block.branches)}</details></figure>`;
 }
 
 function markdownBlocksToHtml(blocks: MarkdownBlock[]): string {
@@ -249,7 +309,7 @@ function markdownBlocksToHtml(blocks: MarkdownBlock[]): string {
         return `<h${level}${answerKey}>${inlineHtml(block.text)}</h${level}>`;
       }
       case "paragraph": return `<p>${inlineHtml(block.text)}</p>`;
-      case "list": return `<${block.ordered ? "ol" : "ul"}>${block.items.map((item) => `<li>${inlineHtml(item)}</li>`).join("")}</${block.ordered ? "ol" : "ul"}>`;
+      case "list": return outlineHtml(block.nodes, block.ordered ? "ol" : "ul");
       case "table": {
         const [head, ...body] = block.rows;
         return `<table><thead><tr>${head.map((cell) => `<th>${inlineHtml(cell)}</th>`).join("")}</tr></thead><tbody>${body.map((row) => `<tr>${head.map((_, index) => `<td>${inlineHtml(row[index] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -276,6 +336,12 @@ export function markdownToReadableText(markdown: string): string {
     .replace(/`([^`]+)`/g, "$1");
 }
 
+function outlineItems(nodes: OutlineNode[]): ReactNode {
+  return nodes.map((node, index) => <li key={index}>{inlineReact(node.label)}
+    {node.children.length > 0 && <ul className="mt-1 list-disc space-y-1 pl-5">{outlineItems(node.children)}</ul>}
+  </li>);
+}
+
 export function DocumentMarkdown({ text, className }: { text: string; className?: string }) {
   const blocks = parseBlocks(text);
   const nodes: ReactNode[] = blocks.map((block, index) => {
@@ -288,7 +354,7 @@ export function DocumentMarkdown({ text, className }: { text: string; className?
       case "list": {
         const Tag = block.ordered ? "ol" : "ul";
         return <Tag key={index} className={`${block.ordered ? "list-decimal" : "list-disc"} my-2 space-y-1 pl-6`}>
-          {block.items.map((item, itemIndex) => <li key={itemIndex}>{inlineReact(item)}</li>)}
+          {outlineItems(block.nodes)}
         </Tag>;
       }
       case "table": return <div key={index} className="my-3 max-w-full overflow-x-auto rounded-lg border">
@@ -302,11 +368,11 @@ export function DocumentMarkdown({ text, className }: { text: string; className?
       case "rule": return <hr key={index} className="my-3 border-border" />;
       case "diagram": return <figure key={index} className="my-4 space-y-2">
         <div className="max-w-full overflow-x-auto rounded-xl border bg-muted/20" role="img" aria-label={`${block.root} diagram`}>
-          <div className="min-w-[540px]" dangerouslySetInnerHTML={{ __html: diagramSvg(block.root, block.branches) }} />
+          <div className="min-w-[640px]" dangerouslySetInnerHTML={{ __html: diagramSvg(block.root, block.branches) }} />
         </div>
         <details className="rounded-lg border px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium">Read the diagram as an outline</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5">{block.branches.map((branch, branchIndex) => <li key={branchIndex}>{branch}</li>)}</ul>
+          <ul className="mt-2 list-disc space-y-1 pl-5">{outlineItems(block.branches)}</ul>
         </details>
       </figure>;
     }

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { sanitizeCsvText } from "@shared/ui-card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { isIos } from "./media-download-link";
 import { classifyDocumentArchetype, markdownToDocumentBody } from "./document-markdown";
 
 function escapeHtml(text: string): string {
@@ -116,7 +117,16 @@ export function markdownToCleanDocumentHtml(markdown: string, title = "Document"
 </html>`;
 }
 
-function triggerBlobDownload(blob: Blob, filename: string) {
+// Returns false when iOS handled it, because nothing has been saved yet.
+function triggerBlobDownload(blob: Blob, filename: string, onUnsupported: () => void): boolean {
+  if (isIos()) {
+    // A download link would replace the app with a file page that has no Back button.
+    const file = new File([blob], filename, { type: blob.type });
+    if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+      navigator.share({ files: [file] }).catch(() => {});
+    } else onUnsupported();
+    return false;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -125,6 +135,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
 
 export function DocumentExportBar({ content, label }: { content: string; label?: string }) {
@@ -134,6 +145,9 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
   const csvData = extractCsvFromMarkdown(content);
   const slug = extractDocumentTitle(content, label || "afro-ai-document");
   const documentHtml = useMemo(() => markdownToCleanDocumentHtml(content, label || "Document"), [content, label]);
+
+  const download = (blob: Blob, filename: string) => triggerBlobDownload(blob, filename, () =>
+    toast({ title: "Saving files isn't available here", description: "Use Copy, or open Afro AI in Safari." }));
 
   const handleCopy = async () => {
     try {
@@ -148,7 +162,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
   const handleDownloadWord = () => {
     const html = markdownToCleanDocumentHtml(content, label || "Document");
     const blob = new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" });
-    triggerBlobDownload(blob, `${slug}.doc`);
+    download(blob, `${slug}.doc`);
   };
 
   const handlePrintPdf = () => {
@@ -182,8 +196,7 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
       return;
     } catch {
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-      triggerBlobDownload(blob, `${slug}-print.html`);
-      toast({ title: "Printable document saved", description: "Open the downloaded file to print or save as PDF." });
+      if (download(blob, `${slug}-print.html`)) toast({ title: "Printable document saved", description: "Open the downloaded file to print or save as PDF." });
     }
   };
 
@@ -191,13 +204,11 @@ export function DocumentExportBar({ content, label }: { content: string; label?:
     if (!csvData) return;
     const safeCsv = sanitizeCsvText(csvData);
     const blob = new Blob(["\ufeff", safeCsv], { type: "text/csv;charset=utf-8" });
-    triggerBlobDownload(blob, `${slug}.csv`);
-    toast({ title: "CSV saved", description: "The table has been downloaded." });
+    if (download(blob, `${slug}.csv`)) toast({ title: "CSV saved", description: "The table has been downloaded." });
   };
 
   const handleDownloadMarkdown = () => {
-    triggerBlobDownload(new Blob([content], { type: "text/markdown;charset=utf-8" }), `${slug}.md`);
-    toast({ title: "Markdown saved", description: "The document has been downloaded." });
+    if (download(new Blob([content], { type: "text/markdown;charset=utf-8" }), `${slug}.md`)) toast({ title: "Markdown saved", description: "The document has been downloaded." });
   };
 
   const isSlides = /\b(slides?|ppt|pptx|presentation)\b/i.test(label || "");

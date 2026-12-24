@@ -16,3 +16,11 @@ description: Use when creating, formatting, previewing, or exporting structured 
 - [ ] Generated files open cleanly with correct formatting and UTF-8 characters.
 - [ ] Multi-page tables/lists break cleanly across pages.
 - [ ] Filenames are sanitized and descriptive.
+
+## Documents in Chat
+- A request for a document is never a website build. The wording rules live in `shared/document-intent.ts`; change them there so the server and chat screen stay in step, and test the person's real phrasing.
+- "Add a quiz to my site" or "build an invoice app" are software requests and must keep building.
+- An unrecognised question is answered in chat; it must not overwrite a website.
+- Mind maps: a `# ... mind map` heading, 4–6 `## Branch` headings, 2–4 short points each. No ASCII tree art.
+- Illustrated posters are optional, need the person's confirmation (they use an image credit), and the text outline stays the accurate copy.
+- On iPhone and iPad, never use a plain download link: it traps people on a page with no Back button. Use the share sheet or the in-app viewer.
