@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Clock, Copy, Download, Loader2, Pencil, RotateCcw, Share2, X } from "lucide-react";
 import type { MediaAspectRatio, UiCardStatus } from "@shared/ui-card";
+import { MediaDownloadLink } from "./media-download-link";
 import "./smooth-media.css";
 
 const ASPECT_CLASS: Record<MediaAspectRatio, string> = {
@@ -308,15 +309,17 @@ export function InlineMediaTurn({
           >
             {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
           </button>
-          <a
+          <MediaDownloadLink
             href={`${assetUrl}?download=1`}
-            download={`afro-ai-${jobId.slice(0, 8)}.png`}
+            previewUrl={assetUrl}
+            fetchUrl={`${assetUrl}?download=1`}
+            filename={`afro-ai-${jobId.slice(0, 8)}.png`}
             aria-label="Download image"
             className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-[var(--chat-surface-elevated)] hover:text-[var(--chat-fg)] transition-colors"
             data-testid="button-inline-image-download"
           >
             <Download className="w-4 h-4" />
-          </a>
+          </MediaDownloadLink>
           <button
             type="button"
             onClick={() => void handleShare()}

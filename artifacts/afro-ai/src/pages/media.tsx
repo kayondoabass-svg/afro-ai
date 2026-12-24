@@ -6,7 +6,8 @@ import { useLanguage } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { MediaDownloadLink } from "@/components/media-download-link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -108,11 +109,16 @@ function JobAsset({ job }: { job: MediaJob }) {
       {job.kind === "image"
         ? <img src={url} alt={job.prompt} className="w-full max-h-96 object-contain rounded-lg bg-muted" />
         : <video src={url} controls preload="metadata" className="w-full max-h-96 rounded-lg bg-muted" aria-label={job.prompt} />}
-      <Button variant="outline" size="sm" asChild>
-        <a href={url} download={`afro-ai-${job.id}.${job.kind === "image" ? "png" : "mp4"}`}>
-          <Download className="h-4 w-4 mr-2" />{t("media.download")}
-        </a>
-      </Button>
+      <MediaDownloadLink
+        href={url}
+        previewUrl={url}
+        fetchUrl={`${JOBS_URL}/${encodeURIComponent(job.id)}/asset`}
+        filename={`afro-ai-${job.id}.${job.kind === "image" ? "png" : "mp4"}`}
+        kind={job.kind === "image" ? "image" : "video"}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        <Download className="h-4 w-4 mr-2" />{t("media.download")}
+      </MediaDownloadLink>
     </div>
   );
 }
