@@ -44,3 +44,14 @@ it("does not submit verification to a suppressed address", async () => {
 
   expect(mocks.sendEmail).not.toHaveBeenCalled();
 });
+
+it.each([
+  "person@gmail.com", "person@yahoo.com", "person@outlook.com", "person@hotmail.co.uk",
+  "person@icloud.com", "person@proton.me", "first.last+tag@school.ac.ug", "info@company.africa",
+])("submits verification to %s exactly as typed", async (address) => {
+  mocks.isSuppressed.mockResolvedValue(false);
+  mocks.sendEmail.mockResolvedValue({ provider: "resend", messageId: "m" });
+  const result = await sendEmailVerification(address, { name: "Person", verifyUrl: "https://example.test/verify" });
+  expect(result.status).toBe("accepted");
+  expect(mocks.sendEmail.mock.calls[0][0].to).toBe(address);
+});
