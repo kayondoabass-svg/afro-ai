@@ -16,9 +16,10 @@
 import { Hono } from 'hono';
 import { handleVersionedAuthRequest } from './api-versioning';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { HTTPException } from 'hono/http-exception';
 import { SignJWT, jwtVerify } from 'jose';
 import { deviceLabel, resetPasswordUrl, resetStatements } from '../../shared/device-sessions';
-import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession } from '../../shared/platform-session';
+import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession, signEmailStatusRequest } from '../../shared/platform-session';
 import bcrypt from 'bcryptjs';
 import { tenantAuth } from './tenant-auth';
 import { tenantConfirmationFlow } from './tenant-confirmation-flow';
@@ -1069,6 +1070,24 @@ async function resolveTenantIdFromQuery(c: any): Promise<string> {
   return row?.id || '';
 }
 
+/** Asks Express whether this platform address was confirmed. If it can't say,
+ *  stop the sign-in rather than guess and delete or keep the wrong password. */
+async function platformEmailConfirmed(c: any, email: string): Promise<boolean> {
+  try {
+    const response = await fetch(new URL('/api/internal/email-confirmed', c.env.EXPRESS_BASE_URL || c.env.APP_URL), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await signEmailStatusRequest(email, c.env.JWT_SECRET)}` },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+    const body: any = response.ok ? await response.json() : null;
+    if (typeof body?.confirmed === 'boolean') return body.confirmed;
+  } catch {
+    // Reported below.
+  }
+  throw new HTTPException(503, { message: 'Sign-in is briefly unavailable. Please try again in a minute.' });
+}
+
 /** Look up or create a user for an OAuth identity. Links by email if possible. */
 async function upsertOAuthUser(
   db: D1Database,
@@ -1079,6 +1098,7 @@ async function upsertOAuthUser(
   lastName: string | null,
   profileImageUrl: string | null,
   tenantId: string = 'platform',
+  isConfirmed: (email: string) => Promise<boolean> = async () => false,
 ): Promise<string> {
   if (tenantId !== 'platform') {
     const linked = await db.prepare('SELECT user_id FROM tenant_oauth_accounts WHERE tenant_id=? AND provider=? AND provider_user_id=?')
@@ -1097,16 +1117,28 @@ async function upsertOAuthUser(
   const normalisedEmail = email.toLowerCase();
   // Email is unique PER TENANT — same email can exist in multiple tenants.
   const existing = await db
-    .prepare('SELECT id FROM users WHERE tenant_id = ? AND email = ?')
+    .prepare('SELECT id, email_verified FROM users WHERE tenant_id = ? AND email = ?')
     .bind(tenantId, normalisedEmail)
-    .first<{ id: string }>();
+    .first<{ id: string; email_verified: number }>();
 
   let userId: string;
   if (existing) {
     userId = existing.id;
-    // An unconfirmed password may have been planted by someone who never
-    // controlled this mailbox. Do not preserve it when linking verified OAuth.
-    await db.prepare('UPDATE users SET password_hash=CASE WHEN email_verified=0 THEN NULL ELSE password_hash END,email_verified=1,updated_at=? WHERE id=? AND tenant_id=?').bind(ts,userId,tenantId).run();
+    // An unconfirmed account may have been opened by someone who never
+    // controlled this mailbox: remove their password and every way back in.
+    // Platform confirmations live in Express, so D1's flag alone can't tell.
+    if (!existing.email_verified && !(tenantId === 'platform' && await isConfirmed(normalisedEmail))) {
+      await db.batch(tenantId === 'platform' ? [
+        db.prepare('UPDATE users SET password_hash=NULL WHERE id=? AND tenant_id=?').bind(userId, tenantId),
+        db.prepare('UPDATE device_sessions SET revoked_at=? WHERE (user_id=? OR email=?) AND revoked_at IS NULL').bind(ts, userId, normalisedEmail),
+        db.prepare('UPDATE password_reset_tokens SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(ts, userId),
+      ] : [
+        db.prepare('UPDATE users SET password_hash=NULL WHERE id=? AND tenant_id=?').bind(userId, tenantId),
+        db.prepare('UPDATE tenant_sessions SET revoked_at=? WHERE user_id=? AND tenant_id=? AND revoked_at IS NULL').bind(ts, userId, tenantId),
+        db.prepare('UPDATE tenant_auth_tokens SET used_at=? WHERE user_id=? AND tenant_id=? AND used_at IS NULL').bind(ts, userId, tenantId),
+      ]);
+    }
+    await db.prepare('UPDATE users SET email_verified=1,updated_at=? WHERE id=? AND tenant_id=?').bind(ts,userId,tenantId).run();
   } else {
     userId = uuid();
     await db
@@ -1267,6 +1299,7 @@ app.get('/google/callback', async (c) => {
     profile.family_name || null,
     profile.picture || null,
     state.tenantId,
+    (address) => platformEmailConfirmed(c, address),
   );
   if (state.tenantId !== 'platform') return tenantSecurity.finishOAuth(c, state, userId);
   await issueSession(c, userId);
@@ -1393,6 +1426,7 @@ app.get('/github/callback', async (c) => {
     lastName,
     profile.avatar_url || null,
     state.tenantId,
+    (address) => platformEmailConfirmed(c, address),
   );
   if (state.tenantId !== 'platform') return tenantSecurity.finishOAuth(c, state, userId);
   await issueSession(c, userId);

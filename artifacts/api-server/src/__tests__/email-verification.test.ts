@@ -66,10 +66,19 @@ describe("verification email lifecycle", () => {
     expect(await send()).toBe("throttled");
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
+  it("does not confirm for someone who only has the link, such as the real owner of a squatted address", async () => {
+    await send();
+    const token = new URL(mocks.send.mock.calls[0][1].verifyUrl).searchParams.get("token")!;
+    expect(await verifyEmailToken(token)).toBe("signin");
+    expect(await verifyEmailToken(token, "another-account")).toBe("signin");
+    expect(user.emailVerified).toBeNull();
+    expect(tokens[0].usedAt).toBeUndefined();
+    expect(mocks.welcome).not.toHaveBeenCalled();
+  });
   it("verifies once and sends only one welcome despite repeated clicks", async () => {
     await send();
     const token = new URL(mocks.send.mock.calls[0][1].verifyUrl).searchParams.get("token")!;
-    expect(await verifyEmailToken(token)).toBe("ok");
+    expect(await verifyEmailToken(token, user.id)).toBe("ok");
     expect(user.emailVerified).toBeInstanceOf(Date);
     expect(await verifyEmailToken(token)).toBe("used");
     expect(mocks.welcome).toHaveBeenCalledTimes(1);

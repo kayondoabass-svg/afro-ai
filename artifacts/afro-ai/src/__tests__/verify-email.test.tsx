@@ -33,3 +33,14 @@ it("shows a sign-in recovery action when the visitor has no session", () => {
   render(<VerifyEmailPage />);
   expect(screen.getByText("Sign in to request a new link")).toBeInTheDocument();
 });
+it("asks a signed-out visitor to sign in, then returns to the same link", () => {
+  mocks.user = null;
+  window.history.replaceState({}, "", "/verify-email?status=signin&link=abc");
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, search: "?status=signin&link=abc", pathname: "/verify-email", assign });
+  render(<VerifyEmailPage />);
+  fireEvent.click(screen.getByTestId("button-signin-confirm"));
+  expect(sessionStorage.getItem("after_login_redirect")).toBe("/verify-email?token=abc");
+  expect(assign).toHaveBeenCalledWith("/login");
+  vi.unstubAllGlobals();
+});

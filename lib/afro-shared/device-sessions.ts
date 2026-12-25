@@ -15,7 +15,8 @@ export function resetPasswordUrl(origin: string, token: string, welcome = false)
 // Each statement is conditioned on the same unused token. D1 batch is atomic,
 // so concurrent clicks cannot change the password twice or leave sessions valid.
 export const resetStatements = [
-  "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM password_reset_tokens WHERE id = ? AND used_at IS NULL AND expires_at > ?)",
+  // Completing a reset also proves the address belongs to this person.
+  "UPDATE users SET password_hash = ?, email_verified = 1, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM password_reset_tokens WHERE id = ? AND used_at IS NULL AND expires_at > ?)",
   "UPDATE device_sessions SET revoked_at = ? WHERE (user_id = ? OR email = (SELECT lower(email) FROM users WHERE id = ?)) AND revoked_at IS NULL AND EXISTS (SELECT 1 FROM password_reset_tokens WHERE id = ? AND used_at IS NULL AND expires_at > ?)",
   "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL AND EXISTS (SELECT 1 FROM password_reset_tokens AS active WHERE active.id = ? AND active.used_at IS NULL AND active.expires_at > ?)",
 ] as const;

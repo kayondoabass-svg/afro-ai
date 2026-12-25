@@ -1,4 +1,4 @@
-import { jwtVerify } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 
 export const PLATFORM_ISSUER = "https://afroaigroup.com/cf-auth";
 export const PLATFORM_AUDIENCE = "afro-ai-platform";
@@ -15,4 +15,20 @@ export async function verifyPlatformSession(token: string, secret: Uint8Array) {
     throw new Error("Invalid session purpose");
   }
   return payload;
+}
+// Short-lived Worker → Express question, never usable as a session.
+const EMAIL_STATUS_AUDIENCE = "afro-ai-email-status";
+
+export function signEmailStatusRequest(email: string, secret: string) {
+  return new SignJWT({ email: email.toLowerCase() })
+    .setProtectedHeader({ alg: "HS256" }).setIssuer(PLATFORM_ISSUER).setAudience(EMAIL_STATUS_AUDIENCE)
+    .setIssuedAt().setExpirationTime("60s").sign(new TextEncoder().encode(secret));
+}
+
+export async function readEmailStatusRequest(token: string, secret?: string): Promise<string> {
+  if (!secret) throw new Error("JWT_SECRET not set");
+  const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
+    algorithms: ["HS256"], issuer: PLATFORM_ISSUER, audience: EMAIL_STATUS_AUDIENCE, requiredClaims: ["exp", "email"],
+  });
+  return String(payload.email);
 }

@@ -34,7 +34,10 @@ export async function sendVerificationEmailFor(
   return "sent";
 }
 
-export async function verifyEmailToken(token: string): Promise<string> {
+// A link alone proves who can read the mailbox, not who chose the password.
+// Confirmation therefore also needs a session for that same account, so a
+// stranger who signed up with someone else's address never gets it confirmed.
+export async function verifyEmailToken(token: string, signedInUserId?: string): Promise<string> {
   if (!token) return "missing";
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
   const result = await db.transaction(async (tx) => {
@@ -45,6 +48,7 @@ export async function verifyEmailToken(token: string): Promise<string> {
     if (!user || user.email !== row.email) return { status: "invalid" };
     if (row.usedAt) return { status: user.emailVerified ? "used" : "invalid" };
     if (row.expiresAt <= new Date()) return { status: "expired" };
+    if (!user.emailVerified && signedInUserId !== row.userId) return { status: "signin" };
     await tx.update(emailVerificationTokens).set({ usedAt: new Date() })
       .where(eq(emailVerificationTokens.tokenHash, tokenHash));
     if (user.emailVerified) return { status: "used" };

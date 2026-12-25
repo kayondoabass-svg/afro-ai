@@ -3,7 +3,8 @@ import { authStorage } from "./storage";
 import { isAuthenticated, isSignedIn, FOUNDER_EMAIL } from "./replitAuth";
 import { db } from "../../db";
 import { users } from "@shared/models/auth";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { readEmailStatusRequest } from "@shared/platform-session";
 import { sendVerificationEmailFor, verifyEmailToken } from "./verification";
 import { registerDeviceSessionRoutes } from "./deviceSessions";
 
@@ -33,6 +34,25 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
+  // The sign-in Worker asks before linking Google/GitHub to a password account:
+  // only this database knows whether that address was ever confirmed.
+  app.post("/api/internal/email-confirmed", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    let email: string;
+    try {
+      email = await readEmailStatusRequest(String(req.headers.authorization || "").replace(/^Bearer /, ""), process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    try {
+      const rows = await db.select({ confirmed: users.emailVerified }).from(users)
+        .where(sql`lower(${users.email}) = ${email}`);
+      res.json({ confirmed: rows.some(row => Boolean(row.confirmed)) });
+    } catch {
+      res.status(503).json({ message: "Unable to check this account." });
+    }
+  });
+
   // ===== Email verification =====
   // Resend a verification email to the logged-in user (rate-limited to one email/min by token reuse window).
   app.post("/api/auth/send-verification", isSignedIn, async (req: any, res) => {
@@ -54,12 +74,15 @@ export function registerAuthRoutes(app: Express): void {
   });
 
   // Verify the token. GET so the email link works without JS.
-  app.get("/api/auth/verify-email", async (req, res) => {
+  app.get("/api/auth/verify-email", async (req: any, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     try {
       const token = String(req.query.token || "");
-      const status = await verifyEmailToken(token);
+      if (req.authUnavailable) return res.redirect("/verify-email?status=error");
+      const status = await verifyEmailToken(token, req.isAuthenticated?.() ? req.user?.claims?.sub : undefined);
+      // "link", not "token": the page must not bounce straight back here.
+      if (status === "signin") return res.redirect(`/verify-email?status=signin&link=${encodeURIComponent(token)}`);
       res.redirect(`/verify-email?status=${status}`);
     } catch (e: any) {
       console.error("[verify-email] error:", e?.message);

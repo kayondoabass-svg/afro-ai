@@ -14,6 +14,7 @@ const COPY: Record<string, { icon: any; title: string; body: string; tone: "ok" 
   expired: { icon: AlertCircle,  tone: "warn", title: "This link has expired",     body: "Verification links work for 24 hours. Request a new one from your account." },
   invalid: { icon: AlertCircle,  tone: "warn", title: "Link not recognised",       body: "We couldn't find this verification link. It may have been mistyped." },
   missing: { icon: AlertCircle,  tone: "warn", title: "No token provided",         body: "Open the link from your verification email to confirm your account." },
+  signin:  { icon: Mail, tone: "warn", title: "Sign in to finish",         body: "For your safety, confirm from the account you created. Sign in with that password, or with Google or GitHub, and we'll finish confirming your email." },
   error:   { icon: AlertCircle,  tone: "warn", title: "Something went wrong",      body: "We couldn't verify right now. Please try again in a moment." },
 };
 
@@ -75,6 +76,12 @@ export default function VerifyEmailPage() {
     }
   }
 
+  function signInToConfirm() {
+    const link = new URLSearchParams(window.location.search).get("link") || "";
+    try { sessionStorage.setItem("after_login_redirect", `/verify-email?token=${encodeURIComponent(link)}`); } catch { /* Open the email link again. */ }
+    window.location.assign("/login");
+  }
+
   const c = COPY[status] || COPY.error;
   const Icon = c.icon;
 
@@ -91,6 +98,14 @@ export default function VerifyEmailPage() {
             <Button className="w-full" onClick={() => window.location.replace(authDestination(sessionStorage.getItem("after_login_redirect")))} data-testid="button-go-dashboard">
               Continue to Afro AI
             </Button>
+          ) : status === "signin" ? (
+            <div className="space-y-2">
+              {user ? <>
+                <p className="text-sm">You're signed in to a different account. Sign out, then open the email link again.</p>
+                <Button className="w-full" onClick={() => logout()}>Sign out</Button>
+              </> : <Button className="w-full" onClick={signInToConfirm} data-testid="button-signin-confirm">Sign in to confirm</Button>}
+              <Link href="/forgot-password" className="text-sm text-muted-foreground hover:text-primary block">Didn't choose the password? Reset it first</Link>
+            </div>
           ) : (
             <div className="space-y-2">
               {user ? <>

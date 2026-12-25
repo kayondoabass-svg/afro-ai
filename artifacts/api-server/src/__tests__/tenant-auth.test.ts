@@ -276,3 +276,15 @@ it("completes tenant Google OAuth with PKCE without issuing a platform cookie or
   expect((await req(`/google/start?tenant=missing&redirect_uri=https://client.example&code_challenge=${challenge}`)).status).toBe(404);
   expect((await req(`/google/start?tenant=alpha&redirect_uri=https://evil.example&code_challenge=${challenge}`)).status).toBe(400);
 });
+it("removes a stranger's unconfirmed password when the owner signs in with Google", async () => {
+  await signup();
+  const link = mailToken();
+  const challenge = createHash("sha256").update("x".repeat(64)).digest("base64url");
+  const start = await req(`/google/start?tenant=alpha&redirect_uri=${encodeURIComponent("https://client.example/callback")}&code_challenge=${challenge}`);
+  const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+  vi.mocked(fetch).mockImplementation(async (url) => new Response(JSON.stringify(String(url).includes("token") ?
+    { access_token: "provider-token" } : { sub: "owner", email, email_verified: true }), { status: 200 }));
+  expect((await req(`/google/callback?code=c&state=${state}`, undefined, undefined, { Cookie: start.headers.get("set-cookie")!.split(";")[0] })).status).toBe(302);
+  expect((await req("/t/alpha/login", { email, password })).status).toBe(401);
+  expect((await req("/t/alpha/verify-email", { token: link })).status).toBe(400);
+});

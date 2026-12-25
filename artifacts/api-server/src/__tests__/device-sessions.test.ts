@@ -7,6 +7,7 @@ import worker from "../../cloudflare/src/index";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession } from "@shared/platform-session";
 import { resetPasswordUrl } from "@shared/device-sessions";
+import { readEmailStatusRequest } from "@shared/platform-session";
 vi.hoisted(() => {
   // Shared test cleanup also runs for Node-only backend suites.
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { clear() {} } });
@@ -74,6 +75,7 @@ describe("real Worker reset and session lifecycle", () => {
     const result = await request("/reset-password", { token: raw, password: "New-test-password!" }, oldCookie);
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ ok: true, loggedIn: true });
+    expect(db.query("SELECT email_verified FROM users WHERE id='one'")).toEqual([{ email_verified: 1 }]);
     expect(db.query("SELECT id FROM device_sessions WHERE revoked_at IS NOT NULL ORDER BY id")).toEqual([{ id: "a" }, { id: "b" }]);
     expect(db.query("SELECT id FROM password_reset_tokens WHERE used_at IS NULL")).toHaveLength(0);
     expect((await (await request("/me", undefined, oldCookie)).json()).user).toBeNull();
@@ -126,5 +128,42 @@ describe("real Worker reset and session lifecycle", () => {
     const link = email.html.match(/href="(https:\/\/afroaigroup.com\/reset-password\?token=[^"]+)"/)[1];
     expect((await request("/reset-password", { token: new URL(link).searchParams.get("token"), password: "Another-test-password!" })).status).toBe(200);
     expect(resetPasswordUrl("https://afroaigroup.com/ignored", "a+b/")).toBe("https://afroaigroup.com/reset-password?token=a%2Bb%2F");
+  });
+});
+describe("Google sign-in on an existing password account", () => {
+  const signIn = async (confirmed: boolean | "down") => {
+    const state = await new SignJWT({ provider: "google", redirect: "https://afroaigroup.com/chat", tenantId: "platform" })
+      .setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m").sign(encoded);
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (input: any, init?: any) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com")) return Response.json({ access_token: "t" });
+      if (url.includes("userinfo")) return Response.json({ sub: "g-1", email: "one@example.com", email_verified: true });
+      seen.push(await readEmailStatusRequest(init.headers.Authorization.slice(7), secret));
+      return confirmed === "down" ? new Response("", { status: 503 }) : Response.json({ confirmed });
+    });
+    const response = await request(`/google/callback?code=c&state=${state}`, undefined, `afroai_oauth_state=${state}`);
+    return { response, seen };
+  };
+  const password = async () => ((await db.prepare("SELECT password_hash h FROM users WHERE id='one'").first()) as any).h;
+  const oldSessions = async () => ((await db.prepare("SELECT count(*) n FROM device_sessions WHERE id IN ('a','b') AND revoked_at IS NULL").first()) as any).n;
+
+  it("signs a stranger out and removes their password when the address was never confirmed", async () => {
+    const { response, seen } = await signIn(false);
+    expect(response.status).toBe(302);
+    expect(seen).toEqual(["one@example.com"]);
+    expect(await password()).toBeNull();
+    expect(await oldSessions()).toBe(0);
+    expect(await (await request("/me", undefined, `afroai_session=${await token()}`)).json()).toEqual({ user: null });
+  });
+  it("keeps a confirmed customer's password and other devices", async () => {
+    expect((await signIn(true)).response.status).toBe(302);
+    expect(await password()).toBe("old");
+    expect(await oldSessions()).toBe(2);
+  });
+  it("changes nothing when confirmation cannot be checked", async () => {
+    expect((await signIn("down")).response.status).toBe(503);
+    expect(await password()).toBe("old");
+    expect(await oldSessions()).toBe(2);
   });
 });
