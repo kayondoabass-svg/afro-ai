@@ -164,8 +164,8 @@ describe("Lock screen translations — ResetPasswordPage", () => {
 
       const passwordInput = await screen.findByTestId("input-password");
       const confirmInput = screen.getByTestId("input-confirm");
-      fireEvent.change(passwordInput, { target: { value: "secret123" } });
-      fireEvent.change(confirmInput, { target: { value: "secret123" } });
+      fireEvent.change(passwordInput, { target: { value: "secret123-long" } });
+      fireEvent.change(confirmInput, { target: { value: "secret123-long" } });
 
       await act(async () => {
         fireEvent.click(screen.getByTestId("button-submit"));

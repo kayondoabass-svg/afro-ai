@@ -1,13 +1,11 @@
 import crypto from "crypto";
 import type { Express } from "express";
-import { d1Query } from "../../d1";
+import { sessionQuery } from "./sessionWatch";
 import { deviceLabel } from "@shared/device-sessions";
 import { isAuthenticated } from "./replitAuth";
 import { authStorage } from "./storage";
 
-// Same auth database as cloudflare/wrangler.toml; never the project-files database.
-const AUTH_DATABASE_ID = "e796b2ab-d062-42c2-8412-7d281e4c0f5d";
-export const sessionQuery = (sql: string, params: any[] = []) => d1Query(sql, params, AUTH_DATABASE_ID);
+export { sessionQuery };
 const now = () => Math.floor(Date.now() / 1000);
 
 export async function validDeviceSession(id: unknown, userId: string): Promise<boolean> {
@@ -47,6 +45,19 @@ export function registerDeviceSessionRoutes(app: Express) {
       const result = await sessionQuery("UPDATE device_sessions SET revoked_at = ? WHERE id = ? AND email = ? AND revoked_at IS NULL", [now(), req.params.id, user!.email!.toLowerCase()]);
       if (!result.meta.changes) return res.status(404).json({ message: "Session not found." });
       res.json({ ok: true, current: req.params.id === req.user.sid });
+    } catch (error) { next(error); }
+  });
+  app.post("/api/auth/devices/sign-out-others", isAuthenticated, async (req: any, res, next) => {
+    try {
+      const origin = req.get("origin");
+      if (req.get("sec-fetch-site") === "cross-site" || (origin && origin !== `${req.protocol}://${req.get("host")}`)) {
+        return res.status(403).json({ message: "Untrusted request origin." });
+      }
+      // Without knowing which session is this one, "others" cannot be told apart.
+      if (typeof req.user.sid !== "string") return res.status(409).json({ message: "Please sign in again first." });
+      const user = await authStorage.getUser(req.user.claims.sub);
+      const result = await sessionQuery("UPDATE device_sessions SET revoked_at = ? WHERE email = ? AND id != ? AND revoked_at IS NULL", [now(), user!.email!.toLowerCase(), req.user.sid]);
+      res.json({ ok: true, signedOut: result.meta.changes });
     } catch (error) { next(error); }
   });
 }

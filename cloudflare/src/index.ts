@@ -19,7 +19,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { SignJWT, jwtVerify } from 'jose';
 import { deviceLabel, resetPasswordUrl, resetStatements } from '../../shared/device-sessions';
-import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession, signEmailStatusRequest } from '../../shared/platform-session';
+import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession, signEmailStatusRequest, signPasswordChangeRequest } from '../../shared/platform-session';
 import bcrypt from 'bcryptjs';
 import { tenantAuth } from './tenant-auth';
 import { tenantConfirmationFlow } from './tenant-confirmation-flow';
@@ -563,8 +563,8 @@ app.post('/signup', async (c) => {
   if (!isValidEmail(email)) {
     return c.json({ message: 'Please enter a valid email address.' }, 400);
   }
-  if (password.length < 6) {
-    return c.json({ message: 'Password must be at least 6 characters.' }, 400);
+  if (password.length < 12) {
+    return c.json({ message: 'Password must be at least 12 characters.' }, 400);
   }
 
   const ip = c.req.header('CF-Connecting-IP') || 'unknown';
@@ -955,6 +955,20 @@ app.post('/admin/mint-reset-token', async (c) => {
   return c.json({ ok: true, resetUrl, name: user.first_name || '' });
 });
 
+async function tellAppPasswordChanged(c: any, email: string, notify: boolean): Promise<boolean> {
+  try {
+    const response = await fetch(new URL('/api/internal/password-changed', c.env.EXPRESS_BASE_URL || c.env.APP_URL), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await signPasswordChangeRequest(email, notify, c.env.JWT_SECRET)}` },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 app.post('/reset-password', async (c) => {
   let body: any = {};
   try {
@@ -965,9 +979,9 @@ app.post('/reset-password', async (c) => {
   const token = String(body.token || '');
   const password = String(body.password || '');
 
-  if (!token || password.length < 6) {
+  if (!token || password.length < 12) {
     return c.json(
-      { message: 'Please choose a password with at least 6 characters.' },
+      { message: 'Please choose a password with at least 12 characters.' },
       400,
     );
   }
@@ -1002,6 +1016,13 @@ app.post('/reset-password', async (c) => {
     );
   }
 
+  const account = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(row.user_id).first<{ email: string }>();
+  // Disconnect AI apps before changing anything: if that can't be done, the
+  // reset waits (the link stays usable) rather than leaving them connected.
+  if (account && !await tellAppPasswordChanged(c, account.email, false)) {
+    return c.json({ message: 'We could not reset your password just now. Please try again in a minute.' }, 503);
+  }
+
   const newHash = await hashPassword(password);
   const ts = nowSec();
   // D1 batch runs atomically. We:
@@ -1014,6 +1035,9 @@ app.post('/reset-password', async (c) => {
     c.env.DB.prepare(resetStatements[2]).bind(ts, row.user_id, row.id, ts),
   ]);
   if (!results[0].meta.changes) return c.json({ message: 'This reset link has expired or already been used. Please request a new one.' }, 400);
+
+  // Best-effort: the change is already saved. Sends the owner's alert.
+  if (account) await tellAppPasswordChanged(c, account.email, true);
 
   await issueSession(c, row.user_id);
   // `loggedIn: true` tells the reset-password page that the cookie is now

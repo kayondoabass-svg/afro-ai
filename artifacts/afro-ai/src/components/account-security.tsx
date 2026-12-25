@@ -34,6 +34,17 @@ export function AccountSecurity({ email }: { email?: string | null }) {
     } catch (e: any) { setMessage(e.message); }
     finally { setBusy(""); }
   }
+  async function signOutOthers() {
+    if (!window.confirm("Sign out all other devices? This device stays signed in.")) return;
+    setBusy("others"); setMessage("");
+    try {
+      const res = await fetch("/api/auth/devices/sign-out-others", { method: "POST", credentials: "include" });
+      if (!res.ok) throw new Error("Could not sign out your other devices. Please retry.");
+      if (open) await refetch();
+      setMessage("All other devices are signed out. If someone else may know your password, change it too.");
+    } catch (e: any) { setMessage(e.message); }
+    finally { setBusy(""); }
+  }
   async function requestReset() {
     setBusy("reset"); setMessage("");
     try {
@@ -49,11 +60,14 @@ export function AccountSecurity({ email }: { email?: string | null }) {
   }
   return <Card><CardContent className="p-6 space-y-4">
     <h2 className="text-lg font-semibold">Account security</h2>
-    <p className="text-sm text-muted-foreground">Resetting your password logs out all previous sessions. Only the device completing the reset stays signed in.</p>
+    <p className="text-sm text-muted-foreground">Resetting your password signs out all previous sessions and disconnects connected AI apps. Only the device completing the reset stays signed in.</p>
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" onClick={() => setOpen(!open)} aria-expanded={open}>Logged-in devices</Button>
       <Button variant="outline" onClick={requestReset} disabled={!!busy || resetSent || !email}>
         {busy === "reset" ? "Requesting…" : resetSent ? "Reset link requested" : "Change password by email"}
+      </Button>
+      <Button variant="outline" className="min-h-11" onClick={signOutOthers} disabled={!!busy}>
+        {busy === "others" ? "Signing out…" : "Sign out all other devices"}
       </Button>
     </div>
     {message && <p role="status" className="text-sm">{message}</p>}

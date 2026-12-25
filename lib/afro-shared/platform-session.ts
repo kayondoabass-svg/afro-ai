@@ -25,6 +25,22 @@ export function signEmailStatusRequest(email: string, secret: string) {
     .setIssuedAt().setExpirationTime("60s").sign(new TextEncoder().encode(secret));
 }
 
+const PASSWORD_CHANGE_AUDIENCE = "afro-ai-password-changed";
+
+export function signPasswordChangeRequest(email: string, notify: boolean, secret: string) {
+  return new SignJWT({ email: email.toLowerCase(), notify })
+    .setProtectedHeader({ alg: "HS256" }).setIssuer(PLATFORM_ISSUER).setAudience(PASSWORD_CHANGE_AUDIENCE)
+    .setIssuedAt().setExpirationTime("60s").sign(new TextEncoder().encode(secret));
+}
+
+export async function readPasswordChangeRequest(token: string, secret?: string) {
+  if (!secret) throw new Error("JWT_SECRET not set");
+  const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
+    algorithms: ["HS256"], issuer: PLATFORM_ISSUER, audience: PASSWORD_CHANGE_AUDIENCE, requiredClaims: ["exp", "email"],
+  });
+  return { email: String(payload.email), notify: payload.notify === true };
+}
+
 export async function readEmailStatusRequest(token: string, secret?: string): Promise<string> {
   if (!secret) throw new Error("JWT_SECRET not set");
   const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {

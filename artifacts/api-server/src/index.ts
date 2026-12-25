@@ -28,6 +28,7 @@ import { privateResponseCache } from "./private-response-cache";
 import { registerMcpProtocol } from "./mcp/server";
 import { registerFounderInboxSocket } from "./mcp/founder-socket";
 import { ensureSecretBoxSchema } from "./services/vaultService";
+import { disconnectWhenSignedOut } from "./replit_integrations/auth/sessionWatch";
 import { registerProjectShellNamespace } from "./services/project-shell";
 import { prepareMcpSchema } from "./mcp/schema";
 import { cleanupMcpEphemera } from "./mcp/operations";
@@ -374,6 +375,7 @@ httpServer.listen(
   });
 
   io.on("connection", (socket) => {
+    disconnectWhenSignedOut(socket);
     if (activeSessions >= MAX_SESSIONS) {
       socket.emit("output", "\r\n\x1b[33m[Afro AI Shell] Max concurrent sessions reached. Try again shortly.\x1b[0m\r\n");
       socket.disconnect(true);

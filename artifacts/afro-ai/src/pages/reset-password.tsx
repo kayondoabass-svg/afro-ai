@@ -55,9 +55,9 @@ export default function ResetPasswordPage() {
 
   const lockRemaining = lock ? Math.max(0, Math.ceil((lock.until - now) / 1000)) : 0;
 
-  const passwordTooShort = password.length > 0 && password.length < 6;
+  const passwordTooShort = password.length > 0 && password.length < 12;
   const mismatch = confirm.length > 0 && password !== confirm;
-  const canSubmit = token && password.length >= 6 && password === confirm && !isLoading;
+  const canSubmit = token && password.length >= 12 && password === confirm && !isLoading;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

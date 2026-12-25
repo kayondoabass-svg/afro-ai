@@ -34,4 +34,14 @@ it("shows an error and retry rather than an empty list on failure", async () => 
   fireEvent.click(screen.getByText("Logged-in devices"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load");
   expect(screen.getByText("Retry")).toBeInTheDocument();
+});it("signs out other devices only after the person confirms", async () => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  mount();
+  fireEvent.click(screen.getByText("Sign out all other devices"));
+  expect(fetchMock).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByText("Sign out all other devices"));
+  expect(await screen.findByText(/All other devices are signed out/)).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith("/api/auth/devices/sign-out-others", expect.objectContaining({ method: "POST" }));
 });

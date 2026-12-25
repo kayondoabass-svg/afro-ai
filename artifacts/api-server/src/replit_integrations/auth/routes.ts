@@ -4,7 +4,9 @@ import { isAuthenticated, isSignedIn, FOUNDER_EMAIL } from "./replitAuth";
 import { db } from "../../db";
 import { users } from "@shared/models/auth";
 import { eq, sql } from "drizzle-orm";
-import { readEmailStatusRequest } from "@shared/platform-session";
+import { revokeConnectedApps } from "./connectedApps";
+import { sendPasswordChangedEmail } from "../../mailer";
+import { readEmailStatusRequest, readPasswordChangeRequest } from "@shared/platform-session";
 import { sendVerificationEmailFor, verifyEmailToken } from "./verification";
 import { registerDeviceSessionRoutes } from "./deviceSessions";
 
@@ -51,6 +53,26 @@ export function registerAuthRoutes(app: Express): void {
     } catch {
       res.status(503).json({ message: "Unable to check this account." });
     }
+  });
+
+  // Sent by the sign-in Worker around a password reset. Before the change it
+  // only disconnects AI apps; afterwards (notify) it also tells the owner.
+  app.post("/api/internal/password-changed", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    let change: { email: string; notify: boolean };
+    try {
+      change = await readPasswordChangeRequest(String(req.headers.authorization || "").replace(/^Bearer /, ""), process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    try {
+      await revokeConnectedApps(change.email);
+    } catch (error: any) {
+      console.error("[password-changed] could not disconnect apps:", error?.message);
+      return res.status(503).json({ message: "Unable to disconnect connected apps." });
+    }
+    if (change.notify) await sendPasswordChangedEmail(change.email).catch(() => false);
+    res.json({ ok: true });
   });
 
   // ===== Email verification =====

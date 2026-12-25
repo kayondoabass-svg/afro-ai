@@ -1,6 +1,8 @@
 /** Trusted product guidance; describes implemented behavior, not permission to act. Newest first. */
 export const WHATS_NEW_PRODUCT_GUIDE = `
-What's new in Afro AI — week of 21 to 24 December 2026.
+What's new in Afro AI — week of 21 to 25 December 2026.
+
+Account security: in Settings, "Sign out all other devices" keeps only the current device signed in. Resetting your password also signs out previous sessions, disconnects connected AI apps and emails you an alert. New passwords need at least 12 characters; existing passwords still work. To confirm your email, open the link while signed in to that account; if asked, choose "Sign in to confirm".
 
 Documents in chat: ask in your own words, for example "make me a tenancy agreement", "price list for a salon", "scheme of work for Primary 4" or "make a mind map about winter". Afro AI can write letters and emails, CVs and cover letters, contracts and agreements, certificates, invoices, receipts and quotations, proposals, reports, business, marketing and study plans, lesson plans, worksheets, quizzes, exams, schemes of work, price lists, menus, budgets, rosters, itineraries, checklists, minutes, speeches, notices, press releases, slide outlines, mind maps, flowcharts and organisation charts, and other written documents. Missing details are left as [placeholders]. Check facts before use; contracts and other legal, financial or medical documents are drafts for a qualified person to review.
 

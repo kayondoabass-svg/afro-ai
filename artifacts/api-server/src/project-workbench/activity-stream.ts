@@ -4,6 +4,7 @@ import { assertProjectFileOwnership } from "../project-files";
 import { ProjectFileError } from "../project-file-policy";
 import { activityCursor, activityLimit, importLegacyActivity, readActivityPage, resolveActivityCursor } from "./activity-history";
 import type { Activity } from "./activity-model";
+import { watchSession } from "../replit_integrations/auth/sessionWatch";
 export { publicActivitySnapshot } from "./activity-model";
 
 const subscriptions = new Map<string, number>();
@@ -34,8 +35,10 @@ export function registerActivityStream(app: Express, auth: RequestHandler) {
   app.get("/api/conversations/:id/workbench/events", auth, async (req: any, res) => {
     const owner = req.user?.claims?.sub || req.user?.claims?.id;
     let counted = false, ended = false, timer: ReturnType<typeof setTimeout> | undefined;
+    let stopWatching = () => {};
     const cleanup = () => {
       if (ended) return; ended = true;
+      stopWatching();
       if (timer) clearTimeout(timer);
       if (counted) {
         total--; const remaining = (subscriptions.get(owner) || 1) - 1;
@@ -61,6 +64,7 @@ export function registerActivityStream(app: Express, auth: RequestHandler) {
       res.setHeader("X-Accel-Buffering", "no");
       res.setHeader("Connection", "keep-alive"); res.flushHeaders();
       res.on("close", cleanup);
+      stopWatching = watchSession(req.user?.sid, () => { cleanup(); res.end(); });
       const expires = Date.now() + 300000;
       const send = (type: string, data: unknown, id?: string) => {
         if (ended) return;

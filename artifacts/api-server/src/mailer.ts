@@ -240,6 +240,17 @@ export async function sendChatbotLimitEmail(to: string, opts: { plan: string; li
   return send(to, subject, wrapped.html, wrapped.text);
 }
 
+export async function sendPasswordChangedEmail(to: string): Promise<boolean> {
+  const subject = "Your Afro AI password was changed";
+  const link = "https://afroaigroup.com/forgot-password";
+  const html = `<p>The password for your Afro AI account was just changed. Other devices were signed out and connected AI apps were disconnected.</p>
+    <p>If this was you, there is nothing to do.</p>
+    <p>If it wasn't, <a href="${link}">reset your password now</a> and check the security of your email account.</p>`;
+  const text = `Your Afro AI password was just changed. Other devices were signed out and connected AI apps were disconnected. If this wasn't you, reset it now: ${link}`;
+  const wrapped = shell("Password changed", html, text);
+  return send(to, subject, wrapped.html, wrapped.text);
+}
+
 export async function sendPasswordResetEmail(to: string, opts: { name: string; resetUrl: string }): Promise<boolean> {
   const subject = "Reset your Afro AI password";
   const html = `

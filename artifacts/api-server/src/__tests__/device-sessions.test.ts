@@ -7,7 +7,7 @@ import worker from "../../cloudflare/src/index";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { PLATFORM_ISSUER, PLATFORM_AUDIENCE, PLATFORM_PURPOSE, verifyPlatformSession } from "@shared/platform-session";
 import { resetPasswordUrl } from "@shared/device-sessions";
-import { readEmailStatusRequest } from "@shared/platform-session";
+import { readEmailStatusRequest, readPasswordChangeRequest } from "@shared/platform-session";
 vi.hoisted(() => {
   // Shared test cleanup also runs for Node-only backend suites.
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { clear() {} } });
@@ -72,9 +72,12 @@ describe("real Worker reset and session lifecycle", () => {
     db.exec(`INSERT INTO password_reset_tokens VALUES ('r','one','${hash}',${now()+3600},NULL,0),('r2','one','other-reset',${now()+3600},NULL,0)`);
     const oldCookie = `afroai_session=${await token()}`;
     expect((await (await request("/me", undefined, oldCookie)).json()).user.id).toBe("one");
+    const calls = appCalls();
     const result = await request("/reset-password", { token: raw, password: "New-test-password!" }, oldCookie);
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ ok: true, loggedIn: true });
+    // AI apps are disconnected before the change; the owner is told after it.
+    expect(calls).toEqual([{ email: "one@example.com", notify: false }, { email: "one@example.com", notify: true }]);
     expect(db.query("SELECT email_verified FROM users WHERE id='one'")).toEqual([{ email_verified: 1 }]);
     expect(db.query("SELECT id FROM device_sessions WHERE revoked_at IS NOT NULL ORDER BY id")).toEqual([{ id: "a" }, { id: "b" }]);
     expect(db.query("SELECT id FROM password_reset_tokens WHERE used_at IS NULL")).toHaveLength(0);
@@ -126,10 +129,37 @@ describe("real Worker reset and session lifecycle", () => {
     const response = await worker.fetch(req, { DB: db, JWT_SECRET: secret, APP_URL: "https://afroaigroup.com/", RESEND_API_KEY: "mock-only" } as any, { waitUntil: () => {} } as any);
     expect(response.status).toBe(200);
     const link = email.html.match(/href="(https:\/\/afroaigroup.com\/reset-password\?token=[^"]+)"/)[1];
+    appCalls();
     expect((await request("/reset-password", { token: new URL(link).searchParams.get("token"), password: "Another-test-password!" })).status).toBe(200);
     expect(resetPasswordUrl("https://afroaigroup.com/ignored", "a+b/")).toBe("https://afroaigroup.com/reset-password?token=a%2Bb%2F");
   });
 });
+function appCalls(status = 200) {
+  const calls: any[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url: any, init?: any) => {
+    calls.push(await readPasswordChangeRequest(init.headers.Authorization.slice(7), secret));
+    return new Response("{}", { status });
+  });
+  return calls;
+}
+
+describe("password reset safeguards", () => {
+  const link = () => db.exec(`INSERT INTO password_reset_tokens VALUES ('r','one','${createHash("sha256").update("raw").digest("hex")}',${now()+3600},NULL,0)`);
+  it("changes nothing and keeps the link when connected apps cannot be disconnected", async () => {
+    link(); appCalls(503);
+    expect((await request("/reset-password", { token: "raw", password: "New-test-password!" })).status).toBe(503);
+    expect(db.query("SELECT password_hash FROM users WHERE id='one'")).toEqual([{ password_hash: "old" }]);
+    expect(db.query("SELECT id FROM password_reset_tokens WHERE used_at IS NULL")).toHaveLength(1);
+    expect(db.query("SELECT id FROM device_sessions WHERE revoked_at IS NOT NULL")).toHaveLength(0);
+  });
+  it("requires 12 characters for a new password", async () => {
+    link(); const calls = appCalls();
+    expect((await request("/reset-password", { token: "raw", password: "elevenchars" })).status).toBe(400);
+    expect((await request("/signup", { email: "new@example.com", password: "elevenchars" })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("Google sign-in on an existing password account", () => {
   const signIn = async (confirmed: boolean | "down") => {
     const state = await new SignJWT({ provider: "google", redirect: "https://afroaigroup.com/chat", tenantId: "platform" })

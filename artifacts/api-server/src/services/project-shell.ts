@@ -1,3 +1,4 @@
+import { disconnectWhenSignedOut } from "../replit_integrations/auth/sessionWatch";
 import fs from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -224,6 +225,7 @@ export function registerProjectShellNamespace(
   });
 
   ns.on("connection", async (socket) => {
+    disconnectWhenSignedOut(socket);
     const userId: string = (socket as any).afroUserId;
     const projectId: number = (socket as any).afroProjectId;
     const projectName: string = (socket as any).afroProjectName;
