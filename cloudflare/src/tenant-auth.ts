@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { parseTenantOrigins, validTenantOrigin } from "../../shared/tenant-origins";
 import { tenantIsActive } from "./tenant-project-setup";
 import { sendTenantMail } from "./tenant-mail";
+import { emailLimitKey } from "../../shared/email-limit-key";
 import { brandedTenantEmail } from "./tenant-email-branding";
 
 const issuer = "https://afroaigroup.com/cf-auth";
@@ -122,7 +123,7 @@ export function tenantAuth(deps: Dependencies) {
         if (!t) return c.json({ message: "Project not found." }, 404);
         const body = await c.req.json().catch(() => ({}));
         const email = String(body.email || "").trim().toLowerCase();
-        if (await limited(c, t, purpose, email)) return c.json({ message: "Too many requests. Please wait." }, 429);
+        if (await limited(c, t, purpose, emailLimitKey(email))) return c.json({ message: "Too many requests. Please wait." }, 429);
         const user = await c.env.DB.prepare("SELECT id,email,email_verified FROM users WHERE tenant_id=? AND email=?").bind(t.id, email).first();
         if (user && (purpose === "reset" || !user.email_verified)) {
           try { await mail(c, t, user, purpose); } catch { console.error("[tenant-auth] Email could not be delivered"); }

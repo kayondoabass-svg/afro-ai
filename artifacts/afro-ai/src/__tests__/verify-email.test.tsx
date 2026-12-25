@@ -22,13 +22,26 @@ it("shows a required verification screen, not an account bypass", async () => {
 it("resends only on a click and disables repeated sends", async () => {
   const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) } as Response);
   render(<VerifyEmailPage />);
-  expect(fetchMock).not.toHaveBeenCalled();
+  const sends = () => fetchMock.mock.calls.filter(call => call[0] === "/api/auth/send-verification");
+  expect(sends()).toHaveLength(0);
   fireEvent.click(screen.getByTestId("button-resend-verify"));
   await waitFor(() => expect(screen.getByTestId("button-resend-verify")).toHaveTextContent("Resend in 60s"));
   expect(await screen.findByText(/email service accepted the request/i)).toBeInTheDocument();
   expect(screen.queryByText(/verification email sent/i)).not.toBeInTheDocument();
   expect(screen.getByTestId("button-resend-verify")).toBeDisabled();
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(sends()).toHaveLength(1);
+  fetchMock.mockRestore();
+});
+
+it.each([
+  ["bounced", /sent the email back/i],
+  ["none", /No verification email has been sent yet/i],
+])("says what really happened to the email: %s", async (state, wording) => {
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, json: async () => ({ email: "test@example.com", state, retryAfterSec: 0 }) } as Response);
+  render(<VerifyEmailPage />);
+  expect(await screen.findByText(wording)).toBeInTheDocument();
+  expect(screen.getByText("test@example.com")).toBeInTheDocument();
+  fetchMock.mockRestore();
 });
 it("shows a sign-in recovery action when the visitor has no session", () => {
   mocks.user = null;

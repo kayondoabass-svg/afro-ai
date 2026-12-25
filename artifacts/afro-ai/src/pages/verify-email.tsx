@@ -18,6 +18,20 @@ const COPY: Record<string, { icon: any; title: string; body: string; tone: "ok" 
   error:   { icon: AlertCircle,  tone: "warn", title: "Something went wrong",      body: "We couldn't verify right now. Please try again in a moment." },
 };
 
+// Plain wording for what is actually known about the latest email.
+const DELIVERY: Record<string, string> = {
+  none: "No verification email has been sent yet. Use the button below to send one.",
+  sending: "Sending your verification email…",
+  accepted: "Your email was handed to the email service. It hasn't confirmed delivery yet.",
+  delivered: "Your email reached your mail provider. If it isn't in your inbox, check Spam or Promotions.",
+  delayed: "Delivery is delayed by your mail provider. It may still arrive.",
+  bounced: "Your mail provider sent the email back. Check the address is spelled correctly, or contact support.",
+  complained: "This address reported our email as unwanted, so we can't send to it. Contact support.",
+  suppressed: "We can't send to this address because an earlier email bounced or was reported. Contact support.",
+  rejected: "The email could not be sent. Please try again later or contact support.",
+  uncertain: "We couldn't confirm the email was sent. Check your inbox before sending another.",
+};
+
 export function verificationRedirect(search: string): string | null {
   const token = new URLSearchParams(search).get("token");
   return token ? `/api/auth/verify-email?token=${encodeURIComponent(token)}` : null;
@@ -30,6 +44,30 @@ export default function VerifyEmailPage() {
   const [message, setMessage] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [status, setStatus] = useState<string>("missing");
+  const [mail, setMail] = useState<{ email: string; state: string } | null>(null);
+  const [checks, setChecks] = useState(0);
+  const waiting = status === "pending" && !!user && !user.emailVerified;
+
+  // The first email is sent in the background, so look again for a short while.
+  useEffect(() => {
+    if (!waiting) return;
+    let cancelled = false;
+    let timer: number | undefined;
+    void (async () => {
+      try {
+        const response = await fetch("/api/auth/verification-status", { credentials: "include" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (cancelled || typeof data?.state !== "string") return;
+        setMail({ email: data.email, state: data.state });
+        if (data.retryAfterSec > 0) setCooldown(current => current || data.retryAfterSec);
+        if (["none", "sending", "accepted", "delayed"].includes(data.state) && checks < 8) {
+          timer = window.setTimeout(() => setChecks(checks + 1), 5000);
+        }
+      } catch { /* The general instructions and resend button stay available. */ }
+    })();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [waiting, checks]);
 
   useEffect(() => {
     if (user && !user.emailVerified && window.location.pathname !== "/verify-email") {
@@ -66,7 +104,8 @@ export default function VerifyEmailPage() {
     try {
       const response = await fetch("/api/auth/send-verification", { method: "POST", credentials: "include" });
       const data = await response.json();
-      if (response.status === 429) setCooldown(60);
+      if (response.status === 429) setCooldown(data.retryAfterSec || 60);
+      if (data.state) setMail(current => current && { ...current, state: data.state });
       if (!response.ok) throw new Error(data.error || "Could not send verification email.");
       if (data.alreadyVerified) {
         window.location.replace(authDestination(sessionStorage.getItem("after_login_redirect")));
@@ -74,6 +113,8 @@ export default function VerifyEmailPage() {
       }
       setCooldown(60);
       setMessage("The email service accepted the request, but we can't confirm it reached your inbox. Check the address you signed up with, then look in Spam or Promotions. It can take a few minutes to arrive.");
+      setChecks(0);
+      setMail(current => current && { ...current, state: "accepted" });
     } catch (error: any) {
       setMessage(error.message || "Could not send verification email.");
     } finally {
@@ -98,7 +139,14 @@ export default function VerifyEmailPage() {
             <Icon className="w-7 h-7" />
           </div>
           <h1 className="text-2xl font-bold font-serif" data-testid="text-verify-title">{c.title}</h1>
-          <p className="text-muted-foreground" data-testid="text-verify-body">{c.body}</p>
+          <p className="text-muted-foreground" data-testid="text-verify-body">{waiting && mail ? "Confirm your email to activate your account. The link in the email works for 24 hours." : c.body}</p>
+          {waiting && mail && (
+            <div className="rounded-md border p-3 text-sm space-y-1 text-left" role="status" data-testid="status-verify-delivery">
+              <p className="font-mono break-all">{mail.email}</p>
+              <p>{DELIVERY[mail.state] || DELIVERY.uncertain}</p>
+              <p className="text-muted-foreground">Wrong address? Sign out and create an account with the correct one.</p>
+            </div>
+          )}
           {c.tone === "ok" ? (
             <Button className="w-full" onClick={() => window.location.replace(authDestination(sessionStorage.getItem("after_login_redirect")))} data-testid="button-go-dashboard">
               Continue to Afro AI

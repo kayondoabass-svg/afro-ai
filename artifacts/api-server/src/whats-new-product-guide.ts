@@ -14,6 +14,8 @@ New chat buttons: Make a mind map, Write my CV and Create an invoice fill the me
 
 Tools inside chat: depending on your request, a card can appear to create a form or image, view site analytics, top up credits, order or connect a domain, set SEO or PWA options, create a USSD app or customer chatbot, or play a game. Plan limits and payment confirmation still apply.
 
+Plus Codes: in the template website builder you can add your business Plus Code (optional). It appears with a map link in your contact section. It is public and is never used to prove identity. Short codes need nearby latitude and longitude.
+
 Free images: free accounts can generate up to 5 images per week and 20 per month.
 
 Video: video clips cannot currently be generated from inside chat, and no credits are used when you ask.

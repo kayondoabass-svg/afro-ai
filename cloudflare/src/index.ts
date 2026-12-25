@@ -30,6 +30,7 @@ import { registerTenantApiUpgrade } from './tenant-api-upgrade';
 import { registerTenantMailStatus, checkTenantMailHealth } from './tenant-mail-status';
 import { platformAdminIdentity } from './platform-admin-auth';
 import { parseTenantOrigins, validTenantOrigin } from '../../shared/tenant-origins';
+import { emailLimitKey } from '../../shared/email-limit-key';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -570,8 +571,10 @@ app.post('/signup', async (c) => {
   const ip = c.req.header('CF-Connecting-IP') || 'unknown';
   const now = nowSec();
   const ipKey = `signup:ip:${ip}`;
-  const emailKey = `signup:email:${email}`;
-  const lockedFor = await checkThrottles(c.env.DB, [ipKey, emailKey], now);
+  const emailKey = `signup:email:${emailLimitKey(email)}`;
+  // Successful sign-ups each send an email, so +tag variants share an allowance.
+  const createdKey = `signup:created:${emailLimitKey(email)}`;
+  const lockedFor = await checkThrottles(c.env.DB, [ipKey, emailKey, createdKey], now);
   if (lockedFor > 0) return tooManyAttempts(c, lockedFor, 'rate_limited_signup');
 
   const captchaOk = await verifyTurnstile(
@@ -605,6 +608,7 @@ app.post('/signup', async (c) => {
     .bind(id, email, hash, firstName || null, lastName || null, 'free', ts, ts)
     .run();
 
+  await recordThrottleFailure(c.env.DB, createdKey, now);
   await issueSession(c, id);
   return c.json({ id, email, firstName, lastName });
 });
@@ -859,7 +863,7 @@ app.post('/forgot-password', async (c) => {
   const ip = c.req.header('CF-Connecting-IP') || 'unknown';
   const now = nowSec();
   const ipKey = `forgot:ip:${ip}`;
-  const emailKey = `forgot:email:${email}`;
+  const emailKey = `forgot:email:${emailLimitKey(email)}`;
   const ipLockedFor = await checkThrottles(c.env.DB, [ipKey], now);
   if (ipLockedFor > 0) return tooManyAttempts(c, ipLockedFor, 'rate_limited_reset');
   const emailLockedFor = await checkThrottles(c.env.DB, [emailKey], now);
@@ -1906,8 +1910,8 @@ app.post('/t/:slug/signup', async (c) => {
   const now = nowSec();
   // Authenticated customer backends share one egress IP for all visitors.
   // Keep anonymous IP limits, but scope trusted backend signup to the email.
-  const ipKey = confirmation ? `tsignup:${tenant.id}:backend-email:${email}` : `tsignup:${tenant.id}:ip:${ip}`;
-  const emailKey = `tsignup:${tenant.id}:email:${email}`;
+  const ipKey = confirmation ? `tsignup:${tenant.id}:backend-email:${emailLimitKey(email)}` : `tsignup:${tenant.id}:ip:${ip}`;
+  const emailKey = `tsignup:${tenant.id}:email:${emailLimitKey(email)}`;
   const lockedFor = await checkThrottles(c.env.DB, [ipKey, emailKey], now);
   if (lockedFor > 0) return tooManyAttempts(c, lockedFor, 'rate_limited_signup');
   await recordThrottleFailure(c.env.DB, ipKey, now);

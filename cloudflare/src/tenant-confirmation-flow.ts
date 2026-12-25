@@ -1,4 +1,5 @@
 import { parseTenantOrigins, validTenantOrigin } from "../../shared/tenant-origins";
+import { emailLimitKey } from "../../shared/email-limit-key";
 
 const now = () => Math.floor(Date.now()/1000);
 const random = () => crypto.randomUUID()+crypto.randomUUID();
@@ -106,7 +107,7 @@ export function tenantConfirmationFlow(deps:Dependencies) {
       const t=await deps.authenticate(c);
       if(!t || t.slug!==c.req.param("slug"))return c.json({message:"Unauthorized."},401);
       const body=await c.req.json().catch(()=>({}));
-      if(await deps.limited(c,t,"confirmation-restart:"+await hex(String(body.email||"").toLowerCase())))return c.json({message:"Too many attempts. Please wait."},429);
+      if(await deps.limited(c,t,"confirmation-restart:"+await hex(emailLimitKey(String(body.email||"")))))return c.json({message:"Too many attempts. Please wait."},429);
       const prepared=await prepare(c,t,body);if(prepared instanceof Response)return prepared;
       if(!prepared)return c.json({message:"Backend confirmation parameters are required."},400);
       const user=await c.env.DB.prepare("SELECT id,email,email_verified,password_hash FROM users WHERE tenant_id=? AND email=?")

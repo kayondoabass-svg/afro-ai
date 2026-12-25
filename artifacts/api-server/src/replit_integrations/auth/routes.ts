@@ -1,13 +1,22 @@
 import type { Express } from "express";
 import { authStorage } from "./storage";
-import { isAuthenticated, isSignedIn, FOUNDER_EMAIL } from "./replitAuth";
+import { isAuthenticated, isSignedIn, isFounder, FOUNDER_EMAIL } from "./replitAuth";
 import { db } from "../../db";
 import { users } from "@shared/models/auth";
 import { eq, sql } from "drizzle-orm";
 import { revokeConnectedApps } from "./connectedApps";
 import { sendPasswordChangedEmail } from "../../mailer";
 import { readEmailStatusRequest, readPasswordChangeRequest } from "@shared/platform-session";
-import { sendVerificationEmailFor, verifyEmailToken } from "./verification";
+import { sendVerificationEmailFor, verifyEmailToken, VerificationSendError } from "./verification";
+import { latestAttempt, recentAttempts } from "../../verification-mail-log";
+
+const SEND_PROBLEMS: Record<string, string> = {
+  suppressed: "Emails to this address bounced or were reported, so we can't send to it. Check the spelling, or contact support.",
+  rejected: "The email service refused this message. Please contact support.",
+  uncertain: "We couldn't confirm the email was submitted. Check your inbox, then try again in a minute.",
+};
+const retryAfter = (createdAt?: Date) =>
+  createdAt ? Math.max(0, Math.ceil(60 - (Date.now() - createdAt.getTime()) / 1000)) : 0;
 import { registerDeviceSessionRoutes } from "./deviceSessions";
 
 const ALLOWED_LANGS = new Set(["en", "sw", "ar", "zu", "hi", "es", "fr", "lg", "yo", "ha", "tw", "pt", "zh", "gu", "ta"]);
@@ -86,14 +95,45 @@ export function registerAuthRoutes(app: Express): void {
       const name = user.firstName || user.email.split("@")[0];
       const status = await sendVerificationEmailFor(userId, user.email, name, getOrigin(req));
       if (status === "throttled") {
-        res.setHeader("Retry-After", "60");
-        return res.status(429).json({ error: "Please wait a minute before requesting another verification email." });
+        const wait = retryAfter((await latestAttempt(userId, user.email))?.created_at) || 60;
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ error: "Please wait before requesting another verification email.", retryAfterSec: wait });
       }
       // This confirms provider acceptance only. Inbox placement is not known here.
       res.json({ ok: true, delivery: "accepted" });
     } catch (e: any) {
       console.warn("[email-verify] Resend request did not complete.");
-      res.status(503).json({ error: "We couldn't submit the verification email right now. Please try again shortly." });
+      const problem = e instanceof VerificationSendError ? e.status : undefined;
+      res.status(503).json({ state: problem, error: (problem && SEND_PROBLEMS[problem])
+        || "We couldn't submit the verification email right now. Please try again shortly." });
+    }
+  });
+
+  // What really happened to the signed-in person's latest verification email.
+  app.get("/api/auth/verification-status", isSignedIn, async (req: any, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const userId = req.user.claims.sub;
+      const user = await authStorage.getUser(userId);
+      if (!user?.email) return res.status(400).json({ error: "No email on file" });
+      const attempt = user.emailVerified ? null : await latestAttempt(userId, user.email);
+      res.json({
+        email: user.email,
+        verified: !!user.emailVerified,
+        state: attempt?.status || "none",
+        retryAfterSec: retryAfter(attempt?.created_at),
+      });
+    } catch {
+      res.status(503).json({ error: "Email status is temporarily unavailable." });
+    }
+  });
+
+  app.get("/api/founder/verification-emails", isAuthenticated, isFounder, async (req: any, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      res.json({ attempts: await recentAttempts(String(req.query.search || "")) });
+    } catch {
+      res.status(503).json({ message: "Verification email history is unavailable." });
     }
   });
 

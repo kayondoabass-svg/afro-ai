@@ -24,7 +24,7 @@ export const STATUS_KEY: Record<BuilderStatus, string> = {
 const LABELS: Partial<Record<keyof SiteManifest, string>> = {
   name: "Brand name", headline: "Headline", subtitle: "Subtitle", footerText: "Footer text", contactEmail: "Contact email",
   palette: "Palette", accent: "Accent", font: "Font", header: "Header", footer: "Footer", featureLayout: "Feature layout",
-  sections: "Sections", features: "Features", images: "Images", posts: "Articles", formId: "Form", template: "Template", starterId: "Starter",
+  sections: "Sections", features: "Features", images: "Images", posts: "Articles", formId: "Form", plusCode: "Plus Code", template: "Template", starterId: "Starter",
 };
 export type FieldChange = { key: string; label: string; before: string; after: string };
 const show = (v: unknown) => { const s = v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v); return s.length > 160 ? s.slice(0, 157) + "..." : s; };

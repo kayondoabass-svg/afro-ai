@@ -1,8 +1,29 @@
 import crypto from "crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { emailLimitKey } from "../../../shared/email-limit-key";
 import { db } from "../../db";
 import { users, emailVerificationTokens } from "@shared/models/auth";
 import { sendEmailVerification, sendWelcomeEmail } from "../../mailer";
+import { startAttempt, finishAttempt, type MailState } from "../../verification-mail-log";
+
+export class VerificationSendError extends Error {
+  constructor(public status: MailState) { super("Verification email delivery failed."); }
+}
+
+const firstSendDone = new Set<string>();
+/**
+ * Makes sure an unconfirmed account gets its first email, however long ago it
+ * was created. The database claim keeps it to one; the set only skips repeat work.
+ */
+export function ensureFirstVerification(userId: string, email: string, name: string, origin: string): void {
+  const key = `${userId}:${email}`;
+  if (firstSendDone.has(key)) return;
+  firstSendDone.add(key);
+  sendVerificationEmailFor(userId, email, name, origin, true).catch(() => {
+    firstSendDone.delete(key);
+    console.warn("[email-verify] Automatic verification email failed; manual resend available.");
+  });
+}
 
 export async function sendVerificationEmailFor(
   userId: string, email: string, name: string, origin: string, automatic = false,
@@ -18,24 +39,34 @@ export async function sendVerificationEmailFor(
     if (latest && (automatic || (latest.createdAt && Date.now() - latest.createdAt.getTime() < 60_000))) {
       return { status: "throttled" as const };
     }
+    // Shared allowance across +tag aliases; the lock stops parallel accounts racing past it.
+    const limitKey = emailLimitKey(email);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${limitKey}))`);
+    const recent = await tx.select().from(emailVerificationTokens).where(and(
+      gt(emailVerificationTokens.createdAt, new Date(Date.now() - 15 * 60_000)),
+      sql`regexp_replace(lower(${emailVerificationTokens.email}), '^([^+@]+)\\+[^@]*@', '\\1@') = ${limitKey}`,
+    )).limit(5);
+    if (recent.length >= 5) return { status: "throttled" as const };
     const raw = crypto.randomBytes(32).toString("base64url");
     const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
     await tx.insert(emailVerificationTokens).values({
       tokenHash,
       userId, email, createdAt: new Date(), expiresAt: new Date(Date.now() + 86_400_000),
     });
-    return { status: "send" as const, raw, idempotencyKey: `platform-verification/${tokenHash}` };
+    return { status: "send" as const, raw, tokenHash, idempotencyKey: `platform-verification/${tokenHash}` };
   });
   if (result.status !== "send") return result.status;
   const verifyUrl = new URL("/api/auth/verify-email", origin);
   verifyUrl.searchParams.set("token", result.raw);
+  await startAttempt(result.tokenHash, userId, email);
   const sent = await sendEmailVerification(email, {
     name,
     verifyUrl: verifyUrl.toString(),
     idempotencyKey: result.idempotencyKey,
   });
   // Keep the claim after failures: ambiguous provider errors must not cause an email flood.
-  if (!sent) throw new Error("Verification email delivery failed. Please wait a minute and try again.");
+  await finishAttempt(result.tokenHash, sent);
+  if (sent.status !== "accepted") throw new VerificationSendError(sent.status);
   return "sent";
 }
 

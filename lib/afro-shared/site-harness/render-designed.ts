@@ -1,4 +1,5 @@
 import { palettes, illustrationData, type SiteManifest, type SiteResources } from "./catalog";
+import { locationHtml } from "./location";
 import { designStyles } from "./designs";
 
 const e = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -41,6 +42,7 @@ export function renderDesigned(m: SiteManifest, resources: SiteResources): strin
   const galleryInner = imgs.length ? imgs.map((i, n) => fig(i, gallery === "mosaic" && n === 0 ? "big" : "")).join("") : "<p>Add photos or illustrations to this gallery.</p>";
   const formHtml = form ? `<form action="${e(form)}" method="post"><label>Your name<input name="name" maxlength="120" required autocomplete="name"/></label><label>Your email<input name="email" type="email" maxlength="254" required autocomplete="email"/></label><label>Message<textarea name="message" maxlength="4000" required></textarea></label><button class="button" type="submit">Send message</button><p class="small">Your request is sent to this site's configured form. The next page shows its result; email delivery is not guaranteed.</p></form>` : "";
   const mail = m.contactEmail ? `<p class="mail"><a href="mailto:${e(m.contactEmail)}">${e(m.contactEmail)}</a></p>` : "";
+  const place = locationHtml(m.plusCode);
   const setup = !form && !m.contactEmail ? '<p>Contact setup required. Add a contact address or connect an existing form.</p>' : "";
 
   const sections: Record<SiteManifest["sections"][number], string> = {
@@ -49,10 +51,10 @@ export function renderDesigned(m: SiteManifest, resources: SiteResources): strin
     gallery: `<section id="gallery" class="gallery-sec"><div class="sec-head"><p class="kicker">Gallery</p><h2>In focus</h2></div>${gallery === "strip" && imgs.length ? `<div data-gallery-layout="strip" class="gallery strip" role="region" aria-label="Gallery, scroll sideways" tabindex="0">${galleryInner}</div>` : `<div data-gallery-layout="${gallery}" class="gallery ${gallery}">${galleryInner}</div>`}</section>`,
     blog: `<section id="blog"><div class="sec-head"><p class="kicker">Writing</p><h2>Journal</h2></div><div class="posts">${m.posts.map(post => `<article class="card"><h3><a href="#article-${e(post.id)}">${e(post.title)}</a></h3><p>${e(post.summary)}</p><a class="link-arrow" href="#article-${e(post.id)}">Read article</a></article>`).join("") || "<p>Articles will appear here when added.</p>"}</div>${m.posts.map(post => `<article class="post" id="article-${e(post.id)}"><h2>${e(post.title)}</h2><p class="intro">${e(post.summary)}</p><div class="prose">${e(post.body)}</div><a href="#blog">Back to journal</a></article>`).join("")}</section>`,
     contact: contact === "banner"
-      ? `<section id="contact" data-contact-layout="${contact}" class="contact contact-banner"><div class="band"><h2>Let's talk</h2><p>${e(m.subtitle)}</p>${mail}${setup}</div>${formHtml ? `<div class="contact-form">${formHtml}</div>` : ""}</section>`
+      ? `<section id="contact" data-contact-layout="${contact}" class="contact contact-banner"><div class="band"><h2>Let's talk</h2><p>${e(m.subtitle)}</p>${mail}${place}${setup}</div>${formHtml ? `<div class="contact-form">${formHtml}</div>` : ""}</section>`
       : contact === "split"
-        ? `<section id="contact" data-contact-layout="${contact}" class="contact contact-split"><div><p class="kicker">Contact</p><h2>Let's talk</h2><p class="intro">Use the details below to get in touch.</p>${mail}${setup}</div>${formHtml ? `<div class="contact-form">${formHtml}</div>` : ""}</section>`
-        : `<section id="contact" data-contact-layout="${contact}" class="contact contact-stacked"><h2>Let's talk</h2>${mail}${setup}${formHtml}</section>`,
+        ? `<section id="contact" data-contact-layout="${contact}" class="contact contact-split"><div><p class="kicker">Contact</p><h2>Let's talk</h2><p class="intro">Use the details below to get in touch.</p>${mail}${place}${setup}</div>${formHtml ? `<div class="contact-form">${formHtml}</div>` : ""}</section>`
+        : `<section id="contact" data-contact-layout="${contact}" class="contact contact-stacked"><h2>Let's talk</h2>${mail}${place}${setup}${formHtml}</section>`,
   };
   const nav = m.sections.filter(s => s !== "hero").map(s => `<a href="#${s}">${s[0].toUpperCase() + s.slice(1)}</a>`).join("");
   const bodyFont = m.font === "serif" ? "Georgia,serif" : m.font === "inter" && font ? "HarnessInter,system-ui,sans-serif" : "system-ui,-apple-system,sans-serif";

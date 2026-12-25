@@ -88,21 +88,15 @@ export function cfAuthBridge(): RequestHandler {
         profileImageUrl: claims.profile_image_url || undefined,
       });
 
-      // First-time accounts: send verification email (best-effort, non-blocking).
-      // Fires only on truly fresh rows (created in the last 30s) and skips users
-      // already marked verified (e.g. founder, or returning OAuth users we trust).
+      // Unconfirmed accounts get their first verification email (non-blocking).
+      // Not tied to account age: a slow or failed first page load must not lose it.
       try {
-        if (dbUser.email && !dbUser.emailVerified && dbUser.createdAt) {
-          const ageMs = Date.now() - new Date(dbUser.createdAt).getTime();
-          if (ageMs < 30_000) {
-            const proto = (req.headers["x-forwarded-proto"] as string)?.split(",")[0] || "https";
-            const host = (req.headers["x-forwarded-host"] as string)?.split(",")[0] || req.headers.host;
-            const origin = `${proto}://${host}`;
-            const name = dbUser.firstName || dbUser.email.split("@")[0];
-            const { sendVerificationEmailFor } = await import("./verification");
-            sendVerificationEmailFor(dbUser.id, dbUser.email, name, origin, true)
-              .catch(() => console.warn("[email-verify] Automatic verification email failed; manual resend available."));
-          }
+        if (dbUser.email && !dbUser.emailVerified) {
+          const proto = (req.headers["x-forwarded-proto"] as string)?.split(",")[0] || "https";
+          const host = (req.headers["x-forwarded-host"] as string)?.split(",")[0] || req.headers.host;
+          const name = dbUser.firstName || dbUser.email.split("@")[0];
+          const { ensureFirstVerification } = await import("./verification");
+          ensureFirstVerification(dbUser.id, dbUser.email, name, `${proto}://${host}`);
         }
       } catch {}
 

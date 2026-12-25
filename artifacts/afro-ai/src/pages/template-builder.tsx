@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { TemplateCommandBar } from "@/components/template-command-bar";
 import { TemplateDesignControls } from "@/components/template-design-controls";
 import { TemplateFormSelect } from "@/components/template-form-select";
+import { TemplatePlusCode } from "@/components/template-plus-code";
 import { TemplateLibrary } from "@/pages/templates";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -768,6 +769,7 @@ export default function TemplateBuilderPage() {
                 <Field label="Contact email" hint="Leave blank only if you connect a form.">
                   <Input type="email" value={draft.contactEmail} maxLength={254} onChange={e => update({ contactEmail: e.target.value.trim() })} data-testid="input-contact-email" />
                 </Field>
+                <TemplatePlusCode value={draft.plusCode || ""} onChange={plusCode => update({ plusCode })} />
                 <Field label="Footer text"><Input value={draft.footerText} maxLength={300} onChange={e => update({ footerText: e.target.value })} data-testid="input-footer-text" /></Field>
               </TabsContent>
 

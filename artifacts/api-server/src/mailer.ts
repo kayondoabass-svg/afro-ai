@@ -22,39 +22,42 @@ function shell(title: string, bodyHtml: string, bodyText: string) {
   return { html, text };
 }
 
+export type MailSendResult =
+  | { status: "accepted"; provider: string; messageId: string }
+  | { status: "suppressed" | "rejected" | "uncertain"; reason: string };
+
 async function sendDetailed(
   to: string,
   subject: string,
   html: string,
   text: string,
   idempotencyKey?: string,
-): Promise<Awaited<ReturnType<typeof sendEmail>> | false> {
-  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+): Promise<MailSendResult> {
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { status: "rejected", reason: "INVALID_RECIPIENT" };
   if (!FROM) {
     console.warn("[mailer] EMAIL_API_DEMO_FROM not set — skipping send");
-    return false;
-  }
-  // Honor the suppression list — never email an address that hard-bounced or complained.
-  if (await isSuppressed(to)) {
-    console.warn("[mailer] Skipped suppressed recipient");
-    return false;
+    return { status: "rejected", reason: "SENDER_NOT_CONFIGURED" };
   }
   try {
-    return await sendEmail({ from: FROM, to, subject, html, text, idempotencyKey });
-  } catch {
+    // Honor the suppression list — never email an address that hard-bounced or complained.
+    if (await isSuppressed(to)) {
+      console.warn("[mailer] Skipped suppressed recipient");
+      return { status: "suppressed", reason: "SUPPRESSED_RECIPIENT" };
+    }
+    const sent = await sendEmail({ from: FROM, to, subject, html, text, idempotencyKey });
+    return { status: "accepted", provider: sent.provider, messageId: sent.messageId };
+  } catch (error: any) {
     // Provider errors can contain message bodies, links or authentication tokens.
-    console.error("[mailer] Message send failed");
-    return false;
+    const reason = /^[A-Z_]{1,60}$/.test(error?.code || "") ? error.code : "SEND_FAILED";
+    console.error("[mailer] Message send failed", { reason });
+    return { status: error?.uncertain === false ? "rejected" : "uncertain", reason };
   }
 }
 
 async function send(to: string, subject: string, html: string, text: string): Promise<boolean> {
-  const result = await sendDetailed(to, subject, html, text);
-  if (result) {
-    console.log("[mailer] Message sent");
-    return true;
-  }
-  return false;
+  if ((await sendDetailed(to, subject, html, text)).status !== "accepted") return false;
+  console.log("[mailer] Message sent");
+  return true;
 }
 
 // ─────────── Templates ───────────
@@ -293,7 +296,7 @@ export async function sendSetPasswordEmail(to: string, opts: { name: string; res
 export async function sendEmailVerification(
   to: string,
   opts: { name: string; verifyUrl: string; idempotencyKey?: string },
-): Promise<Awaited<ReturnType<typeof sendEmail>> | false> {
+): Promise<MailSendResult> {
   const escape = (value: string) =>
     value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]!));
   const name = escape(opts.name || "there");
@@ -308,7 +311,7 @@ export async function sendEmailVerification(
   const text = `Hi ${opts.name || "there"},\n\nConfirm your Afro AI email using this link (works for 24 hours):\n${opts.verifyUrl}\n\nIf you didn't sign up, just ignore this email.`;
   const wrapped = shell("Confirm your email", html, text);
   const result = await sendDetailed(to, subject, wrapped.html, wrapped.text, opts.idempotencyKey);
-  if (result) {
+  if (result.status === "accepted") {
     console.info("[mailer] Verification email accepted by provider", {
       provider: result.provider,
       messageId: result.messageId,

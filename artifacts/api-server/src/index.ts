@@ -23,6 +23,7 @@ import { prepareIntegrationSchema } from "./integration-schema-readiness";
 import { isTrustedPlatformOrigin } from "./platform-origins";
 import { preparePaymentSchema } from "./payment-schema";
 import { prepareAuthBrandingSchema } from "./auth-branding-schema";
+import { prepareVerificationMailLog } from "./verification-mail-log";
 import { reconcileAuthEntitlements } from "./auth-branding";
 import { privateResponseCache } from "./private-response-cache";
 import { registerMcpProtocol } from "./mcp/server";
@@ -244,6 +245,7 @@ httpServer.listen(
   log("✓ Integration schema ready");
   await preparePaymentSchema(pool);
   await prepareAuthBrandingSchema(pool);
+  await prepareVerificationMailLog();
   await prepareMcpSchema(pool);
   await ensureSecretBoxSchema();
   await registerRoutes(httpServer, app);

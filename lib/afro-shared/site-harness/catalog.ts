@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isFullPlusCode } from "../plus-code";
 import { designStyleIds, heroLayoutIds, galleryLayoutIds, contactLayoutIds, starterDesigns } from "./designs";
 
 export const palettes = {
@@ -39,6 +40,10 @@ export const siteManifestSchema = z.object({
   footerText: text(300),
   contactEmail: z.union([z.literal(""), z.string().email().max(254)]),
   formId: z.number().int().positive().optional(),
+  // Optional so existing saved sites stay valid.
+  plusCode: z.string().trim().toUpperCase().max(20)
+    .refine(code => code === "" || isFullPlusCode(code), "Enter a full Plus Code, such as 8FVC9G8F+6X. Short codes need a reference location.")
+    .optional(),
   sections: z.array(z.enum(sectionTypes)).min(1).max(5).refine(s => new Set(s).size === s.length, "Sections cannot repeat."),
   features: z.array(z.object({ title: text(80), text: text(500) }).strict()).min(1).max(8),
   images: z.array(z.object({ id, alt: text(300) }).strict()).max(8),

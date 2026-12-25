@@ -19,6 +19,7 @@ import { FounderOperations, safeFounderAppHref, type SectionId } from "@/compone
 import { FounderAlertCenter } from "@/components/founder/FounderAlertCenter";
 import { FounderAppDetails } from "@/components/founder/FounderAppDetails";
 import { FounderOperationsHealth } from "@/components/founder/FounderOperationsHealth";
+import { FounderVerificationMail } from "@/components/founder/FounderVerificationMail";
 import FounderProgrammes from "@/components/programmes/FounderProgrammes";
 import {
   Users,
@@ -434,6 +435,7 @@ export default function FounderDashboardPage() {
         <FounderAppDetails appId={detailsAppId} isFounder={isFounder} open={detailsAppId !== null} onOpenChange={open => { if (!open) setDetailsAppId(null); }} />
         <FounderOperations isFounder={isFounder} initialSection={founderSection} initialStatus={founderStatus} initialId={founderId} initialOwner={founderOwner} onClearSection={() => { setFounderSection(null); setFounderStatus(""); setFounderId(""); setFounderOwner(""); }} />
         <FounderAlertCenter isFounder={isFounder} />
+        <FounderVerificationMail isFounder={isFounder} />
 
         {/* Core Platform Stats */}
         <div className="space-y-3">

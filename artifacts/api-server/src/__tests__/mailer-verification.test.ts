@@ -26,7 +26,7 @@ it("escapes user-provided names and token URLs and sends with the stable request
     idempotencyKey: "platform-verification/token-hash",
   });
 
-  expect(result).toEqual({ provider: "resend", messageId: "provider-message-123" });
+  expect(result).toEqual({ status: "accepted", provider: "resend", messageId: "provider-message-123" });
   const sent = mocks.sendEmail.mock.calls[0][0];
   expect(sent.idempotencyKey).toBe("platform-verification/token-hash");
   expect(sent.html).toContain("&lt;img src=x onerror=&quot;bad()&quot;&gt;");
@@ -40,7 +40,7 @@ it("does not submit verification to a suppressed address", async () => {
   await expect(sendEmailVerification("person@example.test", {
     name: "Person",
     verifyUrl: "https://afroaigroup.com/api/auth/verify-email?token=private",
-  })).resolves.toBe(false);
+  })).resolves.toEqual({ status: "suppressed", reason: "SUPPRESSED_RECIPIENT" });
 
   expect(mocks.sendEmail).not.toHaveBeenCalled();
 });
