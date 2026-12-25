@@ -39,6 +39,11 @@ export default function VerifyEmailPage() {
     const redirect = verificationRedirect(window.location.search);
     if (redirect) {
       setStatus("verifying");
+      // Google/GitHub sign-in leaves the saved return address behind; drop it
+      // or "Continue" would bring the person back to this link again.
+      try {
+        if (sessionStorage.getItem("after_login_redirect")?.startsWith("/verify-email")) sessionStorage.removeItem("after_login_redirect");
+      } catch { /* Storage unavailable. */ }
       // Support verification emails sent before the backend link was corrected.
       window.location.replace(redirect);
       return;

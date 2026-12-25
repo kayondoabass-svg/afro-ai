@@ -44,3 +44,11 @@ it("asks a signed-out visitor to sign in, then returns to the same link", () => 
   expect(assign).toHaveBeenCalledWith("/login");
   vi.unstubAllGlobals();
 });
+
+it("does not send a confirmed person back to the link after Google or GitHub sign-in", () => {
+  sessionStorage.setItem("after_login_redirect", "/verify-email?token=abc");
+  vi.stubGlobal("location", { ...window.location, search: "?token=abc", pathname: "/verify-email", replace: vi.fn() });
+  render(<VerifyEmailPage />);
+  expect(sessionStorage.getItem("after_login_redirect")).toBeNull();
+  vi.unstubAllGlobals();
+});
