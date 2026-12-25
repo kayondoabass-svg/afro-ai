@@ -116,7 +116,7 @@ export async function processAppSuspensionEmails() {
       });
       await pool.query(`UPDATE app_status_events SET email_status='accepted',provider=$2,provider_message_id=$3,email_error=$4 WHERE id=$1`,
         [event.id, result.provider, result.messageId,
-          result.provider === "ses" ? "Provider accepted the message; inbox delivery has not been confirmed." : null]);
+          result.provider !== "resend" ? "Provider accepted the message; inbox delivery has not been confirmed." : null]);
     } catch (error) {
       const uncertain = !(error instanceof EmailProviderError) || error.uncertain;
       await pool.query("UPDATE app_status_events SET email_status=$2,email_error=$3 WHERE id=$1", [

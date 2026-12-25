@@ -59,7 +59,7 @@ interface EmailApiLog {
 
 interface Stats {
   founderAccess?: boolean;
-  emailProvider?: "resend" | "ses";
+  emailProvider?: "resend" | "ses" | "smtp";
   totalSent: number;
   totalFailed: number;
   totalKeys: number;

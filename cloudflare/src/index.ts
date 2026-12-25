@@ -31,6 +31,7 @@ import { registerTenantMailStatus, checkTenantMailHealth } from './tenant-mail-s
 import { platformAdminIdentity } from './platform-admin-auth';
 import { parseTenantOrigins, validTenantOrigin } from '../../shared/tenant-origins';
 import { emailLimitKey } from '../../shared/email-limit-key';
+import { submitMail, mailConfigured } from './mail-transport';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -49,6 +50,8 @@ interface Env {
   // directly from the Worker. RESEND_API_KEY is the Bearer token; MAIL_FROM
   // is the verified sender address.
   RESEND_API_KEY?: string;
+  // "app" sends through the app server (needed for a self-hosted mail server).
+  MAIL_TRANSPORT?: string;
   MAIL_FROM?: string; // e.g. "Afro AI <noreply@afroaigroup.com>"
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
@@ -396,21 +399,14 @@ async function sendViaBridge(
   to: string,
   vars: Record<string, string>,
 ): Promise<void> {
-  if (!env.RESEND_API_KEY) {
-    console.error('[resend] RESEND_API_KEY not set — cannot send', template, 'to', to);
+  if (!mailConfigured(env)) {
+    console.error('[mail] transport not configured — cannot send', template);
     return;
   }
   const from = env.MAIL_FROM || FALLBACK_FROM;
   const { subject, html, text } = renderTemplate(template, vars);
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to, subject, html, text }),
-  });
+  const res = await submitMail(env, { from, to, subject, html, text });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     console.error('[resend] send failed', res.status, body.slice(0, 500));

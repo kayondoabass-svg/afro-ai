@@ -41,6 +41,28 @@ export async function readPasswordChangeRequest(token: string, secret?: string) 
   return { email: String(payload.email), notify: payload.notify === true };
 }
 
+const MAIL_RELAY_AUDIENCE = "afro-ai-mail-relay";
+export type RelayedMail = {
+  from: string; to: string; subject: string; html: string; text?: string; replyTo?: string; idempotencyKey?: string;
+};
+
+// The whole message is signed, so it cannot be altered or made up by a caller.
+export function signMailRelayRequest(mail: RelayedMail, secret: string) {
+  return new SignJWT({ mail })
+    .setProtectedHeader({ alg: "HS256" }).setIssuer(PLATFORM_ISSUER).setAudience(MAIL_RELAY_AUDIENCE)
+    .setIssuedAt().setExpirationTime("60s").sign(new TextEncoder().encode(secret));
+}
+
+export async function readMailRelayRequest(token: string, secret?: string): Promise<RelayedMail> {
+  if (!secret) throw new Error("JWT_SECRET not set");
+  const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
+    algorithms: ["HS256"], issuer: PLATFORM_ISSUER, audience: MAIL_RELAY_AUDIENCE, requiredClaims: ["exp", "mail"],
+  });
+  const mail = payload.mail as RelayedMail;
+  if (![mail?.from, mail?.to, mail?.subject, mail?.html].every(v => typeof v === "string" && v)) throw new Error("Invalid message");
+  return mail;
+}
+
 export async function readEmailStatusRequest(token: string, secret?: string): Promise<string> {
   if (!secret) throw new Error("JWT_SECRET not set");
   const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {

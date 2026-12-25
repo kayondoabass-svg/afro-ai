@@ -416,6 +416,21 @@ export async function registerRoutes(
   registerAudioRoutes(app);
   registerKnowledgeUploadRoutes(app);
 
+  // Sign-in service mail, sent through whichever provider this server uses.
+  app.post("/api/internal/mail-relay", async (req, res) => {
+    const { relayMail } = await import("./mail-relay");
+    const result = await relayMail(req.body?.token);
+    res.setHeader("Cache-Control", "no-store");
+    res.status(result.status).json(result.body);
+  });
+
+  // Delivery, bounce and complaint reports from your own mail server.
+  app.post("/api/mail/events", async (req, res) => {
+    const { receiveMailEvent } = await import("./mail-events");
+    const result = await receiveMailEvent(req.headers.authorization, req.body);
+    res.status(result.status).json(result.body);
+  });
+
   // ============ INTERNAL EMAIL (Cloudflare Worker → Express SES) ============
   // The Cloudflare Worker (cloudflare/src/index.ts) calls this endpoint to
   // send transactional mail through our single AWS SES sender, instead of
@@ -5234,7 +5249,11 @@ ${manualKnowledge(widget.knowledgeBase) || "No approved business information yet
     const { activeEmailProvider } = await import("./email-provider");
     const provider = activeEmailProvider();
 
-    if (provider === "resend") {
+    // Customer domains stay on Resend while only platform mail is self-hosted.
+    if (provider === "smtp" && !process.env.RESEND_API_KEY) {
+      return res.status(503).json({ code: "EMAIL_PROVIDER_CONFIGURATION", error: "Adding custom sending domains is not available yet. Contact Afro AI support." });
+    }
+    if (provider === "resend" || provider === "smtp") {
       try {
         const { createResendDomain, formatRecordsForUi } = await import("./resend-domains");
         const region = process.env.RESEND_REGION || "us-east-1";

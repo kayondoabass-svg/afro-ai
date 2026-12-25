@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CircleAlert, MailCheck, RefreshCw } from "lucide-react";
 
-type MailStatus = "available" | "invalid_credential" | "limited" | "unavailable" | "unconfigured";
+type MailStatus = "available" | "invalid_credential" | "limited" | "unavailable" | "unconfigured" | "app_relay";
 type MailOutcome = "pending" | "accepted" | "rejected" | "unknown" | "delivered" | "bounced" | "complained" | "delivery_delayed";
 interface MailEvent {
   id: string | number;
@@ -29,6 +29,7 @@ interface MailDiagnosticsResponse {
 const healthLabels: Record<MailStatus, string> = {
   available: "Available",
   invalid_credential: "Credential issue",
+  app_relay: "Sent through app server",
   limited: "Limited",
   unavailable: "Unavailable",
   unconfigured: "Not configured",

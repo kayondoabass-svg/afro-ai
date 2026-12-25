@@ -1,15 +1,19 @@
 import { SESClient, SendEmailCommand } from "@aws-sdk/client-ses";
+import nodemailer from "nodemailer";
+import { createHash, randomBytes } from "node:crypto";
 
 // Unified email sender. Picks Resend or AWS SES based on env so we can switch
 // providers in one place. While AWS SES is in production-access review we
 // route everything through Resend (afroaigroup.com is already verified there).
 //
-// EMAIL_PROVIDER explicitly forces a provider ("resend" | "ses"). When unset,
+// "smtp" is the self-hosted mail server: see docs/self-hosted-email.md.
+//
+// EMAIL_PROVIDER explicitly forces a provider ("resend" | "ses" | "smtp"). When unset,
 // Resend is used if RESEND_API_KEY is configured; otherwise we fall back to
 // SES. SES credentials read from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY /
 // AWS_REGION as before.
 
-export type EmailProvider = "resend" | "ses";
+export type EmailProvider = "resend" | "ses" | "smtp";
 
 export interface SendEmailInput {
   from: string;
@@ -32,7 +36,7 @@ export interface SendEmailResult {
 
 export function activeEmailProvider(): EmailProvider {
   const forced = (process.env.EMAIL_PROVIDER || "").toLowerCase();
-  if (forced === "resend" || forced === "ses") return forced;
+  if (forced === "resend" || forced === "ses" || forced === "smtp") return forced;
   return process.env.RESEND_API_KEY ? "resend" : "ses";
 }
 
@@ -119,8 +123,68 @@ async function sendViaSes(input: SendEmailInput): Promise<SendEmailResult> {
   return { messageId: result.MessageId || "", provider: "ses" };
 }
 
+const senderDomain = (from: string) => (from.match(/@([^@<>\s]+)>?\s*$/)?.[1] || "").toLowerCase();
+
+/** Domains your own mail server is allowed (and DKIM-configured) to send for. */
+export function smtpSendsFor(from: string): boolean {
+  const domains = (process.env.SMTP_SENDER_DOMAINS || "afroaigroup.com").toLowerCase().split(",").map(d => d.trim());
+  return domains.includes(senderDomain(from));
+}
+
+// Failures where the message certainly never left this server.
+const NOT_SENT = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|Greeting never received|Connection timeout/;
+
+function smtpFailure(error: any): EmailProviderError {
+  const reply = Number(error?.responseCode) || 0;
+  if (error?.code === "EAUTH") return new EmailProviderError("EMAIL_PROVIDER_AUTH", false,
+    "The mail server rejected the platform sign-in. Contact support.");
+  if (reply >= 500) return new EmailProviderError("EMAIL_PROVIDER_REJECTED", false, "The mail server refused this message.");
+  if (reply >= 400 || ["EDNS", "ETLS", "EENVELOPE"].includes(error?.code) || NOT_SENT.test(`${error?.code} ${error?.message}`)) {
+    return new EmailProviderError("EMAIL_PROVIDER_UNAVAILABLE", false, "The mail server is unavailable. The message was not sent.");
+  }
+  return new EmailProviderError("EMAIL_OUTCOME_UNKNOWN", true,
+    "The mail server response could not be confirmed. Do not submit a new request; check this request's status.");
+}
+
+async function sendViaSmtp(input: SendEmailInput): Promise<SendEmailResult> {
+  const host = process.env.SMTP_HOST;
+  if (!host) throw new EmailProviderError("EMAIL_PROVIDER_AUTH", false, "The mail server is not configured.");
+  const port = Number(process.env.SMTP_PORT || 587);
+  const local = ["localhost", "127.0.0.1", "::1"].includes(host);
+  const transport = nodemailer.createTransport({
+    host, port,
+    secure: process.env.SMTP_SECURE === "true" || port === 465,
+    requireTLS: !local, // never send sign-in links or the password unencrypted across a network
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || "" } : undefined,
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
+  });
+  // SMTP has no idempotency keys, so the same request keeps the same message ID.
+  // The "smtp-" prefix tells delivery lookups there is no provider API to ask.
+  const id = "smtp-" + (input.idempotencyKey
+    ? createHash("sha256").update(input.idempotencyKey).digest("hex").slice(0, 32)
+    : randomBytes(16).toString("hex"));
+  try {
+    await transport.sendMail({
+      from: input.from, to: input.to, subject: input.subject, html: input.html, text: input.text,
+      replyTo: input.replyTo, messageId: `<${id}@${senderDomain(input.from) || "localhost"}>`,
+      disableFileAccess: true, disableUrlAccess: true,
+    });
+  } catch (error) {
+    throw smtpFailure(error);
+  } finally {
+    transport.close();
+  }
+  return { messageId: id, provider: "smtp" };
+}
+
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const provider = activeEmailProvider();
+  if (provider === "smtp") {
+    if (smtpSendsFor(input.from)) return sendViaSmtp(input);
+    // Customer domains stay on Resend until your server is set up to sign for them.
+    if (process.env.RESEND_API_KEY) return sendViaResend(input);
+    throw new EmailProviderError("EMAIL_PROVIDER_PERMISSION", false, "This sending domain is not set up on the mail server.");
+  }
   if (provider === "resend") return sendViaResend(input);
   return sendViaSes(input);
 }

@@ -104,7 +104,7 @@ function recipientsOf(d: ResendEvent["data"]): string[] {
   return Array.isArray(d.to) ? d.to : [d.to];
 }
 
-export async function handleResendEvent(evt: ResendEvent): Promise<{ ok: true; type: string; processed: number }> {
+export async function handleResendEvent(evt: ResendEvent, reporter = "Resend"): Promise<{ ok: true; type: string; processed: number }> {
   const type = evt.type || "unknown";
   const messageId = evt.data?.email_id;
   let processed = 0;
@@ -135,7 +135,7 @@ export async function handleResendEvent(evt: ResendEvent): Promise<{ ok: true; t
             bounceSubType: b.subType,
             diagnosticCode: b.message,
             source: "ses", // schema column accepts "ses" | "manual"; we reuse "ses" to mean "provider-reported"
-            notes: "Reported by Resend",
+            notes: `Reported by ${reporter}`,
           });
           console.log(`[resend-webhook] Hard bounce → suppressed ${r} (${b.subType || "Permanent"})`);
         } else {
@@ -158,7 +158,7 @@ export async function handleResendEvent(evt: ResendEvent): Promise<{ ok: true; t
           reason: "complaint",
           complaintFeedbackType: ftype,
           source: "ses",
-          notes: "Reported by Resend",
+          notes: `Reported by ${reporter}`,
         });
         console.log(`[resend-webhook] Complaint → suppressed ${r} (${ftype || "unspecified"})`);
       }

@@ -1,4 +1,5 @@
 import { saveMailEvent } from "./tenant-mail-status";
+import { submitMail, mailConfigured } from "./mail-transport";
 type MailContext = {
   tenantId: string;
   userId: string;
@@ -25,7 +26,7 @@ function rejectionReason(status: number, data: any) {
 }
 
 export async function sendTenantMail(
-  env: { RESEND_API_KEY?: string; MAIL_FROM?: string; DB?: any },
+  env: { RESEND_API_KEY?: string; MAIL_FROM?: string; DB?: any; MAIL_TRANSPORT?: string; JWT_SECRET?: string; APP_URL?: string; EXPRESS_BASE_URL?: string },
   context: MailContext,
   tokenHash: string,
   message: { to: string; subject: string; text: string; html: string; from?: string; replyTo?: string; senderFallback?: boolean },
@@ -34,31 +35,24 @@ export async function sendTenantMail(
     record(context,fields);
     await saveMailEvent(env,context,fields).catch(()=>console.error(JSON.stringify({event:"tenant_mail_audit_unavailable",tenantId:context.tenantId})));
   };
-  if (!env.RESEND_API_KEY) {
+  if (!mailConfigured(env)) {
     await persist({ outcome: "rejected", reason: "missing_provider_credential" });
     throw new Error("Email transport unavailable");
   }
   let response: Response;
   await saveMailEvent(env,context,{outcome:"pending"}).catch(()=>{});
   try {
-    response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `tenant-auth/${tokenHash}`,
-      },
-      body: JSON.stringify({ from: message.from || env.MAIL_FROM || "Afro AI <noreply@afroaigroup.com>",
-        to:message.to,subject:message.subject,text:message.text,html:message.html,
-        ...(message.replyTo ? {reply_to:message.replyTo} : {}) }),
-      signal: AbortSignal.timeout(15_000),
+    response = await submitMail(env, {
+      from: message.from || env.MAIL_FROM || "Afro AI <noreply@afroaigroup.com>",
+      to: message.to, subject: message.subject, text: message.text, html: message.html,
+      replyTo: message.replyTo, idempotencyKey: `tenant-auth/${tokenHash}`,
     });
   } catch {
     // An interrupted request may already have been accepted. Do not retry blindly.
     await persist({ outcome: "unknown", reason: "provider_transport_interrupted" });
     throw new Error("Email submission could not be confirmed");
   }
-  const data = await response.json().catch(() => null);
+  const data: any = await response.json().catch(() => null);
   if (!response.ok) {
     await persist({
       outcome: response.status>=500 ? "unknown" : "rejected",

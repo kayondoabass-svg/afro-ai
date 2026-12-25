@@ -77,6 +77,16 @@ async function refresh(row: MailAttempt): Promise<MailAttempt> {
   return { ...row, status };
 }
 
+/** A report pushed by your own mail server. A bounce or complaint is final. */
+export async function recordDelivery(messageId: string, status: "delivered" | "bounced" | "complained" | "delayed"): Promise<void> {
+  await safely(async () => {
+    await pool.query(
+      `UPDATE verification_email_attempts SET status=$2,checked_at=now()
+       WHERE message_id=$1 AND status NOT IN ('bounced','complained')
+       AND NOT (status='delivered' AND $2='delayed')`, [messageId, status]);
+  }, undefined);
+}
+
 export async function latestAttempt(userId: string, email: string): Promise<MailAttempt | null> {
   const row = await safely(async () => (await pool.query(
     `SELECT * FROM verification_email_attempts WHERE user_id=$1 AND email=$2 ORDER BY created_at DESC LIMIT 1`,

@@ -20,6 +20,9 @@ const messages: Record<string,string> = {
   unconfigured:"The platform email transport is not configured. Contact Afro Auth support.",
 };
 export async function checkTenantMailHealth(env: any) {
+  if (env.MAIL_TRANSPORT === "app") {
+    return {status:"app_relay",checkedAt:null,message:"Mail is sent through the Afro AI app server. This check does not verify delivery."};
+  }
   let row = await env.DB.prepare("SELECT status,checked_at FROM tenant_mail_health WHERE id=1").first();
   if (!row || now()-row.checked_at>=300) {
     let status = "unconfigured";

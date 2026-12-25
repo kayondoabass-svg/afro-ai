@@ -14,6 +14,8 @@ export type DeliveryCheck = { status: string | null; error: string | null; check
 export async function checkResendDelivery(messageId: string, key: string | undefined): Promise<DeliveryCheck> {
   const checkedAt = new Date().toISOString(); // Lookup time, never used as the event's send time.
   const fail = (error: string): DeliveryCheck => ({ status: null, error, checkedAt });
+  // Self-hosted mail reports delivery back to us; there is no provider API to ask.
+  if (messageId.startsWith("smtp-")) return fail(DELIVERY_MESSAGES.unsupported);
   if (!key) return fail(DELIVERY_MESSAGES.unconfigured);
   if (!/^[a-zA-Z0-9_.:-]{1,200}$/.test(messageId)) return fail(DELIVERY_MESSAGES.not_found);
   try {
