@@ -19,16 +19,21 @@ export async function sendVerificationEmailFor(
       return { status: "throttled" as const };
     }
     const raw = crypto.randomBytes(32).toString("base64url");
+    const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
     await tx.insert(emailVerificationTokens).values({
-      tokenHash: crypto.createHash("sha256").update(raw).digest("hex"),
+      tokenHash,
       userId, email, createdAt: new Date(), expiresAt: new Date(Date.now() + 86_400_000),
     });
-    return { status: "send" as const, raw };
+    return { status: "send" as const, raw, idempotencyKey: `platform-verification/${tokenHash}` };
   });
   if (result.status !== "send") return result.status;
   const verifyUrl = new URL("/api/auth/verify-email", origin);
   verifyUrl.searchParams.set("token", result.raw);
-  const sent = await sendEmailVerification(email, { name, verifyUrl: verifyUrl.toString() });
+  const sent = await sendEmailVerification(email, {
+    name,
+    verifyUrl: verifyUrl.toString(),
+    idempotencyKey: result.idempotencyKey,
+  });
   // Keep the claim after failures: ambiguous provider errors must not cause an email flood.
   if (!sent) throw new Error("Verification email delivery failed. Please wait a minute and try again.");
   return "sent";

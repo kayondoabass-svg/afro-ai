@@ -25,6 +25,8 @@ it("resends only on a click and disables repeated sends", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId("button-resend-verify"));
   await waitFor(() => expect(screen.getByTestId("button-resend-verify")).toHaveTextContent("Resend in 60s"));
+  expect(await screen.findByText(/email service accepted the request/i)).toBeInTheDocument();
+  expect(screen.queryByText(/verification email sent/i)).not.toBeInTheDocument();
   expect(screen.getByTestId("button-resend-verify")).toBeDisabled();
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

@@ -73,7 +73,7 @@ export default function VerifyEmailPage() {
         return;
       }
       setCooldown(60);
-      setMessage("Verification email sent. Check your inbox and spam folder.");
+      setMessage("The email service accepted the request, but we can't confirm it reached your inbox. Check the address you signed up with, then look in Spam or Promotions. It can take a few minutes to arrive.");
     } catch (error: any) {
       setMessage(error.message || "Could not send verification email.");
     } finally {

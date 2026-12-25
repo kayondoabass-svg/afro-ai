@@ -89,9 +89,11 @@ export function registerAuthRoutes(app: Express): void {
         res.setHeader("Retry-After", "60");
         return res.status(429).json({ error: "Please wait a minute before requesting another verification email." });
       }
-      res.json({ ok: true });
+      // This confirms provider acceptance only. Inbox placement is not known here.
+      res.json({ ok: true, delivery: "accepted" });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      console.warn("[email-verify] Resend request did not complete.");
+      res.status(503).json({ error: "We couldn't submit the verification email right now. Please try again shortly." });
     }
   });
 

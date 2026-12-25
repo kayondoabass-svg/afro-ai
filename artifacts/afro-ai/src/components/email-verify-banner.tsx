@@ -27,7 +27,10 @@ export function EmailVerifyBanner() {
         toast({ title: "Already verified", description: "Your email is already confirmed." });
         setDismissed(true);
       } else {
-        toast({ title: "Verification email sent", description: `Check ${user!.email} for the link.` });
+        toast({
+          title: "Email request accepted",
+          description: `We can't confirm inbox delivery. Check ${user!.email}, including Spam or Promotions.`,
+        });
       }
     } catch (e: any) {
       toast({ title: "Couldn't send", description: e?.message || "Try again in a moment.", variant: "destructive" });
@@ -41,7 +44,7 @@ export function EmailVerifyBanner() {
       <Mail className="w-5 h-5 text-amber-500 shrink-0" />
       <div className="flex-1 text-sm">
         <span className="font-medium">Confirm your email.</span>{" "}
-        <span className="text-muted-foreground">We sent a link to <span className="font-mono">{user.email}</span>. Confirm it to keep your account secure.</span>
+        <span className="text-muted-foreground">Your account still needs confirmation. If you requested a link, check <span className="font-mono">{user.email}</span> and its Spam or Promotions folder.</span>
       </div>
       <Button size="sm" variant="outline" onClick={resend} disabled={sending} data-testid="button-resend-verify">
         {sending ? "Sending…" : "Resend"}

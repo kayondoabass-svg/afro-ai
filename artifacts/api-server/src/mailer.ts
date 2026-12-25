@@ -22,7 +22,13 @@ function shell(title: string, bodyHtml: string, bodyText: string) {
   return { html, text };
 }
 
-async function send(to: string, subject: string, html: string, text: string): Promise<boolean> {
+async function sendDetailed(
+  to: string,
+  subject: string,
+  html: string,
+  text: string,
+  idempotencyKey?: string,
+): Promise<Awaited<ReturnType<typeof sendEmail>> | false> {
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
   if (!FROM) {
     console.warn("[mailer] EMAIL_API_DEMO_FROM not set — skipping send");
@@ -34,14 +40,21 @@ async function send(to: string, subject: string, html: string, text: string): Pr
     return false;
   }
   try {
-    await sendEmail({ from: FROM, to, subject, html, text });
-    console.log("[mailer] Message sent");
-    return true;
-  } catch (e: any) {
+    return await sendEmail({ from: FROM, to, subject, html, text, idempotencyKey });
+  } catch {
     // Provider errors can contain message bodies, links or authentication tokens.
     console.error("[mailer] Message send failed");
     return false;
   }
+}
+
+async function send(to: string, subject: string, html: string, text: string): Promise<boolean> {
+  const result = await sendDetailed(to, subject, html, text);
+  if (result) {
+    console.log("[mailer] Message sent");
+    return true;
+  }
+  return false;
 }
 
 // ─────────── Templates ───────────
@@ -277,17 +290,31 @@ export async function sendSetPasswordEmail(to: string, opts: { name: string; res
   return send(to, subject, wrapped.html, wrapped.text);
 }
 
-export async function sendEmailVerification(to: string, opts: { name: string; verifyUrl: string }): Promise<boolean> {
+export async function sendEmailVerification(
+  to: string,
+  opts: { name: string; verifyUrl: string; idempotencyKey?: string },
+): Promise<Awaited<ReturnType<typeof sendEmail>> | false> {
+  const escape = (value: string) =>
+    value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]!));
+  const name = escape(opts.name || "there");
+  const verifyUrl = escape(opts.verifyUrl);
   const subject = "Confirm your email to finish setting up Afro AI";
   const html = `
-    <p>Hi ${opts.name || "there"},</p>
+    <p>Hi ${name},</p>
     <p>Welcome to Afro AI! To finish setting up your account, please confirm this is your email address. Just tap the button below — the link works for the next <strong>24 hours</strong>.</p>
-    <p style="margin:24px 0;text-align:center;"><a href="${opts.verifyUrl}" style="background:${BRAND_COLOR};color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Confirm my email →</a></p>
-    <p style="font-size:13px;color:#a1a1aa;">If the button doesn't work, copy this link into your browser:<br/><span style="word-break:break-all;color:${BRAND_COLOR};">${opts.verifyUrl}</span></p>
+    <p style="margin:24px 0;text-align:center;"><a href="${verifyUrl}" style="background:${BRAND_COLOR};color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Confirm my email →</a></p>
+    <p style="font-size:13px;color:#a1a1aa;">If the button doesn't work, copy this link into your browser:<br/><span style="word-break:break-all;color:${BRAND_COLOR};">${verifyUrl}</span></p>
     <p style="font-size:13px;color:#a1a1aa;margin-top:18px;">If you didn't sign up for Afro AI, you can safely ignore this email — no account will be activated.</p>`;
   const text = `Hi ${opts.name || "there"},\n\nConfirm your Afro AI email using this link (works for 24 hours):\n${opts.verifyUrl}\n\nIf you didn't sign up, just ignore this email.`;
   const wrapped = shell("Confirm your email", html, text);
-  return send(to, subject, wrapped.html, wrapped.text);
+  const result = await sendDetailed(to, subject, wrapped.html, wrapped.text, opts.idempotencyKey);
+  if (result) {
+    console.info("[mailer] Verification email accepted by provider", {
+      provider: result.provider,
+      messageId: result.messageId,
+    });
+  }
+  return result;
 }
 
 export async function sendWelcomeEmail(to: string, name: string): Promise<boolean> {

@@ -50,6 +50,8 @@ describe("verification email lifecycle", () => {
     const url = new URL(mocks.send.mock.calls[0][1].verifyUrl);
     expect(url.pathname).toBe("/api/auth/verify-email");
     expect(url.searchParams.get("token")).toBeTruthy();
+    expect(mocks.send.mock.calls[0][1].idempotencyKey).toMatch(/^platform-verification\/[a-f0-9]{64}$/);
+    expect(mocks.send.mock.calls[0][1].idempotencyKey).not.toContain(url.searchParams.get("token"));
     expect(mocks.welcome).not.toHaveBeenCalled();
   });
   it("throttles concurrent manual resends and permits an explicit resend after a minute", async () => {
