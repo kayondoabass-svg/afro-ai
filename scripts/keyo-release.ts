@@ -75,7 +75,7 @@ Requires a modern secure browser with OPFS, Web Locks and sufficient storage.
 The two pinned Qwen2.5 0.5B and SmolLM2 135M variants have numerical evidence;
 this is not certification of other models or phone performance.
 Android debug APKs are development builds, not Play Store certified.
-Existing desktop archives remain v0.1.0-alpha.5, unchanged.
+Desktop archives are unsigned developer builds attached to the GitHub release.
 
 [Download the developer-alpha source](./${KEYO_FILENAME})
 
@@ -115,7 +115,7 @@ model weights. Listing on Hugging Face does not automatically generate payments.
       version:KEYO_VERSION,url:"/keyo-studio/portable/",backend:"KEYO JavaScript CPU worker",
       formats:["F32","F16","BF16"],contextTokens:512,maxOutputTokens:128,
       webGpu:false,wasm:false,integerQuantization:false,physicalAndroidDeviceCertified:false,
-      androidDebugApk:`${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-android-debug.apk`,
+      androidDebugApk:null,
     },
     downloadUrl: `/downloads/keyo-studio/${KEYO_FILENAME}`,
     sha256,

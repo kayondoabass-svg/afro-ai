@@ -117,8 +117,8 @@ for measured speed and full-vocabulary parity results.
 This Space hosts the **portable CPU alpha**. After an explicit pinned model
 download or import, KEYO's own worker engine generates locally with no cloud
 inference. OPFS and Web Locks require a modern secure browser; open the Space
-directly if embedded storage is restricted. Desktop app binaries remain at
-v${KEYO_DESKTOP_VERSION}, not this source version.
+directly if embedded storage is restricted. Desktop apps (unsigned developer builds):
+v${KEYO_DESKTOP_VERSION}.
 
 Source archive: [${pack.filename}](./${pack.filename})
 

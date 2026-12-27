@@ -39,11 +39,11 @@ try {
     await fs.mkdir(path.dirname(destination),{recursive:true});await fs.copyFile(source,destination);
   }
   git(['add','--all']);
-  git(['commit','-m',`KEYO Studio ${version}: GGUF, native quantized CPU kernels, and expanded architectures`]);
+  git(['commit','-m',`KEYO Studio ${version}: official logo on app icons and loading screens`]);
   git(['tag',`v${version}`]);
   git(['push','origin','HEAD:main',`refs/tags/v${version}`]);
   const release=await gh(`${api}/releases`,{method:'POST',body:JSON.stringify({
-    tag_name:`v${version}`,name:`KEYO Studio ${version} — GGUF, native AVX2 kernels & expanded architectures`,prerelease:true,draft:true,
+    tag_name:`v${version}`,name:`KEYO Studio ${version} — official logo`,prerelease:true,draft:true,
     body:await fs.readFile(path.join(root,`dist/keyo-studio/KEYO-Studio-${version}-release-notes.md`),'utf8'),
   })});
   const assets=path.join(publication,'release');
@@ -55,7 +55,7 @@ try {
   }
   // Hugging Face commit API: only the reviewed static app and identical release
   // bytes. Existing desktop archives are deliberately left untouched.
-  const operations=[{key:'header',value:{summary:`KEYO portable ${version}: owned CPU engine and Android development release`}}];
+  const operations=[{key:'header',value:{summary:`KEYO portable ${version}: official logo`}}];
   async function collect(directory,prefix='') {
     for(const entry of await fs.readdir(directory,{withFileTypes:true})) {
       if(entry.isSymbolicLink())throw new Error('Symlink refused in HF export.');
@@ -73,7 +73,7 @@ try {
   }
   const hf=await uploadFiles({
     repo:{type:'space',name:'kayondoabass/KEYO-Studio'},accessToken:process.env.HF_TOKEN,
-    commitTitle:`KEYO portable ${version}: own CPU engine and Android development release`,
+    commitTitle:`KEYO portable ${version}: official logo`,
     files:operations.filter(op=>op.key==='file').map(op=>({path:op.value.path,content:new Blob([Buffer.from(op.value.content,'base64')])})),
   });
   await gh(`${api}/releases/${release.id}`,{method:'PATCH',body:JSON.stringify({draft:false})});

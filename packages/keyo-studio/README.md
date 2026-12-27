@@ -1,4 +1,8 @@
-# KEYO Studio 0.3.0-alpha.2 — Native GGUF & AVX2+FMA CPU Engine
+# KEYO Studio 0.3.0-alpha.3 — Official logo
+
+**0.3.0-alpha.3** adds the official KEYO Studio logo to app icons and loading screens. The engine is unchanged from 0.3.0-alpha.2.
+
+## Engine notes from 0.3.0-alpha.2
 
 **0.3.0-alpha.2** adds KEYO's own GGUF loader (`Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, `F16`, `BF16`, `F32`), zero-copy `mmap` weight streaming, runtime-dispatched **AVX2+FMA** quantized C++ CPU kernels (`native/kernels.cc`), 4-token weight-reusing tiled prefill, 8-bit KV cache quantization, and expanded architecture support (Qwen2/2.5, Qwen3 Dense & MoE, Llama 1/2/3, Mistral, Phi3, Gemma/Gemma2, and OCP MXFP4 dequantizer).
 
@@ -7,7 +11,7 @@
 - **CLI inspection, benchmark & roadmap tools:** `node bin/gguf-inspect.mjs MODEL.gguf --bandwidth 60` (memory/bandwidth tok/s ceiling estimator), `node bin/benchmark.mjs MODEL.gguf --kernel native --parity`, `docs/VERIFIED_MODELS.md`, and `docs/ROADMAP.md`.
 - **Portable browser & Android alpha (`mobile/`):** Includes KEYO's worker engine, offline app shell, OPFS storage, and Capacitor Android project (`cd mobile && npm install && npm run build`). Debug APK builds are not production-signed or phone-execution certified.
 - **What remains unfinished:** Physical GPU hardware benchmarks (WebGPU shaders are implemented and unit-tested only), real 30B MoE weights on a 32–64 GB RAM host, side-by-side external `llama-bench` runs, and signed Windows/macOS installers. Model files are separate downloads, never bundled.
-- **Existing desktop binaries remain 0.1.0-alpha.5**, unchanged. Do not assume a new source version means new certified Windows/macOS binaries. The Node CLI, HTTP runner, and Electron source remain supported.
+- **Desktop archives** are unsigned developer builds attached to each GitHub release. The Node CLI, HTTP runner, and Electron source remain supported.
 
 # KEYO Studio LLM/SLM Runner
 

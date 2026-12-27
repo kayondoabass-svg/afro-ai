@@ -17,21 +17,19 @@ export const KEYO_RELEASE_ASSETS = [KEYO_SOURCE_RELEASE, KEYO_RELEASE_NOTES, KEY
 
 export const keyoReleaseNotes = `# KEYO Studio v${KEYO_VERSION}
 
-**GGUF + Native Quantized CPU Engine & Portable Alpha · MIT code licence**
+**New official logo · MIT code licence**
 
 New in this version:
-- **Vectorized AVX2+FMA native C++ quantized kernels & 4-token tiled prefill (native/kernels.cc):** pure AVX2+FMA register-level kernels for Q6_K (unsigned-bsums trick), Q4_K, Q5_K, Q5_0, Q4_0, Q8_0, and F32, 4-token weight-reusing prefill tiles, hybrid spin-then-sleep thread pool wakeup, and KEYO_SIMD=scalar runtime toggle.
-- **Measured real-model speed & parity (docs/VERIFIED_MODELS.md):** on Intel Xeon Platinum 8581C (linux/x64, AVX2+FMA, 4 threads), Qwen2.5-0.5B-Instruct Q4_K_M prefill increased from 10.05 to 37.0–52.96 tok/s (~4x faster TTFT) and decode from 4.62 to 8.98–11.67 tok/s (~2x faster), with Top-1 match, 5/5 Top-5 overlap, and 0.1216 RMSE across all 151,936 vocab logits vs the Phase 0 JS reference. Q8_0 matches 5/5 Top-5 at 0.1124 RMSE and 10.65 decode tok/s.
-- **Benchmark & parity CLI (bin/benchmark.mjs --parity):** reports Top-1 match, Top-5 overlap, RMSE, max absolute logit diff, FMA status, prefill/decode tok/s, and RSS.
-- **End-to-end GGUF v2/v3 engine & expanded architectures:** Qwen2/2.5, Qwen3 Dense & MoE, Llama 1/2/3, Mistral, Phi3, Gemma/Gemma2, OCP MXFP4 dequantizer, 8-bit KV cache, OpenAI-compatible server, and WebGPU/offload scaffolding.
-- **Verification & docs:** 73 passing tests (including test/native-simd.test.mjs SIMD-vs-scalar and tiled batch parity across all 6 quant types; 0 failed), updated README.md, docs/ROADMAP.md, and docs/VERIFIED_MODELS.md.
-- Existing desktop binary downloads remain v0.1.0-alpha.5, unchanged.
+- **Official KEYO Studio logo:** the gold warthog appears in the desktop apps, the portable browser app and the Android project, including app icons and loading screens.
+- The engine and model support are unchanged from 0.3.0-alpha.2 (GGUF and Safetensors, native AVX2+FMA CPU kernels). See docs/VERIFIED_MODELS.md for measured results.
+- Desktop archives for Windows, Linux and macOS are built by GitHub Actions and attached to this release. They are unsigned developer builds.
+- No Android APK is published with this release, and there is no iOS app.
 
 ## Not yet verified on physical hardware
-- Real 30B GGUF checkpoint execution (requires ~20 GB free RAM; synthetic MoE GGUF parity is tested, real 30B checkpoint run pending).
-- Physical GPU benchmarks for the WebGPU backend (unit-tested on CPU with automatic CPU fallback).
-- Signed Windows and macOS installers (require Apple Developer / Windows Authenticode certificates).
+- Desktop app windows and icons on real Windows, macOS and Linux computers.
+- Real 30B GGUF checkpoint execution and physical GPU benchmarks.
 - Phone performance certification.
+- Signed Windows and macOS installers.
 
 Ugandan-built by KEYO Technologies. An independent local LLM/SLM runner with our own CPU engine, not an Ollama, llama.cpp or vLLM wrapper.
 

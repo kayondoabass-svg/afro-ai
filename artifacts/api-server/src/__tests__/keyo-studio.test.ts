@@ -49,7 +49,7 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain("bash finish-on-mac.command");
     expect(html).toContain("No native iOS application yet.");
     expect(html).toContain(`/keyo-studio/portable/`);
-    expect(html).toContain(`Debug APK ${KEYO_VERSION}`);
+    expect(html).toContain(`Portable source ${KEYO_VERSION}`);
     expect(html).toContain(`KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
     expect(html).toContain("Not a certified Mac release.");
     expect(html).toContain('rel="canonical" href="https://afroaigroup.com/keyo-studio"');
@@ -71,7 +71,7 @@ describe("KEYO Studio independent runner", () => {
         expect(createHash("sha256").update(data).digest("hex")).toBe(asset.sha256);
         if (asset.filename !== KEYO_CHECKSUMS && asset.filename !== KEYO_RELEASE_BUNDLE) expect(checksums).toContain(`${asset.sha256}  ${asset.filename}`);
       }
-      expect(keyoReleaseNotes).toContain("GGUF + Native Quantized CPU Engine & Portable Alpha");
+      expect(keyoReleaseNotes).toContain("New official logo");
       expect(keyoReleaseNotes).toContain("Not yet verified on physical hardware");
       expect(keyoReleaseNotes).toMatch(/Real 30B GGUF checkpoint execution[\s\S]*Phone performance certification/);
     } finally { await rm(directory, { recursive: true, force: true }); }
