@@ -28,3 +28,5 @@ produce different archives under the same version.
 **How to apply:** Pin published archive checksums and synchronize the verified
 release bytes before promoting a website build. Verify download manifests and
 upload ZIP aliases too; fail deployment rather than silently changing a release.
+
+The Hugging Face Space has a 1 GB storage limit, already used by older desktop archives, so new desktop downloads there link to the GitHub release assets. Do not delete old archives without the user's approval. The public site must not advertise an Android APK unless the release actually has one.

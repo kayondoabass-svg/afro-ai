@@ -182,3 +182,17 @@ mtime_ms = 1798375625875
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/3f4ddb22-63d7-4cc5-b560-360f6c1af5fc/fd6ce2a9-06cb-4302-b7d2-c185f2a79edf"
 storage_version_token = "1798375859330540"
 content_type = "image/png"
+
+[[outputs]]
+id = "qdhu1OayUH0CKXzlo6U7G"
+uri = "file://exports/keyo-studio-advert.png"
+type = "image"
+title = "KEYO Studio advert"
+description = "Portrait image (1080 × 1350) for social media and messaging"
+logical_id = "c48f68c7-20d8-41a5-b130-cb3623234cad"
+content_hash = "sha256:3a265ca4fab251ee3755ef0d6c8f30029f3e9fee8ec69131a2f8cda0cfc00990"
+size = 617697
+mtime_ms = 1798391196819
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/c48f68c7-20d8-41a5-b130-cb3623234cad/a44bb8cc-9983-4bb5-9993-e77c753f2ed6"
+storage_version_token = "1798393370308866"
+content_type = "image/png"
