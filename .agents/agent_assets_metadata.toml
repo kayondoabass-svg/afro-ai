@@ -126,3 +126,45 @@ mtime_ms = 1797246763723
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/1dcc24f6-0956-4f77-9736-b248f7435077/47d2e8bb-889d-4fc7-81b7-c7d805d7c63e"
 storage_version_token = "1797246860457113"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "12oy_X4789L8haxdPeBQ5"
+uri = "file://attached_assets/generated_images/keyo_logo_1_speed.png"
+type = "image"
+title = "1 · Sprinting warthog"
+description = "Navy and amber, full body with speed lines"
+logical_id = "c0e5cee9-337a-4c6c-973d-09c3b1a57fe2"
+content_hash = "sha256:d1b168ccc47cda4790e0d95b7ec52d15e24e61dd266fbcbae61f70b381062365"
+size = 683696
+mtime_ms = 1798374844479
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/c0e5cee9-337a-4c6c-973d-09c3b1a57fe2/ee339778-9113-42b1-a352-539e9c071122"
+storage_version_token = "1798374872695702"
+content_type = "image/png"
+
+[[outputs]]
+id = "trUvP-zX7Apvwvq7lOhfk"
+uri = "file://attached_assets/generated_images/keyo_logo_2_icon.png"
+type = "image"
+title = "2 · Warthog head icon"
+description = "Gold on black, made for app and browser icons"
+logical_id = "f87124ff-0531-4031-b65f-2a6477e6ecf1"
+content_hash = "sha256:4bdedc5b447b68f1c61b4efb619608bd195cc3613fbf6ff83f91f82f84b9ee52"
+size = 801902
+mtime_ms = 1798374850103
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/f87124ff-0531-4031-b65f-2a6477e6ecf1/e6006951-9133-433b-ad9b-b6a4129305a3"
+storage_version_token = "1798374874086387"
+content_type = "image/png"
+
+[[outputs]]
+id = "_CKnEjr-g3lfbvWTEgFve"
+uri = "file://attached_assets/generated_images/keyo_logo_3_terminal.png"
+type = "image"
+title = "3 · Code warthog"
+description = "Orange and charcoal with code-bracket tusks"
+logical_id = "889418e2-2284-48e4-85fd-e920d9b4f701"
+content_hash = "sha256:fb52447c7fe98e4ce72e1e60d1f55eecef26fe27d1f08a52a08b2fdcfd16218b"
+size = 894972
+mtime_ms = 1798374852887
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/889418e2-2284-48e4-85fd-e920d9b4f701/8d5af0a3-6f6a-40eb-9757-2786faae5dc1"
+storage_version_token = "1798374875451407"
+content_type = "image/png"
