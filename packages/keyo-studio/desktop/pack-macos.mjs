@@ -58,6 +58,8 @@ const app=path.join(directory,'KEYO Studio.app');
 await fs.rename(path.join(directory,'Electron.app'),app);
 const contents=path.join(app,'Contents'),resources=path.join(contents,'Resources');
 await fs.rm(path.join(resources,'default_app.asar'),{force:true});
+// Info.plist already names electron.icns; ship our artwork under that name.
+await fs.copyFile(path.join(root,'desktop/icon.icns'),path.join(resources,'electron.icns'));
 const destination=path.join(resources,'app');await fs.mkdir(destination);
 async function copySource(folder,prefix=''){
   for(const entry of await fs.readdir(folder,{withFileTypes:true})){
@@ -67,7 +69,7 @@ async function copySource(folder,prefix=''){
       await copySource(path.join(folder,entry.name),relative+'/');
     else if(entry.isFile()&&(['package.json','LICENSE','README.md','CONTRIBUTING.md','SECURITY.md','bin/keyo.mjs','bin/validate.mjs'].includes(relative)||
       /^src\/[a-z0-9-]+\.mjs$/.test(relative)||['native/kernels.cc','native/build.mjs'].includes(relative)||
-      /^desktop\/[a-z-]+\.(?:mjs|cjs|md)$/.test(relative)||/^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg)$/.test(relative)||
+      /^desktop\/[a-z-]+\.(?:mjs|cjs|md|png|ico|icns)$/.test(relative)||/^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg|png)$/.test(relative)||
       /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(relative))){
       const target=path.join(destination,relative);await fs.mkdir(path.dirname(target),{recursive:true});
       await fs.copyFile(path.join(folder,entry.name),target);

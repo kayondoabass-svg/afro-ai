@@ -18,6 +18,9 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
   <meta property="og:title" content="KEYO Studio — Open-source local LLM/SLM runner">
   <meta property="og:description" content="Ugandan-built by KEYO Technologies. Independent JavaScript and native AVX2+FMA GGUF CPU engine, open-source on GitHub and portable preview on Hugging Face.">
   <meta property="og:url" content="https://afroaigroup.com/keyo-studio">
+  <meta property="og:image" content="https://afroaigroup.com/keyo-logo.png">
+  <link rel="icon" type="image/png" href="/keyo-logo.png">
+  <link rel="apple-touch-icon" href="/keyo-logo.png">
   <style>
     :root {
       color-scheme: light;
@@ -69,7 +72,7 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
     .topbar { border-bottom: 1px solid var(--line); }
     .nav { display:flex; align-items:center; justify-content:space-between; min-height:76px; gap:24px; }
     .brand { display:inline-flex; align-items:center; gap:11px; text-decoration:none; font-weight:800; letter-spacing:-.055em; font-size:19px; }
-    .brand-mark { width:28px; height:28px; display:grid; place-items:center; background:var(--forest); color:var(--lime); border-radius:7px 7px 7px 2px; font:700 15px var(--mono); letter-spacing:-.08em; }
+    .brand-mark { width:34px; height:34px; display:block; }
     .nav-links { display:flex; align-items:center; gap:27px; font-size:13px; color:#46544a; }
     .nav-links a { text-decoration:none; }
     .nav-links a:hover, .text-link:hover { text-decoration:underline; text-underline-offset:4px; }
@@ -184,7 +187,7 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
 <body>
   <header class="topbar">
     <div class="wrap nav">
-      <a class="brand" href="/" aria-label="Afro AI home"><span class="brand-mark" aria-hidden="true">K</span> KEYO Studio</a>
+      <a class="brand" href="/" aria-label="Afro AI home"><img class="brand-mark" src="/keyo-logo.png" alt="" width="34" height="34"> KEYO Studio</a>
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#platforms">Platforms</a><a href="#install-windows">Windows instructions</a><a href="#how-it-works">How it works</a><a href="#quickstart">Developer quickstart</a><a href="#release">Release</a>
       </nav>
@@ -374,7 +377,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
   </main>
   <footer class="footer">
     <div class="wrap footer-inner">
-      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span> KEYO Studio</a>
+      <a class="brand" href="/"><img class="brand-mark" src="/keyo-logo.png" alt="" width="34" height="34"> KEYO Studio</a>
       <div>Open local execution, one alpha at a time.</div>
       <div class="footer-links"><a href="/">Afro AI home</a><a href="/api/keyo-studio/release">Release details</a><a href="/downloads/keyo-studio/${KEYO_RELEASE_NOTES}">Release notes</a><a href="${KEYO_PUBLIC_LINKS.github}" target="_blank" rel="noopener noreferrer">GitHub source</a><a href="${KEYO_PUBLIC_LINKS.huggingFace}" target="_blank" rel="noopener noreferrer">Hugging Face preview</a></div>
     </div>

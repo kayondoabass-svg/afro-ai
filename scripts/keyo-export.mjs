@@ -21,8 +21,8 @@ const permitted=file => ['package.json','README.md','CONTRIBUTING.md','LICENSE',
   /^test\/[a-z0-9-]+(?:\.test)?\.(?:mjs|py)$/.test(file) ||
   /^test\/fixtures\/gguf-ref\/[a-z0-9._-]+$/.test(file) ||
   file==='test/requirements.txt' || mobileSourcePermitted(file) ||
-  /^desktop\/[a-z-]+\.(?:cjs|mjs|md)$/.test(file) ||
-  /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg)$/.test(file) ||
+  /^desktop\/[a-z-]+\.(?:mjs|cjs|md|png|ico|icns)$/.test(file) ||
+  /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg|png)$/.test(file) ||
   /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file);
 async function walk(directory,prefix='') {
   const files=[];

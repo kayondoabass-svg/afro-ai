@@ -9,3 +9,5 @@ The machinery/electricity/robots cover belongs in sent emails as a background. D
 **Why:** The user explicitly corrected the scope: "i didnt talk about the hero home page. i meant the email" and "the cover in emails sent".
 
 **How to apply:** Keep website backgrounds unchanged unless separately requested. Retain readable email content when background images are unsupported. Do not override customer-authored email branding.
+
+KEYO Studio has its own official logo, chosen by the user: the gold warthog medallion (masters live with the KEYO desktop and portable app assets). Use it for KEYO page, app icons and loading screens in new releases only; never relabel old release files, and do not use it for Afro AI platform branding.

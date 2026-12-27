@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
     } catch (error) { return {ok:false,error:error.message}; }
   });
   const createWindow=() => {
-    window=new BrowserWindow({width:1280,height:850,minWidth:540,minHeight:600,show:false,title:'KEYO Studio',
+    window=new BrowserWindow({width:1280,height:850,minWidth:540,minHeight:600,show:false,title:'KEYO Studio',icon:path.join(__dirname,'icon.png'),backgroundColor:'#17100a',
       webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
     window.setMenuBarVisibility(false);
     window.webContents.setWindowOpenHandler(() => ({action:'deny'}));

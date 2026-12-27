@@ -11,6 +11,8 @@
 
 # KEYO Studio LLM/SLM Runner
 
+<img src="desktop/renderer/logo.png" alt="KEYO Studio logo" width="160">
+
 **Ugandan-built by KEYO Technologies**, adding an open-source local AI workspace
 to the Afro AI product family. Global rank and African-first status are not yet
 independently verified.

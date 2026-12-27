@@ -92,6 +92,19 @@ if (process.platform === 'win32' && process.arch === 'x64') {
 
 await fs.rm(path.join(directory, 'resources/default_app.asar'), { force: true });
 await fs.rename(path.join(directory, 'electron.exe'), path.join(directory, 'KEYO Studio.exe'));
+// Put the KEYO logo on the .exe itself (Explorer, taskbar and shortcuts).
+{
+  const { NtExecutable, NtExecutableResource, Data, Resource } = await import('resedit');
+  const exePath = path.join(directory, 'KEYO Studio.exe');
+  const exe = NtExecutable.from(await fs.readFile(exePath), { ignoreCert: true });
+  const resources = NtExecutableResource.from(exe);
+  const icons = Data.IconFile.from(await fs.readFile(path.join(root, 'desktop/icon.ico'))).icons.map(item => item.data);
+  const groups = Resource.IconGroupEntry.fromEntries(resources.entries);
+  if (!groups.length) throw new Error('Runtime has no icon to replace.');
+  for (const group of groups) Resource.IconGroupEntry.replaceIconsForResource(resources.entries, group.id, group.lang, icons);
+  resources.outputResource(exe);
+  await fs.writeFile(exePath, Buffer.from(exe.generate()));
+}
 const destination = path.join(directory, 'resources/app');
 await fs.mkdir(destination, { recursive: true });
 for (const dir of ['src', 'desktop', 'bin']) {

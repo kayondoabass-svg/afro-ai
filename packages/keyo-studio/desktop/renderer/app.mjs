@@ -687,4 +687,6 @@ bridge.onEvent((event) => {
   applyGenerationEvent(event);
 });
 
-initialize();
+// Keep the logo up briefly so it is seen, then reveal the workspace (also after errors).
+Promise.allSettled([initialize(), new Promise((resolve) => setTimeout(resolve, 900))])
+  .then(() => byId("splash")?.classList.add("done"));

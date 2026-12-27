@@ -87,11 +87,11 @@ button:disabled { cursor: not-allowed; opacity: .48; }
   background: rgba(248, 248, 241, .82);
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.brand-mark {
-  width: 31px; height: 31px; display: grid; place-items: center;
-  color: var(--lime); background: var(--forest); border-radius: 8px 8px 8px 2px;
-  font: 700 15px var(--mono); letter-spacing: -.08em;
-}
+.brand-mark { width: 34px; height: 34px; display: block; }
+.splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #17100a; color: #f3d27a; font-weight: 780; font-size: 20px; animation: splash-out .3s ease 8s forwards; }
+.splash img { width: min(46vw, 220px); height: auto; }
+.splash.done { animation: splash-out .3s ease forwards; }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 .brand-name { font-weight: 780; letter-spacing: -.045em; font-size: 15px; }
 .brand-sub { margin-left: 9px; color: var(--muted); font: 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 .top-meta { display: flex; align-items: center; gap: 14px; color: var(--muted); font: 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }

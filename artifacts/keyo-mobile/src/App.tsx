@@ -29,12 +29,7 @@ function useApplyTheme(theme: StudioState['theme']) {
 }
 
 function Mark({ size = 34 }: { size?: number }) {
-  return (
-    <div aria-hidden="true" style={{ width: size, height: size }}
-      className="grid place-items-center rounded-[5px] bg-[#243c31] text-[#d5ed77] k-serif font-bold dark:bg-[#c0d99a] dark:text-[#203026]">
-      K
-    </div>
-  );
+  return <img src="./logo.png" alt="" width={size} height={size} style={{ width: size, height: size }} />;
 }
 
 function Modal({ title, description, onClose, children }: { title: string; description?: string; onClose: () => void; children: ReactNode }) {

@@ -168,3 +168,17 @@ mtime_ms = 1798374852887
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/889418e2-2284-48e4-85fd-e920d9b4f701/8d5af0a3-6f6a-40eb-9757-2786faae5dc1"
 storage_version_token = "1798374875451407"
 content_type = "image/png"
+
+[[outputs]]
+id = "p0r6pZh109D2izEPO7HvU"
+uri = "file://artifacts/keyo-mobile/public/logo.png"
+type = "image"
+title = "KEYO Studio official logo"
+description = "Your gold warthog, trimmed with a transparent background"
+logical_id = "3f4ddb22-63d7-4cc5-b560-360f6c1af5fc"
+content_hash = "sha256:b8799f6bd3274ee0963b7ff697ce13f753dc8fc79e3d1c40a7128cb4370719f1"
+size = 102549
+mtime_ms = 1798375625875
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e382b98-2f0d-4f8c-9a1b-b9f15a7019fe/3f4ddb22-63d7-4cc5-b560-360f6c1af5fc/fd6ce2a9-06cb-4302-b7d2-c185f2a79edf"
+storage_version_token = "1798375859330540"
+content_type = "image/png"

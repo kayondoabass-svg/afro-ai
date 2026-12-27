@@ -29,8 +29,8 @@ export async function buildKeyoRelease(root = process.cwd()) {
     /^test\/[a-z0-9-]+(?:\.test)?\.(?:mjs|py)$/.test(file) ||
     /^test\/fixtures\/gguf-ref\/[a-z0-9._-]+$/.test(file) ||
     file === "test/requirements.txt" || mobileSourcePermitted(file) ||
-    /^desktop\/[a-z-]+\.(?:mjs|cjs|md)$/.test(file) ||
-    /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg)$/.test(file) ||
+    /^desktop\/[a-z-]+\.(?:mjs|cjs|md|png|ico|icns)$/.test(file) ||
+    /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg|png)$/.test(file) ||
     /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file);
   if (!files.every(permitted) || !files.includes("src/engine.mjs")) throw new Error("Unexpected files in KEYO distribution; refusing publication.");
   const bytes = await readFile(path.join(directory, KEYO_FILENAME));
@@ -48,7 +48,7 @@ export async function buildKeyoRelease(root = process.cwd()) {
     for(const entry of await readdir(folder,{withFileTypes:true})) {
       if(entry.isSymbolicLink())throw new Error("Symlink refused in portable release.");
       if(entry.isDirectory())await collectPortable(path.join(folder,entry.name),prefix+entry.name+"/");
-      else if(/^(?:index\.html|sw\.js|favicon\.svg|robots\.txt|assets\/[a-zA-Z0-9_.-]+\.(?:js|css|svg))$/.test(prefix+entry.name))
+      else if(/^(?:index\.html|sw\.js|manifest\.webmanifest|favicon\.png|apple-touch-icon\.png|icon-192\.png|logo\.png|robots\.txt|assets\/[a-zA-Z0-9_.-]+\.(?:js|css|svg))$/.test(prefix+entry.name))
         spaceFiles.push({name:prefix+entry.name,data:await readFile(path.join(folder,entry.name))});
       else throw new Error("Unexpected portable release asset.");
     }

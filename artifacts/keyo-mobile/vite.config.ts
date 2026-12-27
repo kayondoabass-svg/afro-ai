@@ -40,7 +40,7 @@ export default defineConfig({
       apply: 'build',
       closeBundle() {
         const directory=path.resolve(import.meta.dirname,'dist/public');
-        const files=['./','./index.html',...readdirSync(path.join(directory,'assets')).map(name=>'./assets/'+name)];
+        const files=['./','./index.html','./logo.png','./favicon.png','./icon-192.png','./apple-touch-icon.png','./manifest.webmanifest',...readdirSync(path.join(directory,'assets')).map(name=>'./assets/'+name)];
         writeFileSync(path.join(directory,'sw.js'),keyoShellSource(KEYO_VERSION,files));
       },
     },

@@ -6,7 +6,7 @@ const root=process.cwd();
 export const mobileSourcePermitted=name=>
   /^mobile\/(?:index\.html|package\.json|tsconfig\.json|vite\.config\.ts|capacitor\.config\.ts|README\.md)$/.test(name)||
   /^mobile\/src\/(?:[a-zA-Z.-]+\.(?:tsx?|css)|components\/error-boundary\.tsx)$/.test(name)||
-  /^mobile\/public\/(?:favicon\.svg|robots\.txt)$/.test(name)||
+  /^mobile\/public\/(?:manifest\.webmanifest|favicon\.png|apple-touch-icon\.png|icon-192\.png|logo\.png|robots\.txt)$/.test(name)||
   /^mobile\/android\/(?:gradlew(?:\.bat)?|[a-z.-]+\.gradle|gradle\.properties|gradle\/wrapper\/gradle-wrapper\.(?:jar|properties)|app\/(?:build\.gradle|proguard-rules\.pro|src\/main\/(?:AndroidManifest\.xml|java\/com\/keyostudio\/app\/MainActivity\.java|res\/[a-z0-9-]+\/[a-z0-9_.]+)))$/.test(name);
 export async function prepareMobileSource() {
   const source=path.join(root,'artifacts/keyo-mobile'),target=path.join(root,'packages/keyo-studio/mobile');
@@ -19,7 +19,8 @@ export async function prepareMobileSource() {
   }
   await fs.copyFile(path.join(source,'index.html'),path.join(target,'index.html'));
   await fs.mkdir(path.join(target,'public'),{recursive:true});
-  for(const file of ['favicon.svg','robots.txt'])await fs.copyFile(path.join(source,'public',file),path.join(target,'public',file));
+  await fs.rm(path.join(target,'public/favicon.svg'),{force:true}); // replaced by the PNG logo
+  for(const file of ['manifest.webmanifest','favicon.png','apple-touch-icon.png','icon-192.png','logo.png','robots.txt'])await fs.copyFile(path.join(source,'public',file),path.join(target,'public',file));
   await fs.copyFile(path.join(source,'capacitor.config.ts'),path.join(target,'capacitor.config.ts'));
   const portablePackage={
     name:'keyo-studio-portable',version:KEYO_VERSION,private:true,type:'module',
@@ -36,7 +37,7 @@ export async function prepareMobileSource() {
   await fs.writeFile(path.join(target,'package.json'),JSON.stringify(portablePackage,null,2));
   await fs.writeFile(path.join(target,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'ESNext',moduleResolution:'bundler',jsx:'react-jsx',strict:true,skipLibCheck:true,allowImportingTsExtensions:true,noEmit:true,types:['vite/client'],paths:{'@/*':['./src/*']}},include:['src']},null,2));
   await fs.writeFile(path.join(target,'vite.config.ts'),`import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import tailwind from '@tailwindcss/vite';import path from 'node:path';import {readdirSync,writeFileSync} from 'node:fs';import {keyoShellSource} from '../src/portable-shell.mjs';import {KEYO_VERSION} from '../src/version.mjs';
-export default defineConfig({base:'./',css:{postcss:{plugins:[]}},plugins:[react(),tailwind(),{name:'offline',closeBundle(){const files=['./','./index.html',...readdirSync('dist/public/assets').map(n=>'./assets/'+n)];writeFileSync('dist/public/sw.js',keyoShellSource(KEYO_VERSION,files));}}],resolve:{alias:{'@':path.resolve(import.meta.dirname,'src')}},build:{outDir:'dist/public',emptyOutDir:true},server:{fs:{allow:['..']}}});`);
+export default defineConfig({base:'./',css:{postcss:{plugins:[]}},plugins:[react(),tailwind(),{name:'offline',closeBundle(){const files=['./','./index.html','./logo.png','./favicon.png','./icon-192.png','./apple-touch-icon.png','./manifest.webmanifest',...readdirSync('dist/public/assets').map(n=>'./assets/'+n)];writeFileSync('dist/public/sw.js',keyoShellSource(KEYO_VERSION,files));}}],resolve:{alias:{'@':path.resolve(import.meta.dirname,'src')}},build:{outDir:'dist/public',emptyOutDir:true},server:{fs:{allow:['..']}}});`);
   async function walk(directory,prefix='android/') {
     for(const entry of await fs.readdir(directory,{withFileTypes:true})) {
       const relative=prefix+entry.name;
