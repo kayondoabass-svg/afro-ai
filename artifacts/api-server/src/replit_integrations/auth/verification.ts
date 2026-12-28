@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { emailLimitKey } from "../../../shared/email-limit-key";
 import { db } from "../../db";
 import { users, emailVerificationTokens } from "@shared/models/auth";
@@ -97,4 +97,14 @@ export async function verifyEmailToken(token: string, signedInUserId?: string): 
       .catch(() => false);
   }
   return result.status;
+}
+
+// Confirmation from a proof the sign-in service already checked (see cfBridge).
+export async function confirmProvenEmail(userId: string, email: string): Promise<boolean> {
+  const [user] = await db.update(users).set({ emailVerified: new Date(), updatedAt: new Date() })
+    .where(and(eq(users.id, userId), eq(users.email, email), isNull(users.emailVerified)))
+    .returning();
+  if (!user?.email) return false;
+  void sendWelcomeEmail(user.email, user.firstName || user.email.split("@")[0]).catch(() => false);
+  return true;
 }

@@ -13,6 +13,7 @@ interface CfClaims {
   first_name?: string;
   last_name?: string;
   profile_image_url?: string;
+  proven_email?: string;
 }
 
 /**
@@ -87,6 +88,17 @@ export function cfAuthBridge(): RequestHandler {
         lastName: claims.last_name || undefined,
         profileImageUrl: claims.profile_image_url || undefined,
       });
+
+      // Google/GitHub sign-in or a used reset link already proved this mailbox, so
+      // don't ask for a second confirmation email. Failure leaves it unconfirmed.
+      if (dbUser.email && !dbUser.emailVerified && claims.proven_email?.toLowerCase() === dbUser.email.toLowerCase()) {
+        try {
+          const { confirmProvenEmail } = await import("./verification");
+          if (await confirmProvenEmail(dbUser.id, dbUser.email)) dbUser.emailVerified = new Date();
+        } catch (e: any) {
+          console.error("[cfBridge] could not record proven email:", e?.message || e);
+        }
+      }
 
       // Unconfirmed accounts get their first verification email (non-blocking).
       // Not tied to account age: a slow or failed first page load must not lose it.

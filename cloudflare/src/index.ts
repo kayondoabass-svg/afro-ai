@@ -275,9 +275,13 @@ async function buildSessionClaims(c: any, userId: string): Promise<Record<string
   };
 }
 
-async function issueSession(c: any, userId: string) {
+// provenEmail: an address this very request proved belongs to the person (verified
+// Google/GitHub address, or a used reset link). The app records it as confirmed.
+// Password sign-up and password login prove nothing, so they never pass it.
+async function issueSession(c: any, userId: string, provenEmail?: string) {
   const secret = enc.encode(c.env.JWT_SECRET);
   const claims = await buildSessionClaims(c, userId);
+  if (provenEmail && provenEmail.toLowerCase() === String(claims.email).toLowerCase()) claims.proven_email = claims.email;
   const sid = uuid();
   const now = nowSec();
   const geo = c.req.raw.cf;
@@ -1039,7 +1043,7 @@ app.post('/reset-password', async (c) => {
   // Best-effort: the change is already saved. Sends the owner's alert.
   if (account) await tellAppPasswordChanged(c, account.email, true);
 
-  await issueSession(c, row.user_id);
+  await issueSession(c, row.user_id, account?.email);
   // `loggedIn: true` tells the reset-password page that the cookie is now
   // set and it can route the user straight into the dashboard.
   return c.json({ ok: true, loggedIn: true });
@@ -1326,7 +1330,7 @@ app.get('/google/callback', async (c) => {
     (address) => platformEmailConfirmed(c, address),
   );
   if (state.tenantId !== 'platform') return tenantSecurity.finishOAuth(c, state, userId);
-  await issueSession(c, userId);
+  await issueSession(c, userId, profile.email);
   return c.redirect(state.redirect);
 });
 
@@ -1453,7 +1457,7 @@ app.get('/github/callback', async (c) => {
     (address) => platformEmailConfirmed(c, address),
   );
   if (state.tenantId !== 'platform') return tenantSecurity.finishOAuth(c, state, userId);
-  await issueSession(c, userId);
+  await issueSession(c, userId, email);
   return c.redirect(state.redirect);
 });
 

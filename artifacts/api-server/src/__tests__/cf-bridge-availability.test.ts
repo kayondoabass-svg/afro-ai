@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   verifyPlatformSession: vi.fn(),
   validDeviceSession: vi.fn(),
   upsertUser: vi.fn(),
+  confirmProvenEmail: vi.fn(),
+  ensureFirstVerification: vi.fn(),
 }));
 
 vi.mock("@shared/platform-session", () => ({
@@ -14,6 +16,11 @@ vi.mock("../replit_integrations/auth/deviceSessions", () => ({
 }));
 vi.mock("../replit_integrations/auth/storage", () => ({
   authStorage: { upsertUser: mocks.upsertUser, getUser: vi.fn() },
+}));
+
+vi.mock("../replit_integrations/auth/verification", () => ({
+  confirmProvenEmail: mocks.confirmProvenEmail,
+  ensureFirstVerification: mocks.ensureFirstVerification,
 }));
 
 import { cfAuthBridge } from "../replit_integrations/auth/cfBridge";
@@ -72,5 +79,31 @@ describe("cfAuthBridge session verification vs upstream outage", () => {
     res.status.mockReturnValue(res);
     await isSignedIn(req, res, vi.fn());
     expect(res.status).toHaveBeenCalledWith(401);
+  });
+});
+
+describe("cfAuthBridge email proof from the sign-in service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.JWT_SECRET = "test-secret";
+    mocks.validDeviceSession.mockResolvedValue(true);
+    mocks.upsertUser.mockResolvedValue({ id: "app-1", email: "a@example.com", emailVerified: null });
+    mocks.confirmProvenEmail.mockResolvedValue(true);
+  });
+  const visit = async (claims: object) => {
+    mocks.verifyPlatformSession.mockResolvedValue({ sub: "user-1", sid: "s", email: "a@example.com", ...claims });
+    await cfAuthBridge()({ headers: { cookie: "afroai_session=x" }, isAuthenticated: () => false } as any, {} as any, vi.fn());
+  };
+
+  it("confirms the account when the proven address matches, without sending mail", async () => {
+    await visit({ proven_email: "A@example.com" });
+    expect(mocks.confirmProvenEmail).toHaveBeenCalledWith("app-1", "a@example.com");
+    expect(mocks.ensureFirstVerification).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { proven_email: "other@example.com" }])("still requires confirmation without a matching proof %j", async claims => {
+    await visit(claims);
+    expect(mocks.confirmProvenEmail).not.toHaveBeenCalled();
+    expect(mocks.ensureFirstVerification).toHaveBeenCalled();
   });
 });
