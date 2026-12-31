@@ -26,7 +26,7 @@ export function observeKeyoTransfer(req: Request, res: Response, name: string, s
 }
 export function registerKeyoOutbound(app: Express, store = keyoDownloadStore) {
   const allowed = new Set([...KEYO_RELEASE_ASSETS, KEYO_FILENAME,
-    ...["win32-x64.zip","linux-x64.tar.gz","darwin-arm64.zip","darwin-x64.zip"].map(s=>`KEYO-Studio-${KEYO_DESKTOP_VERSION}-${s}`)]);
+    ...["win32-x64-setup.exe","win32-x64.zip","linux-x64.AppImage","linux-x64.tar.gz","darwin-arm64.dmg","darwin-arm64.zip","darwin-x64.dmg","darwin-x64.zip"].map(s=>`KEYO-Studio-${KEYO_DESKTOP_VERSION}-${s}`)]);
   const limiter=rateLimit({windowMs:60_000,max:60,standardHeaders:true,legacyHeaders:false});
   app.get("/api/keyo-studio/outbound/:destination", limiter, async (req,res) => {
     const destination = String(req.params.destination);

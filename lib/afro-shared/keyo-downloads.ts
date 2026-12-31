@@ -1,6 +1,6 @@
 export type KeyoDownloadCategory = "desktop" | "source" | "bundle" | "metadata";
 export function keyoDownloadCategory(name: string): KeyoDownloadCategory {
-  if (!/\.(?:zip|tgz|tar\.gz)$/i.test(name)) return "metadata";
+  if (!/\.(?:zip|tgz|tar\.gz|exe|dmg|appimage)$/i.test(name)) return "metadata";
   if (/source|\.tgz$/i.test(name)) return "source";
   if (/(?:win32|darwin|linux)-(?:x64|arm64)/i.test(name)) return "desktop";
   return "bundle";

@@ -1,3 +1,3 @@
-export const KEYO_VERSION = '0.3.0-alpha.3';
+export const KEYO_VERSION = '0.3.0-alpha.4';
 // Desktop binaries built by .github/workflows/desktop-release.yml for this release.
-export const KEYO_DESKTOP_VERSION = '0.3.0-alpha.3';
+export const KEYO_DESKTOP_VERSION = '0.3.0-alpha.4';

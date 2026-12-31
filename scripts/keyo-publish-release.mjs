@@ -39,11 +39,11 @@ try {
     await fs.mkdir(path.dirname(destination),{recursive:true});await fs.copyFile(source,destination);
   }
   git(['add','--all']);
-  git(['commit','-m',`KEYO Studio ${version}: official logo on app icons and loading screens`]);
+  git(['commit','-m',`KEYO Studio ${version}: installers and guided first start`]);
   git(['tag',`v${version}`]);
   git(['push','origin','HEAD:main',`refs/tags/v${version}`]);
   const release=await gh(`${api}/releases`,{method:'POST',body:JSON.stringify({
-    tag_name:`v${version}`,name:`KEYO Studio ${version} — official logo`,prerelease:true,draft:true,
+    tag_name:`v${version}`,name:`KEYO Studio ${version} — installers and guided first start`,prerelease:true,draft:true,
     body:await fs.readFile(path.join(root,`dist/keyo-studio/KEYO-Studio-${version}-release-notes.md`),'utf8'),
   })});
   const assets=path.join(publication,'release');
@@ -53,31 +53,38 @@ try {
     await gh(`${release.upload_url.split('{')[0]}?name=${encodeURIComponent(name)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes});
     uploaded.push({name,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
   }
-  // Hugging Face commit API: only the reviewed static app and identical release
-  // bytes. Existing desktop archives are deliberately left untouched.
-  const operations=[{key:'header',value:{summary:`KEYO portable ${version}: official logo`}}];
-  async function collect(directory,prefix='') {
-    for(const entry of await fs.readdir(directory,{withFileTypes:true})) {
-      if(entry.isSymbolicLink())throw new Error('Symlink refused in HF export.');
-      const name=prefix+entry.name;
-      if(entry.isDirectory())await collect(path.join(directory,entry.name),name+'/');
-      else operations.push({key:'file',value:{content:(await fs.readFile(path.join(directory,entry.name))).toString('base64'),path:name,encoding:'base64'}});
-    }
-  }
-  await collect(path.join(publication,'huggingface'));
-  for(const file of uploaded) {
-    const content=(await fs.readFile(path.join(assets,file.name))).toString('base64');
-    const existing=operations.find(op=>op.key==='file'&&op.value.path===file.name);
-    if(existing){if(existing.value.content!==content)throw new Error('Mirror bytes disagree before HF publication.');}
-    else operations.push({key:'file',value:{content,path:file.name,encoding:'base64'}});
-  }
-  const hf=await uploadFiles({
-    repo:{type:'space',name:'kayondoabass/KEYO-Studio'},accessToken:process.env.HF_TOKEN,
-    commitTitle:`KEYO portable ${version}: official logo`,
-    files:operations.filter(op=>op.key==='file').map(op=>({path:op.value.path,content:new Blob([Buffer.from(op.value.content,'base64')])})),
-  });
+  // The GitHub release is the source of truth. It is published first so that a
+  // full or unavailable mirror cannot leave the release stuck as a draft.
   await gh(`${api}/releases/${release.id}`,{method:'PATCH',body:JSON.stringify({draft:false})});
+  let hf=null;
+  try {
+    // Hugging Face commit API: only the reviewed static app and identical release
+    // bytes. Existing desktop archives are deliberately left untouched.
+    const operations=[{key:'header',value:{summary:`KEYO portable ${version}: installers and guided first start`}}];
+    async function collect(directory,prefix='') {
+      for(const entry of await fs.readdir(directory,{withFileTypes:true})) {
+        if(entry.isSymbolicLink())throw new Error('Symlink refused in HF export.');
+        const name=prefix+entry.name;
+        if(entry.isDirectory())await collect(path.join(directory,entry.name),name+'/');
+        else operations.push({key:'file',value:{content:(await fs.readFile(path.join(directory,entry.name))).toString('base64'),path:name,encoding:'base64'}});
+      }
+    }
+    await collect(path.join(publication,'huggingface'));
+    for(const file of uploaded) {
+      const content=(await fs.readFile(path.join(assets,file.name))).toString('base64');
+      const existing=operations.find(op=>op.key==='file'&&op.value.path===file.name);
+      if(existing){if(existing.value.content!==content)throw new Error('Mirror bytes disagree before HF publication.');}
+      else operations.push({key:'file',value:{content,path:file.name,encoding:'base64'}});
+    }
+    hf=await uploadFiles({
+      repo:{type:'space',name:'kayondoabass/KEYO-Studio'},accessToken:process.env.HF_TOKEN,
+      commitTitle:`KEYO portable ${version}: installers and guided first start`,
+      files:operations.filter(op=>op.key==='file').map(op=>({path:op.value.path,content:new Blob([Buffer.from(op.value.content,'base64')])})),
+    });
+  } catch (error) {
+    console.warn(`Hugging Face mirror was not updated: ${String(error.message).slice(0,200)}`);
+  }
   const receipt={version,githubRelease:release.html_url,githubCommit:git(['rev-parse','HEAD']).toString().trim(),huggingFace:hf,assets:uploaded};
   await fs.writeFile(path.join(publication,'publication-receipt.json'),JSON.stringify(receipt,null,2));
-  console.log(JSON.stringify({version,githubRelease:release.html_url,huggingFacePublished:true,assets:uploaded.map(a=>({name:a.name,bytes:a.bytes,sha256:a.sha256}))},null,2));
+  console.log(JSON.stringify({version,githubRelease:release.html_url,huggingFacePublished:Boolean(hf),assets:uploaded.map(a=>({name:a.name,bytes:a.bytes,sha256:a.sha256}))},null,2));
 } finally {await fs.rm(temp,{recursive:true,force:true});}

@@ -17,16 +17,22 @@ export const KEYO_RELEASE_ASSETS = [KEYO_SOURCE_RELEASE, KEYO_RELEASE_NOTES, KEY
 
 export const keyoReleaseNotes = `# KEYO Studio v${KEYO_VERSION}
 
-**New official logo · MIT code licence**
+**Installers and guided first start · MIT code licence**
 
 New in this version:
-- **Official KEYO Studio logo:** the gold warthog appears in the desktop apps, the portable browser app and the Android project, including app icons and loading screens.
-- The engine and model support are unchanged from 0.3.0-alpha.2 (GGUF and Safetensors, native AVX2+FMA CPU kernels). See docs/VERIFIED_MODELS.md for measured results.
-- Desktop archives for Windows, Linux and macOS are built by GitHub Actions and attached to this release. They are unsigned developer builds.
+- **Installers:** a Windows setup file, macOS disk images (Apple Silicon and Intel) and a Linux AppImage, alongside the portable archives.
+- **Guided first start:** one small model, with size and licence shown, a disk space check, resumable download, checksum verification and a chat.
+- **Older Linux support:** the native engine now needs glibc 2.33 instead of 2.38.
+- Each installer format loaded a tiny test model and generated text on GitHub's Windows, macOS and Linux runners.
 - No Android APK is published with this release, and there is no iOS app.
 
+## Unsigned builds
+The installers are not signed with a paid Windows or Apple certificate, so your computer will warn you. Download only from this release or afroaigroup.com/keyo-studio, check the SHA-256 checksum, keep your security protections on, and read desktop/install-guide.md.
+- Windows: if "Windows protected your PC" appears, choose More info, then Run anyway, for this file only.
+- Mac: drag to Applications, open once, then System Settings, Privacy & Security, Open Anyway.
+
 ## Not yet verified on physical hardware
-- Desktop app windows and icons on real Windows, macOS and Linux computers.
+- The security warnings and first-start screen on real Windows and Mac computers.
 - Real 30B GGUF checkpoint execution and physical GPU benchmarks.
 - Phone performance certification.
 - Signed Windows and macOS installers.
