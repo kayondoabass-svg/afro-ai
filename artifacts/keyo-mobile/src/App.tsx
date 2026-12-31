@@ -4,7 +4,7 @@ import {
   Power, Settings2, ShieldAlert, Square, Trash2, Wifi, WifiOff, X, Library,
 } from 'lucide-react';
 import { useKeyoStudio } from './useKeyoStudio';
-import { KEYO_VERSION } from '../../../packages/keyo-studio/src/version.mjs';
+import { InstallKeyoPrompt } from './components/install-keyo-prompt';
 import type { ModelEntry, StudioState } from './studio-types';
 
 function fmtBytes(n: number) {
@@ -96,6 +96,7 @@ function App() {
           <button type="button" className="k-btn !px-2 xl:hidden" aria-label="Settings" onClick={() => setPanel('settings')} data-testid="button-open-settings"><Settings2 size={16} /></button>
         </div>
       </header>
+      <InstallKeyoPrompt />
 
       <div className="flex-1 grid lg:grid-cols-[260px_1fr] xl:grid-cols-[260px_1fr_340px] min-h-0">
         <aside className="hidden lg:flex flex-col border-r bg-sidebar/60" aria-label="Conversations">{sidebar}</aside>
@@ -342,7 +343,7 @@ function ModelPanel({ s, setDlg }: { s: StudioState; setDlg: (d: Dlg) => void })
         );
       })}
       {s.engineInfo && <p className="font-mono text-[11px] text-muted-foreground" data-testid="text-engine-info">{s.engineInfo}</p>}
-      <p className="text-[11px] text-muted-foreground"><a className="underline" href={`https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${KEYO_VERSION}`} target="_blank" rel="noreferrer">Android development release</a>. Debug APK—not Play Store or phone-execution certified. Models download separately.</p>
+      <p className="text-[11px] text-muted-foreground">Models download separately and stay on this device.</p>
     </section>
   );
 }

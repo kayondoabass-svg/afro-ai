@@ -5,13 +5,13 @@ import {KEYO_VERSION} from '../packages/keyo-studio/src/version.mjs';
 const root=process.cwd();
 export const mobileSourcePermitted=name=>
   /^mobile\/(?:index\.html|package\.json|tsconfig\.json|vite\.config\.ts|capacitor\.config\.ts|README\.md)$/.test(name)||
-  /^mobile\/src\/(?:[a-zA-Z.-]+\.(?:tsx?|css)|components\/error-boundary\.tsx)$/.test(name)||
+  /^mobile\/src\/(?:[a-zA-Z.-]+\.(?:tsx?|css)|components\/(?:error-boundary|install-keyo-prompt)\.tsx)$/.test(name)||
   /^mobile\/public\/(?:manifest\.webmanifest|favicon\.png|apple-touch-icon\.png|icon-192\.png|logo\.png|robots\.txt)$/.test(name)||
   /^mobile\/android\/(?:gradlew(?:\.bat)?|[a-z.-]+\.gradle|gradle\.properties|gradle\/wrapper\/gradle-wrapper\.(?:jar|properties)|app\/(?:build\.gradle|proguard-rules\.pro|src\/main\/(?:AndroidManifest\.xml|java\/com\/keyostudio\/app\/MainActivity\.java|res\/[a-z0-9-]+\/[a-z0-9_.]+)))$/.test(name);
 export async function prepareMobileSource() {
   const source=path.join(root,'artifacts/keyo-mobile'),target=path.join(root,'packages/keyo-studio/mobile');
   await fs.mkdir(target,{recursive:true});
-  const files=['App.tsx','main.tsx','index.css','studio-types.ts','useKeyoStudio.ts','engine.worker.ts','storage.worker.ts','local-history.ts','components/error-boundary.tsx'];
+  const files=['App.tsx','main.tsx','index.css','studio-types.ts','useKeyoStudio.ts','engine.worker.ts','storage.worker.ts','local-history.ts','components/error-boundary.tsx','components/install-keyo-prompt.tsx'];
   for(const relative of files) {
     const destination=path.join(target,'src',relative);await fs.mkdir(path.dirname(destination),{recursive:true});
     const text=(await fs.readFile(path.join(source,'src',relative),'utf8')).replaceAll('../../../packages/keyo-studio/src/','../../src/');

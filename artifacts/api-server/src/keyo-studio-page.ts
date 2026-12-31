@@ -163,6 +163,7 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
     .footer a { text-decoration:none; }.footer a:hover { text-decoration:underline; }
     .get { margin-top:30px; display:grid; gap:22px; justify-items:start; }
     .get-option > .button { min-height:56px; padding:0 26px; font-size:15px; }
+    .platform-table .get-buttons { margin-bottom:8px; }
     .get-buttons { display:flex; flex-wrap:wrap; gap:12px; }
     button.button { cursor:pointer; font-family:var(--sans); }
     button.button[hidden] { display:none; }
@@ -312,11 +313,11 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
           <table class="platform-table" aria-label="Desktop and mobile platform availability">
             <thead><tr><th scope="col">Platform</th><th scope="col">Download and instructions</th><th scope="col">Verification status</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Windows x64</th><td>Installer or portable ZIP (${KEYO_VERSION}). <a href="#install-windows">Windows instructions</a>.</td><td>Tested in CI: installs, opens, loads a tiny test model and uninstalls. Unsigned.</td></tr>
-              <tr><th scope="row">Linux x64 desktop</th><td>AppImage or tar.gz (${KEYO_VERSION}). <a href="#install-linux">Linux instructions</a>. Requires a graphical desktop—not ARM or a headless VPS.</td><td>Tested in CI: opens and loads a tiny test model. Built on Ubuntu 22.04 (glibc 2.33 or newer). Unsigned; not every distribution is tested.</td></tr>
-              <tr><th scope="row">macOS Apple Silicon / Intel</th><td>Disk image or ZIP (${KEYO_VERSION}) for arm64 and x64. <a href="#install-macos">Mac instructions</a>. No separate Node.js installation.</td><td>Tested in CI: opens and loads a tiny test model. Ad-hoc signed; not Developer ID signed or notarized.</td></tr>
-              <tr><th scope="row">Android</th><td><a href="https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${KEYO_SOURCE_VERSION}">Portable source ${KEYO_SOURCE_VERSION}</a></td><td>No Android APK is published for this release. Use the browser app above. Physical-device inference, battery and speed not certified. Models are separate downloads.</td></tr>
-              <tr><th scope="row">iOS iPhone / iPad</th><td>No native iOS application yet.</td><td>Desktop archives do not run on iOS. Browser runtime requires OPFS, Web Locks and sufficient local storage; Safari inference has not been certified.</td></tr>
+              <tr><th scope="row">Windows x64</th><td><div class="get-buttons"><a class="button" href="${asset("win32-x64-setup.exe")}">Download for Windows <span class="arrow" aria-hidden="true">↓</span></a></div><a href="#install-windows">Windows instructions</a></td><td>Tested in CI: installs, opens, loads a tiny test model and uninstalls. Unsigned.</td></tr>
+              <tr><th scope="row">Linux x64 desktop</th><td><div class="get-buttons"><a class="button" href="${asset("linux-x64.AppImage")}">Download for Linux <span class="arrow" aria-hidden="true">↓</span></a></div><a href="#install-linux">Linux instructions</a>. <span>Requires a graphical desktop—not ARM or a headless VPS.</span></td><td>Tested in CI: opens and loads a tiny test model. Built on Ubuntu 22.04 (glibc 2.33 or newer). Unsigned; not every distribution is tested.</td></tr>
+              <tr><th scope="row">macOS Apple Silicon / Intel</th><td><div class="get-buttons"><a class="button" href="${asset("darwin-arm64.dmg")}">Download for Mac — Apple Silicon <span class="arrow" aria-hidden="true">↓</span></a><a class="button secondary" href="${asset("darwin-x64.dmg")}">Download for Mac — Intel <span class="arrow" aria-hidden="true">↓</span></a></div><a href="#install-macos">Mac instructions</a></td><td>Tested in CI: opens and loads a tiny test model. Ad-hoc signed; not Developer ID signed or notarized.</td></tr>
+              <tr><th scope="row">Android</th><td><div class="get-buttons"><a class="button" href="/keyo-studio/portable/">Open KEYO in your browser <span class="arrow" aria-hidden="true">→</span></a></div></td><td>No Android APK is published for this release. Use the browser app above. Physical-device inference, battery and speed not certified. Models are separate downloads.</td></tr>
+              <tr><th scope="row">iOS iPhone / iPad</th><td><div class="get-buttons"><a class="button" href="/keyo-studio/portable/">Open KEYO in your browser <span class="arrow" aria-hidden="true">→</span></a></div><span>No native iOS application yet.</span></td><td>Desktop archives do not run on iOS. Browser runtime requires OPFS, Web Locks and sufficient local storage; Safari inference has not been certified.</td></tr>
             </tbody>
           </table>
         </div>

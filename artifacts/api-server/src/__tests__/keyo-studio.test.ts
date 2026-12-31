@@ -55,7 +55,9 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain("choose Open Anyway for KEYO Studio");
     expect(html).toContain("No native iOS application yet.");
     expect(html).toContain(`/keyo-studio/portable/`);
-    expect(html).toContain(`Portable source ${KEYO_VERSION}`);
+    const table = new JSDOM(html).window.document.querySelector("#platforms table")!;
+    expect(table.querySelectorAll('a.button[href="/keyo-studio/portable/"]')).toHaveLength(2);
+    expect(table.querySelectorAll('a.button[data-public-destination*="/releases/download/"]')).toHaveLength(4);
     expect(html).toContain(`KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
     expect(html).toContain("Not a certified Mac release.");
     expect(html).toContain('rel="canonical" href="https://afroaigroup.com/keyo-studio"');
