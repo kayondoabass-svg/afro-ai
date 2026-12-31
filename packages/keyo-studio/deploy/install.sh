@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # KEYO Studio headless installer for a Linux x64 or arm64 server with systemd.
+#   curl -fsSL https://raw.githubusercontent.com/kayondoabass-svg/keyo-studio/main/deploy/install.sh | sudo bash -s -- --accept-license apache-2.0
 #   sudo bash install.sh --accept-license apache-2.0 [--context 512|1024|2048] [--source DIR]
 set -euo pipefail
 
@@ -50,24 +51,34 @@ fi
 NODE="$PREFIX/node/bin/node"
 
 if [ -z "$SOURCE" ]; then
-  VERSION="${KEYO_VERSION:-$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=1" | "$NODE" -p 'JSON.parse(require("fs").readFileSync(0))[0].tag_name.slice(1)')}"
-  [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] || die "unexpected version"
-  FILE="afro-ai-keyo-studio-$VERSION.tgz"
-  BASE="https://github.com/$REPO/releases/download/v$VERSION"
-  curl -fsSL "$BASE/$FILE" -o "$WORK/$FILE"
-  curl -fsSL "$BASE/KEYO-Studio-$VERSION-SHA256SUMS.txt" -o "$WORK/sums"
-  (cd "$WORK" && grep "  $FILE$" sums | sha256sum -c -)
-  mkdir "$WORK/src" && tar -xzf "$WORK/$FILE" -C "$WORK/src" --strip-components=1
+  # Install the reviewed public main source: the last tagged desktop alpha may
+  # predate the VPS feature. Pin the archive to a GitHub commit SHA for this run.
+  COMMIT="$(curl -fsSL "https://api.github.com/repos/$REPO/commits/main" | "$NODE" -p 'JSON.parse(require("fs").readFileSync(0)).sha')"
+  [[ "$COMMIT" =~ ^[a-f0-9]{40}$ ]] || die "could not verify the public main commit"
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$COMMIT" -o "$WORK/keyo-main.tar.gz"
+  mkdir "$WORK/src" && tar -xzf "$WORK/keyo-main.tar.gz" -C "$WORK/src" --strip-components=1
+  echo "Installing KEYO source from public commit $COMMIT."
   SOURCE="$WORK/src"
 fi
 [ -f "$SOURCE/src/keyofile.mjs" ] || die "this release has no server support; choose a newer KEYO_VERSION"
 
+if [ -e /usr/local/bin/keyo ] && ! grep -q "Runs KEYO as the service account" /usr/local/bin/keyo; then
+  die "/usr/local/bin/keyo already exists and is not managed by this installer; move it aside first."
+fi
+if [ -e /etc/systemd/system/keyo.service ] && ! grep -q "Description=KEYO Studio local model server" /etc/systemd/system/keyo.service; then
+  die "keyo.service already exists and is not managed by this installer; move it aside first."
+fi
 rm -rf "$PREFIX/app"
 mkdir -p "$PREFIX/app/native"
 cp -R "$SOURCE/bin" "$SOURCE/src" "$SOURCE/package.json" "$PREFIX/app/"
 cp "$SOURCE/native/build.mjs" "$SOURCE/native/kernels.cc" "$PREFIX/app/native/"
+KERNEL=javascript
 if command -v g++ >/dev/null; then
-  (cd "$PREFIX/app" && "$NODE" native/build.mjs) || echo "Native kernel build failed; the slower JavaScript engine will be used."
+  if (cd "$PREFIX/app" && "$NODE" native/build.mjs); then
+    KERNEL=native
+  else
+    echo "Native kernel build failed; the JavaScript engine will be used."
+  fi
 else
   echo "No g++ found; the slower JavaScript engine will be used."
 fi
@@ -101,6 +112,7 @@ User=keyo
 Group=keyo
 Environment=HOME=$DATA
 EnvironmentFile=$ENV_FILE
+Environment=KEYO_CPU_KERNEL=$KERNEL
 ExecStart=$NODE $PREFIX/app/bin/keyo.mjs serve $MODEL --port 4317 --context $CONTEXT
 Restart=on-failure
 RestartSec=5

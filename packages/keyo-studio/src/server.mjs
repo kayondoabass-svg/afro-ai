@@ -39,6 +39,12 @@ function parseToolCalls(text) {
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+function onlyShowFields(body, modelNames) {
+  const keys = Object.keys(body);
+  if (keys.some(key => !['name', 'model'].includes(key))) throw new Error('Unsupported /api/show field.');
+  const model = body.model ?? body.name;
+  if (typeof model !== 'string' || !modelNames.has(model)) throw new Error('Requested model is not loaded.');
+}
 
 // Token authentication is always required. The Host check additionally stops DNS
 // rebinding: only loopback names and hosts the operator listed are accepted.
@@ -56,6 +62,8 @@ function normalizeMessages(messages) {
   if (!Array.isArray(messages)) return messages;
   return messages.map(message => {
     if (!message || typeof message !== 'object') return message;
+    if (Object.keys(message).some(key => !['role', 'content'].includes(key)))
+      throw new Error('Chat messages support role and text content only; image and provider-specific fields are not supported.');
     const content = Array.isArray(message.content) && message.content.length &&
       message.content.every(part => part?.type === 'text' && typeof part.text === 'string')
       ? message.content.map(part => part.text).join('') : message.content;
@@ -128,13 +136,11 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
     if (req.method === 'GET' && req.url === '/api/tags') {
       json(res, 200, {models:[{name:modelName,model:modelName,size:info.checkpointBytes,details}]}); return;
     }
-    if (req.method === 'POST' && req.url === '/api/show') {
-      req.resume(); json(res, 200, {details, ...(system ? {system} : {}), model_info:{'general.architecture':info.architecture, 'general.context_length':info.context_limit}}); return;
-    }
     const ollama = ['/api/chat', '/api/generate'].includes(req.url) ? req.url : null;
     let chat = req.url === '/v1/chat/completions' || ollama === '/api/chat';
     const embed = req.url === '/v1/embeddings';
-    if (req.method !== 'POST' || (!chat && !embed && !ollama && req.url !== '/v1/completions')) {
+    const show = req.url === '/api/show';
+    if (req.method !== 'POST' || (!chat && !embed && !ollama && !show && req.url !== '/v1/completions')) {
       json(res, 404, errorJson('Unknown endpoint.', 'NOT_FOUND')); return;
     }
     if (crashed) { json(res, 503, errorJson('Model worker unavailable; restart the runner.', 'UNAVAILABLE')); return; }
@@ -144,7 +150,7 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
     if (!ollama && !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
       json(res, 415, errorJson('Content-Type application/json required.', 'CONTENT_TYPE')); return;
     }
-    let body;
+    let body, streamUsage = false;
     try {
       const chunks = []; let size = 0;
       for await (const chunk of req) {
@@ -155,6 +161,11 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
       body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid JSON object.');
 
+      if (show) {
+        onlyShowFields(body, modelNames);
+        json(res, 200, {details, ...(system ? {system} : {}), model_info:{'general.architecture':info.architecture, 'general.context_length':info.context_limit}});
+        return;
+      }
       if (ollama) {
         const request = body;
         body = fromOllama(ollama, request, info.context_limit);
@@ -179,10 +190,29 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
           body.messages = normalizeMessages(body.messages);
           if (system && Array.isArray(body.messages) && body.messages[0]?.role !== 'system')
             body.messages = [{role:'system',content:system}, ...body.messages];
-          if (body.max_completion_tokens !== undefined) { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
+          if (body.max_completion_tokens !== undefined) {
+            if (body.max_tokens !== undefined) throw new Error('Use max_tokens or max_completion_tokens, not both.');
+            body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens;
+          }
           if (body.n !== undefined && body.n !== 1) throw new Error('Only n=1 is supported.');
-          delete body.n; delete body.user; delete body.stream_options;
+          if (body.tool_choice !== undefined && !['auto', 'none'].includes(body.tool_choice))
+            throw new Error('Only tool_choice auto or none is supported.');
+          if (body.tool_choice === 'none') body.tools = undefined;
+          delete body.n;
         }
+        if (body.user !== undefined && (typeof body.user !== 'string' || body.user.length > 256))
+          throw new Error('user must be a string of at most 256 characters.');
+        if (body.stream_options !== undefined) {
+          const streamOptions = body.stream_options;
+          if (!streamOptions || typeof streamOptions !== 'object' || Array.isArray(streamOptions) ||
+              Object.keys(streamOptions).some(key => key !== 'include_usage') ||
+              (streamOptions.include_usage !== undefined && typeof streamOptions.include_usage !== 'boolean'))
+            throw new Error('stream_options supports only a boolean include_usage field.');
+          if (streamOptions.include_usage && body.stream !== true)
+            throw new Error('stream_options.include_usage requires stream=true.');
+          streamUsage = streamOptions.include_usage === true;
+        }
+        delete body.user; delete body.stream_options;
         const {context: _context, ...defaults} = parameters;
         for (const [key, value] of Object.entries(defaults)) body[key] ??= value;
         const fields = new Set([
@@ -245,7 +275,8 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
             seed: body.seed ?? 1,
           },
         };
-    const job = { id, res, cancel, ollama, text: '', chat, embed, stream: body.stream === true, hasTools: Array.isArray(body.tools) && body.tools.length > 0, created, aborted: false, workerPayload };
+    const job = { id, res, cancel, ollama, text: '', chat, embed, stream: body.stream === true, streamUsage,
+      hasTools: Array.isArray(body.tools) && body.tools.length > 0, created, aborted: false, workerPayload };
     res.on('close', () => {
       job.aborted = true;
       if (active?.id === id) Atomics.store(new Int32Array(cancel), 0, 1);
@@ -280,7 +311,7 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
     const base = {id:job.id,created:job.created,model:modelName};
     if (event.type === 'embed-done') {
       if (!job.res.destroyed) {
-        json(job.res, 200, { object: 'list', data: event.data, model: info.id, usage: event.usage });
+        json(job.res, 200, { object: 'list', data: event.data, model: modelName, usage: event.usage });
       }
       active = null;
       dispatchNext();
@@ -299,7 +330,8 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
           else json(job.res, 200, ollamaChunk(job, modelName, job.text, final));
         } else if (job.stream) {
           sendEvent(job, {...base,object:job.chat ? 'chat.completion.chunk' : 'text_completion',
-            choices:[{index:0,...(job.chat ? {delta:{}} : {text:''}),finish_reason:finishReason}],usage:event.usage});
+            choices:[{index:0,...(job.chat ? {delta:{}} : {text:''}),finish_reason:finishReason}],
+            ...(job.streamUsage ? {usage:event.usage} : {})});
           sendEvent(job, '[DONE]'); job.res.end();
         } else {
           const message = toolCalls.length

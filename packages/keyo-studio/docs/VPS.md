@@ -9,13 +9,16 @@ CPU. This is an alpha: try it on a test server first.
 ## Install with one command
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/kayondoabass-svg/keyo-studio/main/deploy/install.sh
-sudo bash install.sh --accept-license apache-2.0
+curl -fsSL https://raw.githubusercontent.com/kayondoabass-svg/keyo-studio/main/deploy/install.sh \
+  | sudo bash -s -- --accept-license apache-2.0
 ```
 
-Read the script first. It installs a private Node.js (checksum verified), KEYO,
-the starter model and a `keyo` systemd service that runs without root. Run it
-again to update. To remove: `sudo systemctl disable --now keyo`, then delete
+This downloads the current public `main` source over HTTPS and prints the pinned
+commit SHA. For a higher-assurance install, download and inspect the script and
+source archive first. The script installs a private Node.js (checksum verified),
+KEYO, the starter model and a `keyo` systemd service that runs without root. Run
+it again to update the app. It refuses to replace an unrelated `keyo` command or
+systemd service. To remove: `sudo systemctl disable --now keyo`, then delete
 `/etc/systemd/system/keyo.service`, `/usr/local/bin/keyo`, `/opt/keyo-studio`,
 `/var/lib/keyo-studio` and `/etc/keyo-studio.env`.
 

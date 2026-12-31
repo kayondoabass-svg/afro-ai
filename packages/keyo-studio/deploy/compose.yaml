@@ -16,6 +16,7 @@ services:
     environment:
       KEYO_API_TOKEN: ${KEYO_API_TOKEN:?Set KEYO_API_TOKEN, for example with openssl rand -hex 32}
       KEYO_ALLOWED_HOSTS: ${KEYO_ALLOWED_HOSTS:-}
+      KEYO_CPU_KERNEL: native
     ports:
       # Reachable from this server only. Use an SSH tunnel or a TLS proxy for remote access.
       - "127.0.0.1:4317:4317"

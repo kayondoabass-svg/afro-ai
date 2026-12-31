@@ -31,7 +31,7 @@ Server guide (VPS and Docker): docs/VPS.md
 Folder: config.json + tokenizer.json + a single checkpoint (4 GiB) or indexed shards (32 GiB), or a .gguf file.
 Weights above 256 MiB use bounded-memory disk-backed or mmap CPU loading.
 Architectures: GPT-Neo, Qwen2, Llama (safetensors and quantized GGUF). Unsupported variants fail explicitly.
-Not yet: MoE (Phase 4), GPUs (Phase 6), Tauri desktop installers, training.
+Not yet: training or complete OpenAI/Ollama API compatibility.
 `;
 
 async function apiToken() {

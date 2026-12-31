@@ -12,6 +12,7 @@ FROM node:22-bookworm-slim
 COPY --from=build /opt/keyo /opt/keyo
 RUN mkdir /data && chown node:node /data
 ENV HOME=/data
+ENV KEYO_CPU_KERNEL=native
 USER node
 EXPOSE 4317
 ENTRYPOINT ["node", "/opt/keyo/bin/keyo.mjs"]
