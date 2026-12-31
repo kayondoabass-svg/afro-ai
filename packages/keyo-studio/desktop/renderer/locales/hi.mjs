@@ -141,6 +141,7 @@ export const hi = {
   "native.acceptDownload": "लाइसेंस स्वीकार करें और डाउनलोड करें",
   "native.downloadTitle": "सार्वजनिक मॉडल डाउनलोड करें",
   "native.downloadMessage": "{name} डाउनलोड करें?",
+  "native.shareCount": "गुमनाम डाउनलोड गिनती साझा करें (केवल मॉडल और ऑपरेटिंग सिस्टम)",
   "native.downloadDetail": "लाइसेंस: {license}. स्रोत: {source}\nडाउनलोड: {size} GiB.\nयह स्पष्ट रूप से Hugging Face से संपर्क करता है और इंटरनेट बैंडविड्थ का उपयोग करता है। आपके प्रॉम्प्ट और बातचीत अपलोड नहीं किए जाते हैं। डाउनलोड के बाद इन्फरेंस ऑफलाइन रहता है।\n{description}",
   "native.deleteTitle": "डाउनलोड किया गया मॉडल हटाएं",
   "native.deleteMessage": "क्या इस प्रबंधित मॉडल और किसी भी आंशिक डाउनलोड को हटाना चाहते हैं?",

@@ -141,6 +141,7 @@ export const zh = {
   "native.acceptDownload": "接受许可协议并下载",
   "native.downloadTitle": "下载公共模型",
   "native.downloadMessage": "下载 {name}？",
+  "native.shareCount": "分享匿名下载计数（仅模型和操作系统）",
   "native.downloadDetail": "许可证: {license}。来源: {source}\n下载大小: {size} GiB。\n此操作会直接连接 Hugging Face 并占用网络带宽。您的提示词和对话内容不会被上传。下载后推理过程保持离线。\n{description}",
   "native.deleteTitle": "删除已下载模型",
   "native.deleteMessage": "删除此托管模型及任何未完成的下载？",

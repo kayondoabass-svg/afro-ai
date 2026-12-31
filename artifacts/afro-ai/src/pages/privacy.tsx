@@ -43,6 +43,9 @@ export default function PrivacyPage() {
             <li><strong>Uploaded Content:</strong> Files, images, and other media you upload to the platform for use in your projects.</li>
           </ul>
 
+          <h3>KEYO Studio download counts (optional)</h3>
+          <p>Only if you turn it on, KEYO Studio sends us the public model's ID, the channel (web, desktop or command line) and your operating system after a model download, plus your country if you choose that too. We store these as totals, with no account, device ID or IP address attached. Like any web request, it passes through our servers and network provider, which may log the connection. Imported files, file paths, filenames and prompts are never sent.</p>
+
           <h2>2. How We Use Your Information</h2>
           <p>We use your information to:</p>
           <ul>

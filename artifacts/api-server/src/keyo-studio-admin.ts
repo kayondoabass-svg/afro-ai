@@ -4,6 +4,10 @@ import type { KeyoAdminStore } from "./keyo-studio-admin-store";
 import { KEYO_PUBLIC_LINKS } from "../scripts/keyo-release-assets";
 import { getKeyoDownloadAnalytics } from "./keyo-download-analytics";
 import type { KeyoDownloadAnalytics } from "../shared/keyo-downloads";
+import { getKeyoOps } from "./keyo-ops";
+import type { KeyoOps } from "../shared/keyo-ops";
+import { keyoModelStore } from "./keyo-model-downloads";
+import type { KeyoModelBreakdown } from "../shared/keyo-model-downloads";
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const BASE = "/api/keyo-studio/admin";
@@ -15,6 +19,9 @@ export function registerKeyoStudioAdmin(app: Express, options: {
   getRelease: () => Promise<unknown>;
   allowedOrigins?: readonly string[];
   getDownloads?: () => Promise<KeyoDownloadAnalytics>;
+  getOps?: () => Promise<KeyoOps>;
+  getModels?: () => Promise<KeyoModelBreakdown>;
+  sendInvite?: (email: string) => Promise<{ status: string }>;
 }) {
   const { store, authenticate, getRelease } = options;
   const founderEmail = options.founderEmail.trim().toLowerCase();
@@ -46,6 +53,20 @@ export function registerKeyoStudioAdmin(app: Express, options: {
   app.get(`${BASE}/downloads`, authenticate, guard(), handle(async (_req,res)=>{
     res.json(await (options.getDownloads || getKeyoDownloadAnalytics)());
   }));
+  app.get(`${BASE}/ops`, authenticate, guard(), handle(async (_req,res)=>{
+    res.json(await (options.getOps || getKeyoOps)());
+  }));
+  app.get(`${BASE}/models`, authenticate, guard(), handle(async (_req,res)=>{
+    res.json(await (options.getModels || keyoModelStore.summary)());
+  }));
+  // "accepted" means the mail provider took the message, not that it arrived.
+  const emailInvite = async (email: string): Promise<string | null> => {
+    if (!options.sendInvite || !(await store.claimEmail(email))) return null;
+    let status = "uncertain";
+    try { status = (await options.sendInvite(email)).status; } catch { /* outcome unknown */ }
+    await store.setEmailStatus(email, status);
+    return status;
+  };
   app.get(BASE, authenticate, guard(), handle(async (req, res) => {
     const isFounder = identity(req).email === founderEmail;
     const [invites, activeViewersCount, release] = await Promise.all([
@@ -60,7 +81,15 @@ export function registerKeyoStudioAdmin(app: Express, options: {
     if (!parsed.success) return void res.status(400).json({ message: "Enter a valid email address." });
     if (parsed.data === founderEmail) return void res.status(400).json({ message: "The founder already has access." });
     await store.grant(parsed.data, identity(req).userId);
-    res.status(201).json({ message: "Viewer access granted. The user must sign in with this email." });
+    const emailStatus = await emailInvite(parsed.data);
+    res.status(201).json({ message: "Viewer access granted. The user must sign in with this email.", emailStatus });
+  }));
+  app.post(`${BASE}/invites/:email/resend`, authenticate, guard(true), handle(async (req, res) => {
+    const parsed = emailSchema.safeParse(req.params.email);
+    if (!parsed.success || !(await store.hasInvite(parsed.data))) return void res.status(404).json({ message: "That invitation no longer exists." });
+    const emailStatus = await emailInvite(parsed.data);
+    if (!emailStatus) return void res.status(429).json({ message: "Wait a minute before sending this invitation again." });
+    res.json({ emailStatus });
   }));
   app.delete(`${BASE}/invites/:email`, authenticate, guard(true), handle(async (req, res) => {
     const parsed = emailSchema.safeParse(req.params.email);

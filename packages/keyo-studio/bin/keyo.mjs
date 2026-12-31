@@ -7,6 +7,7 @@ import { KeyoEngine } from '../src/engine.mjs';
 import { startServer } from '../src/server.mjs';
 import { KEYO_VERSION } from '../src/version.mjs';
 import { ModelLibrary } from '../src/model-library.mjs';
+import { shareDownloadCount } from '../src/share-count.mjs';
 import { ForkStore, parseKeyofile, contextPreset } from '../src/keyofile.mjs';
 
 const help = `KEYO Studio LLM/SLM Runner — ${KEYO_VERSION}
@@ -26,6 +27,7 @@ keyo delete-fork NAME --confirm
 
 MODEL is a model folder, a .gguf file, a downloaded model ID or a fork name.
 serve --accept-license downloads a missing catalogue model first.
+Download counts are not shared unless KEYO_SHARE_COUNTS=1 (add KEYO_SHARE_COUNTRY=1 for country).
 Server guide (VPS and Docker): docs/VPS.md
 
 Folder: config.json + tokenizer.json + a single checkpoint (4 GiB) or indexed shards (32 GiB), or a .gguf file.
@@ -52,6 +54,11 @@ async function apiToken() {
 const home = path.join(os.homedir(),'.keyo-studio');
 const library = () => new ModelLibrary(path.join(home,'models'));
 const forks = new ForkStore(path.join(home,'forks'));
+// Off unless the person sets it.
+const shareCount = modelId => process.env.KEYO_SHARE_COUNTS === '1'
+  ? shareDownloadCount(modelId, {channel:'cli', platform:process.platform, shareCountry:process.env.KEYO_SHARE_COUNTRY === '1'})
+  : undefined;
+
 const exists = async file => { try { await stat(file); return true; } catch { return false; } };
 
 // Turns a path, fork name or catalogue ID into a folder plus its fork settings.
@@ -69,6 +76,7 @@ async function resolveModel(reference, {acceptLicense = false} = {}) {
     await models.download(target,{acceptLicense:true,onProgress:p=>{
       if (p.total && Date.now()-last>10000) { last=Date.now(); console.log(p.phase,`${Math.round(100*(p.received??0)/p.total)}%`); }
     }});
+    await shareCount(target);
   }
   return {directory, ...settings};
 }
@@ -90,6 +98,7 @@ try {
         if(p.phase!=='downloading'||Date.now()-last>2000){last=Date.now();console.log(p.phase,p.file??'',`${Math.round(100*(p.received??0)/p.total)}%`);}
       }});
       console.log('Verified model ready:',downloaded);
+      await shareCount(directory);
     }else{
       if(args.length!==1||args[0]!=='--confirm')throw new Error('Use --confirm to delete this managed model and its partial files. Conversations are not deleted.');
       await models.remove(directory,{confirmed:true});console.log('Managed model files removed; conversations retained.');

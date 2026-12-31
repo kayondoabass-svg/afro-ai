@@ -3,6 +3,8 @@ import type {Conversation,StudioState} from './studio-types';
 import {readHistory,saveHistory} from './local-history';
 // @ts-ignore KEYO pure JS catalogue shared with portable engine.
 import {PORTABLE_CATALOG} from '../../../packages/keyo-studio/src/portable-catalog.mjs';
+import {shareDownloadCount} from './share-count';
+import type {ShareChoice} from './studio-types';
 
 type WorkerEvent={id:string;type:string;text?:string;error?:string;message?:string;info?:{architecture:string};installed?:string[];progress?:StudioState['progress']};
 export function useKeyoStudio():StudioState {
@@ -16,6 +18,7 @@ export function useKeyoStudio():StudioState {
   const [theme,setThemeState]=useState<StudioState['theme']>(()=>(localStorage.getItem('keyo-theme') as StudioState['theme'])||'system');
   const supported=!!navigator.storage?.getDirectory&&!!navigator.locks&&typeof Worker!=='undefined';
   const worker=useRef<Worker|null>(null),storageWorker=useRef<Worker|null>(null),epoch=useRef(0);
+  const pendingShare=useRef<{modelId:string;shareCountry:boolean}|null>(null);
   const request=useRef(''),storageRequest=useRef(''),chatRequest=useRef<{chat:string;message:string}|null>(null);
   const state=useRef({conversations,activeId,selectedModel,engine,options});
   state.current={conversations,activeId,selectedModel,engine,options};
@@ -55,8 +58,9 @@ export function useKeyoStudio():StudioState {
         if(data.id!==storageRequest.current)return;
         if(data.type==='progress'){setProgress(data.progress??null);return;}
         storageRequest.current='';setProgress(null);
+        const share=pendingShare.current;pendingShare.current=null;
         if(data.type==='error')setError(data.error??'Storage failed.');
-        else {setInstalled(data.installed??[]);setNotice('Local model library refreshed.');}
+        else {if(share)shareDownloadCount(share.modelId,share.shareCountry);setInstalled(data.installed??[]);setNotice('Local model library refreshed.');}
         void navigator.storage.estimate().then(e=>setStorage(s=>({...s,usage:e.usage??0,quota:e.quota??0})));
       };
       w.onerror=()=>{storageRequest.current='';setProgress(null);setError('Model storage worker failed. Reload the app to restart it.');};
@@ -88,13 +92,15 @@ export function useKeyoStudio():StudioState {
     const chat={id:crypto.randomUUID(),title:'New conversation',modelId:state.current.selectedModel,messages:[],updatedAt:Date.now()};
     updateChats(old=>[chat,...old]);setActiveId(chat.id);
   };
-  const storageAction=async(type:string,id:string,accepted?:boolean,files?:File[])=>{
+  const storageAction=async(type:string,id:string,accepted?:boolean,files?:File[],share?:ShareChoice)=>{
     if(!supported){setError('Local model storage is not supported.');return;}
     if(storageRequest.current){setError('Pause or finish the current storage operation first.');return;}
     if(type==='install'&&accepted!==true){setError('Accept the model licence first.');return;}
     if(state.current.engine!=='idle'&&state.current.engine!=='error')stop();
     setError('');const rid=crypto.randomUUID();storageRequest.current=rid;
     if(type==='install')setProgress({modelId:id,bytes:0,total:PORTABLE_CATALOG.find((m:{id:string})=>m.id===id)?.bytes??0,phase:'Checking storage'});
+    // Only a fresh catalogue download can be counted, never an import.
+    pendingShare.current=type==='install'&&!files&&share?.count?{modelId:id,shareCountry:share.country}:null;
     storageWorker.current?.postMessage({id:rid,type,payload:{modelId:id,accepted,files}});
   };
   const send=async(text:string)=>{
@@ -117,7 +123,7 @@ export function useKeyoStudio():StudioState {
     renameChat:(id,title)=>{if(title.trim())updateChats(old=>old.map(c=>c.id===id?{...c,title:title.trim().slice(0,100)}:c));},
     deleteChat:id=>{if(chatRequest.current?.chat===id)stop();updateChats(old=>old.filter(c=>c.id!==id));if(activeId===id)setActiveId('');},
     selectModel:id=>{if(selectedModel!==id&&engine!=='idle')stop();setSelectedModel(id);},
-    downloadModel:(id,accepted)=>storageAction('install',id,accepted),importModel:(id,files,accepted)=>storageAction('install',id,accepted,files),
+    downloadModel:(id,accepted,share)=>storageAction('install',id,accepted,undefined,share),importModel:(id,files,accepted)=>storageAction('install',id,accepted,files),
     pauseDownload:()=>storageWorker.current?.postMessage({type:'pause'}),deleteModel:id=>storageAction('delete',id),
     loadModel,unloadModel:stop,send,stop,refresh,
     requestPersistence:async()=>{const persistent=await navigator.storage.persist();setStorage(s=>({...s,persistent}));setNotice(persistent?'Persistent local storage granted.':'Browser did not grant persistence. Keep a separate copy of model files.');},

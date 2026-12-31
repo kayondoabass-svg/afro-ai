@@ -141,6 +141,7 @@ export const lg = {
   "native.acceptDownload": "Kiriza endagaano okyusize ogaane",
   "native.downloadTitle": "Ggyako puloguramu y'olukale",
   "native.downloadMessage": "Ggyako {name}?",
+  "native.shareCount": "Gabana omuwendo gw'ebiwanuliddwa ogutalaga bikukwatako (modo n'enkola ya kompyuta byokka)",
   "native.downloadDetail": "Endagaano: {license}. Ensibuko: {source}\nOkwongerako: {size} GiB.\nKino kigendako buterevu eri Hugging Face era kikozesa intaneti. Ebigambo byo ne byonna by’oyogera tebibikibwa ku intaneti. Okwekenneenya kussigala nga tekuli ku intaneti oluvannyuma lw’okuggyako.\n{description}",
   "native.deleteTitle": "Ggyako model ekyusiddwa",
   "native.deleteMessage": "Ggyako model eno n'ebitundu byonna ebyaba bikyasigaddeko?",

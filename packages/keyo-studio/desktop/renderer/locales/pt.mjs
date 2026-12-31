@@ -141,6 +141,7 @@ export const pt = {
   "native.acceptDownload": "Aceitar a licença e descarregar",
   "native.downloadTitle": "Descarregar modelo público",
   "native.downloadMessage": "Descarregar {name}?",
+  "native.shareCount": "Partilhar uma contagem anónima da transferência (apenas modelo e sistema operativo)",
   "native.downloadDetail": "Licença: {license}. Fonte: {source}\nDownload: {size} GiB.\nIsto contacta explicitamente o Hugging Face e utiliza largura de banda de Internet. Os seus pedidos e conversas não são enviados. A inferência permanece offline após o download.\n{description}",
   "native.deleteTitle": "Apagar modelo descarregado",
   "native.deleteMessage": "Apagar este modelo gerido e quaisquer downloads parciais?",

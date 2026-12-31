@@ -7,12 +7,19 @@ import type { KeyoAdminStore } from "../keyo-studio-admin-store";
 
 const founder = "owner@example.test";
 const invites = new Map<string, string>();
+const emailed = new Map<string, string>();
+const sent: string[] = [];
 const presence = new Map<string, { email: string; expires: number }>();
 const store: KeyoAdminStore = {
   async hasInvite(email) { return invites.has(email); },
   async listInvites() { return [...invites].map(([email, createdAt]) => ({ email, createdAt })); },
   async grant(email) { invites.set(email, new Date().toISOString()); },
   async revoke(email) { invites.delete(email); },
+  async claimEmail(email) {
+    if (!invites.has(email) || emailed.has(email)) return false;
+    emailed.set(email, "sending"); return true;
+  },
+  async setEmailStatus(email, status) { emailed.set(email, status); },
   async touch(id, email) { presence.set(id, { email, expires: Date.now() + 90_000 }); },
   async leave(id) { presence.delete(id); },
   async activeCount() {
@@ -36,6 +43,8 @@ beforeAll(async () => {
       req.user = { claims: { sub: email, email, email_verified: req.get("x-test-unverified") !== "1" } };
       next();
     },
+    sendInvite: async email => { sent.push(email); return { status: "accepted" }; },
+    getOps: async () => ({ currentVersion: "test-ops" }) as any,
     getRelease: async () => ({ version: "test-alpha", downloadUrl: "/downloads/keyo-studio/test.tgz" }),
   });
   server = await new Promise<Server>(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
@@ -61,6 +70,19 @@ describe("Private KEYO founder dashboard", () => {
     expect(viewer.authorizedUsersCount).toBe(2);
     expect((await call("/invites", "viewer@example.test", "POST", { email: "third@example.test" })).status).toBe(403);
     expect((await call("/invites/viewer%40example.test", "viewer@example.test", "DELETE")).status).toBe(403);
+  });
+  it("emails an invitation once, limits resends to the founder and guards readiness checks", async () => {
+    expect(sent).toEqual(["viewer@example.test"]);
+    expect(emailed.get("viewer@example.test")).toBe("accepted");
+    const resend = "/invites/viewer%40example.test/resend";
+    expect((await call(resend, founder, "POST", {})).status).toBe(429);
+    expect((await call(resend, "viewer@example.test", "POST", {})).status).toBe(403);
+    expect((await call("/invites/nobody%40example.test/resend", founder, "POST", {})).status).toBe(404);
+    emailed.delete("viewer@example.test");
+    expect(await (await call(resend, founder, "POST", {})).json()).toEqual({ emailStatus: "accepted" });
+    expect(sent).toHaveLength(2);
+    expect((await call("/ops", "stranger@example.test")).status).toBe(403);
+    expect((await call("/ops", "viewer@example.test")).status).toBe(200);
   });
   it("rejects cross-origin changes", async () => {
     expect((await call("/invites", founder, "POST", { email: "bad@example.test" }, { origin: "https://attacker.test" })).status).toBe(403);

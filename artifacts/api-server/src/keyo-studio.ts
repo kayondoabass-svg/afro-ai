@@ -7,6 +7,8 @@ import { keyoStudioPage } from "./keyo-studio-page";
 import { preferredKeyoLanguage, validKeyoLanguage } from "./keyo-studio-i18n";
 import { KEYO_UPLOAD_FILENAME, KEYO_SPACE_UPLOAD_FILENAME } from "../scripts/keyo-upload-zip";
 import { KEYO_RELEASE_ASSETS, KEYO_RELEASE_BUNDLE } from "../scripts/keyo-release-assets";
+import { keyoDownloadStore } from "./keyo-download-store";
+import { registerKeyoModelDownloads } from "./keyo-model-downloads";
 import { observeKeyoTransfer, registerKeyoOutbound } from "./keyo-download-analytics";
 
 let pending: Promise<Awaited<ReturnType<typeof buildKeyoRelease>>> | undefined;
@@ -34,8 +36,9 @@ export async function release() {
   return pending;
 }
 
-export function registerKeyoStudio(app: Express) {
-  registerKeyoOutbound(app);
+export function registerKeyoStudio(app: Express, store = keyoDownloadStore) {
+  registerKeyoOutbound(app, store);
+  registerKeyoModelDownloads(app);
   app.get("/keyo-studio/portable",(req,res,next)=>{
     if(req.path.endsWith("/"))return next();
     res.redirect(302,"/keyo-studio/portable/");
@@ -63,6 +66,8 @@ export function registerKeyoStudio(app: Express) {
     const language = validKeyoLanguage(req.query.lang) ?? preferredKeyoLanguage(req.get("accept-language"));
     res.set("Cache-Control", "no-store").set("Content-Language", language).set("Vary", "Accept-Language")
       .type("html").send(keyoStudioPage(language));
+    // Page loads are their own measure: never a click or a download. Includes bots and repeats.
+    if (req.method === "GET") void store.record("page-view", "/keyo-studio").catch(() => undefined);
   });
   app.get("/api/keyo-studio/release", async (_req, res) => {
     try { res.set("Cache-Control", "no-store").json(await release()); }

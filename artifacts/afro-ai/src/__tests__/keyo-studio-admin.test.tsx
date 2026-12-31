@@ -51,6 +51,24 @@ describe("KEYO private dashboard UI", () => {
     fireEvent.click(button);
     await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/api/keyo-studio/admin/invites", { email: "new@example.test" }));
   });
+  it("shows release files, honest server status and resends invitations", async () => {
+    const base = request.getMockImplementation()!;
+    const release = (version: string, names: string[]) => ({ version, publishedAt: "2026-12-31T00:00:00Z", url: "https://example.test/r",
+      assets: names.map(name => ({ name, bytes: 100, sha256: "a".repeat(64), url: `https://example.test/${name}` })) });
+    request.mockImplementation(async (method, path, body) => path.endsWith("/ops") ? { ok: true, json: async () => ({
+      checkedAt: "2026-12-31T00:00:00Z", currentVersion: "9.0.0",
+      releases: { status: "available", current: release("9.0.0", ["KEYO-9.0.0-setup.exe"]), fallback: null, nextPublished: false },
+      ci: { status: "unavailable" }, mainVersion: { status: "unavailable" }, mcp: { status: "unavailable" }, dns: { status: "unavailable" },
+      server: { status: "not_configured", authEnforced: null, tokenAccepted: null, contextLimit: null },
+    }) } as Response : base(method, path, body));
+    view();
+    expect(await screen.findByRole("button", { name: "Copy SHA-256 for KEYO-9.0.0-setup.exe" })).toBeInTheDocument();
+    expect(screen.getByText("No server configured")).toBeInTheDocument();
+    expect(screen.queryByText("Passed")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("KEYO Studio Runner");
+    fireEvent.click(screen.getByRole("button", { name: "Resend invitation to viewer@example.test" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/api/keyo-studio/admin/invites/viewer%40example.test/resend", {}));
+  });
   it("shows no invite management to a viewer", async () => {
     state.founder = false; state.userId = "viewer-user";
     view();

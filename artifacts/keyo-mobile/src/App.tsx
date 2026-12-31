@@ -6,6 +6,7 @@ import {
 import { useKeyoStudio } from './useKeyoStudio';
 import { InstallKeyoPrompt } from './components/install-keyo-prompt';
 import type { ModelEntry, StudioState } from './studio-types';
+import { canShareCounts } from './share-count';
 
 function fmtBytes(n: number) {
   if (!n) return '0 B';
@@ -415,6 +416,8 @@ function RenameDialog({ id, title, s, onClose }: { id: string; title: string; s:
 
 function LicenseDialog({ dlg, s, onClose }: { dlg: { kind: 'download' | 'import'; model: ModelEntry }; s: StudioState; onClose: () => void }) {
   const [ok, setOk] = useState(false);
+  const [share, setShare] = useState(false);
+  const [country, setCountry] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const m = dlg.model;
   const imp = dlg.kind === 'import';
@@ -425,7 +428,7 @@ function LicenseDialog({ dlg, s, onClose }: { dlg: { kind: 'download' | 'import'
       <form onSubmit={(e) => {
         e.preventDefault();
         if (!ok || (imp && !files.length)) return;
-        void (imp ? s.importModel(m.id, files, true) : s.downloadModel(m.id, true));
+        void (imp ? s.importModel(m.id, files, true) : s.downloadModel(m.id, true, { count: share, country: share && country }));
         onClose();
       }}>
         {imp && (
@@ -442,6 +445,21 @@ function LicenseDialog({ dlg, s, onClose }: { dlg: { kind: 'download' | 'import'
             <span>I have read and accept the {m.license} license for {m.name}.</span>
           </label>
         </div>
+        {!imp && canShareCounts() && (
+          <fieldset className="mt-3 text-sm">
+            <legend className="k-eyebrow mb-1">Optional</legend>
+            <label className="flex min-h-11 items-start gap-2">
+              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-1 accent-[#243c31]" data-testid="checkbox-share-count" />
+              <span>Share an anonymous count of this download: model, "web" and your operating system. No files, names or chats.</span>
+            </label>
+            {share && (
+              <label className="flex min-h-11 items-start gap-2">
+                <input type="checkbox" checked={country} onChange={(e) => setCountry(e.target.checked)} className="mt-1 accent-[#243c31]" data-testid="checkbox-share-country" />
+                <span>Also count my country (not my city or address).</span>
+              </label>
+            )}
+          </fieldset>
+        )}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="k-btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="k-btn k-btn-primary" disabled={!ok || (imp && !files.length)} data-testid="button-confirm-license">

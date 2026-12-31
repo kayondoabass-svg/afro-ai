@@ -1,7 +1,8 @@
 import { pool } from "./db";
 export interface KeyoDownloadStore {
-  record(source: "platform" | "github-link" | "hugging-face-link", artifact: string): Promise<void>;
-  summary(): Promise<{ startedAt: string; rows: { source: string; artifact: string; count: number }[] }>;
+  record(source: "platform" | "github-link" | "hugging-face-link" | "page-view", artifact: string): Promise<void>;
+  summary(): Promise<{ startedAt: string; rows: { source: string; artifact: string; count: number }[];
+    trend?: { source: string; firstDay: string; last7: number; previous7: number; last30: number; previous30: number }[] }>;
 }
 let ready: Promise<void> | undefined;
 function ensure() {
@@ -26,11 +27,17 @@ export const keyoDownloadStore: KeyoDownloadStore = {
   },
   async summary() {
     await ensure();
-    const [tracking,counts]=await Promise.all([
+    const window=(from:number,to:number)=>`COALESCE(SUM(count) FILTER (WHERE day > today-${from} AND day <= today-${to}),0)::int`;
+    const [tracking,counts,trend]=await Promise.all([
       pool.query("SELECT started_at FROM keyo_download_tracking WHERE id=true"),
       pool.query("SELECT source,artifact,SUM(count)::text AS count FROM keyo_download_counts GROUP BY source,artifact ORDER BY artifact"),
+      pool.query(`SELECT source, MIN(day)::text AS "firstDay", ${window(7,0)} AS last7, ${window(14,7)} AS previous7,
+        ${window(30,0)} AS last30, ${window(60,30)} AS previous30
+        FROM keyo_download_counts, (SELECT (now() AT TIME ZONE 'UTC')::date AS today) t
+        WHERE artifact <> '(project page)' GROUP BY source`),
     ]);
     return {startedAt:new Date(tracking.rows[0].started_at).toISOString(),
+      trend:trend.rows,
       rows:counts.rows.map(row=>({...row,count:Number(row.count)}))};
   },
 };

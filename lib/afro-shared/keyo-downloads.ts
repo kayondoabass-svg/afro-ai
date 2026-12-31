@@ -25,6 +25,8 @@ export interface KeyoDownloadAnalytics {
     status: "available" | "not_published" | "unavailable"; total: number | null;
     checkedAt: string | null; note: string;
   };
+  trends?: { source: "platform" | "github-link" | "hugging-face-link" | "page-view"; kind: "downloads" | "clicks" | "views";
+    trackingSince: string | null; last7: number | null; previous7: number | null; last30: number | null; previous30: number | null }[] | null;
   outboundClicks: { github: number | null; huggingFace: number | null };
   note: string;
 }

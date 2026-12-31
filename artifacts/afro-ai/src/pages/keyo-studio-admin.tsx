@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { KeyoDownloadAnalytics } from "@shared/keyo-downloads";
+import type { KeyoOps } from "@shared/keyo-ops";
+import { DownloadTrends, InvitedAccess, OpsSections, ReleaseCard, type InviteRow } from "@/components/keyo-studio-ops";
+import { ModelBreakdown, MODELS_KEY } from "@/components/keyo-model-breakdown";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
@@ -19,10 +21,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Activity,
   ArrowDownToLine,
   ArrowUpRight,
-  Check,
   ChevronDown,
   CircleAlert,
   Code2,
@@ -34,14 +34,13 @@ import {
   HeartPulse,
   Loader2,
   LockKeyhole,
-  MailPlus,
   RefreshCw,
   ShieldCheck,
   Users,
   X,
 } from "lucide-react";
 
-type Invite = { email: string; createdAt: string };
+type Invite = InviteRow;
 type ReleaseManifest = {
   name?: string;
   version?: string;
@@ -69,6 +68,7 @@ type AdminData = {
 
 const ADMIN_KEY = ["/api/keyo-studio/admin"];
 const DOWNLOADS_KEY = ["/api/keyo-studio/admin/downloads"];
+const OPS_KEY = ["/api/keyo-studio/admin/ops"];
 
 function safeDownloadHref(value?: string): string | null {
   if (!value) return null;
@@ -246,11 +246,20 @@ export default function KeyoStudioAdmin() {
     refetchInterval: 60_000,
     retry: false,
   });
+  const opsQuery = useQuery<KeyoOps>({
+    queryKey: OPS_KEY,
+    queryFn: async () => (await apiRequest("GET", "/api/keyo-studio/admin/ops")).json(),
+    enabled: Boolean(adminQuery.data) && !adminQuery.isError,
+    staleTime: 60_000,
+    retry: false,
+  });
   dataRef.current = adminQuery.data;
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ADMIN_KEY });
     void queryClient.invalidateQueries({ queryKey: DOWNLOADS_KEY });
+    void queryClient.invalidateQueries({ queryKey: OPS_KEY });
+    void queryClient.invalidateQueries({ queryKey: MODELS_KEY });
   };
   const heartbeatMutation = useMutation({
     mutationFn: async () => apiRequest("POST", "/api/keyo-studio/admin/presence", {}),
@@ -262,14 +271,32 @@ export default function KeyoStudioAdmin() {
   const inviteMutation = useMutation({
     mutationFn: async (inviteEmail: string) =>
       apiRequest("POST", "/api/keyo-studio/admin/invites", { email: inviteEmail }),
-    onSuccess: () => {
+    onSuccess: async (response) => {
       setEmail("");
-      toast({ title: "Viewer access granted", description: "The user must sign in with this email and open /admin-command/keyo-studio. No email notification was sent." });
+      const { emailStatus } = await response.json().catch(() => ({ emailStatus: null }));
+      toast({ title: "Viewer access granted", description: emailStatus === "accepted"
+        ? "The mail provider accepted the invitation email. They must sign in with this address."
+        : "No invitation email was confirmed. Use Resend, or send them the dashboard address yourself." });
       refresh();
     },
     onError: (error) => toast({
       title: "Invitation was not added",
       description: error instanceof Error ? error.message.replace(/^\d{3}:\s*/, "") : "Check the email and try again.",
+      variant: "destructive",
+    }),
+  });
+  const resendMutation = useMutation({
+    mutationFn: async (inviteEmail: string) =>
+      (await apiRequest("POST", `/api/keyo-studio/admin/invites/${encodeURIComponent(inviteEmail)}/resend`, {})).json(),
+    onSuccess: ({ emailStatus }: { emailStatus: string }) => {
+      toast(emailStatus === "accepted"
+        ? { title: "Invitation email sent", description: "The mail provider accepted it. Delivery is not confirmed." }
+        : { title: "Email not confirmed", description: "Check the status on the invitation before trying again.", variant: "destructive" });
+      refresh();
+    },
+    onError: (error) => toast({
+      title: "Could not resend",
+      description: error instanceof Error ? error.message.replace(/^\d{3}:\s*/, "").replace(/^\{"message":"(.*)"\}$/, "$1") : "Please try again.",
       variant: "destructive",
     }),
   });
@@ -337,7 +364,7 @@ export default function KeyoStudioAdmin() {
         <div className="mx-auto max-w-3xl">
           <div className="mb-8 flex items-center gap-3">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-primary-foreground"><Code2 className="h-5 w-5" /></div>
-            <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Afro AI / private tools</p><h1 className="text-2xl font-semibold tracking-tight">KEYO Studio runner studio</h1></div>
+            <div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Afro AI / private tools</p><h1 className="text-2xl font-semibold tracking-tight">KEYO Studio Runner</h1></div>
           </div>
           <Card className="border-border/70 shadow-sm">
             <CardContent className="flex flex-col items-start gap-4 p-7 md:flex-row md:items-center">
@@ -372,7 +399,7 @@ export default function KeyoStudioAdmin() {
             <div className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Code2 className="h-5 w-5" /></div>
             <div>
               <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.19em] text-muted-foreground"><span>Afro AI</span><span className="text-primary">/</span><span>Founder tools</span></div>
-              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">KEYO Studio runner studio</h1>
+              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">KEYO Studio Runner</h1>
               <p className="mt-1 text-sm text-muted-foreground">Private oversight for KEYO’s independently built runner.</p>
             </div>
           </div>
@@ -383,25 +410,7 @@ export default function KeyoStudioAdmin() {
         </header>
 
         <section className="mb-6 grid gap-4 md:grid-cols-[1.45fr_1fr]">
-          <Card className="overflow-hidden border-primary/20 bg-card">
-            <div className="h-1 bg-primary" />
-            <CardContent className="flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center md:p-7">
-              <div className="max-w-xl">
-                <div className="mb-3 flex items-center gap-2"><Badge className="rounded-md font-mono text-[11px] uppercase tracking-wider">{stage}</Badge><span className="text-xs text-muted-foreground">Release channel</span></div>
-                <h2 className="text-xl font-semibold tracking-tight">{release?.name || "KEYO Studio"} <span className="font-mono text-primary">v{release?.version || "—"}</span></h2>
-                <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">An early source-code release for developers evaluating KEYO’s own JavaScript engine.</p>
-                {downloadHref ? (
-                  <Button asChild className="mt-5 gap-2"><a href={downloadHref} download><ArrowDownToLine className="h-4 w-4" />Download source archive</a></Button>
-                ) : <p className="mt-5 flex items-center gap-2 text-sm text-muted-foreground"><CircleAlert className="h-4 w-4" />A safe source download is not available in this manifest.</p>}
-              </div>
-              <div className="min-w-[180px] rounded-xl border border-border/70 bg-muted/35 p-4">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Package</p>
-                <p className="mt-2 font-mono text-2xl font-semibold">{formatBytes(release?.bytes)}</p>
-                <p className="mt-1 text-xs text-muted-foreground">source archive size</p>
-                <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5 text-primary" />{release?.dependencyCount ?? "—"} runtime dependencies</div>
-              </div>
-            </CardContent>
-          </Card>
+          <ReleaseCard query={opsQuery} sourceHref={downloadHref} sourceBytes={formatBytes(release?.bytes)} sourceSha={release?.sha256} sourceVersion={release?.version} />
 
           <Card className="border-border/70">
             <CardHeader className="pb-3">
@@ -419,6 +428,9 @@ export default function KeyoStudioAdmin() {
         </section>
 
         <DownloadsSection query={downloadsQuery} />
+        {downloadsQuery.data && <DownloadTrends analytics={downloadsQuery.data} />}
+        <ModelBreakdown enabled={!adminQuery.isError} />
+        <OpsSections query={opsQuery} />
 
         <section className="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
           <Card className="border-border/70">
@@ -427,18 +439,20 @@ export default function KeyoStudioAdmin() {
               <CardDescription>What this release is—and what it is not.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5 p-5 md:p-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Engine</p><p className="mt-1.5 text-sm leading-6">{release?.engine || "Independent JavaScript CPU transformer implementation"}</p></div>
-                <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Developer runtime</p><p className="mt-1.5 text-sm leading-6">{release?.runtime || "Runtime details not reported"}</p></div>
-                {release?.desktopDevelopmentRuntime && <div className="sm:col-span-2"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Desktop development requirements</p><p className="mt-1.5 text-sm leading-6">{release.desktopDevelopmentRuntime}</p></div>}
-                <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Implemented architectures</p><p className="mt-1.5 text-sm leading-6">{release?.implementedArchitectures?.join(", ") || "Not listed"}</p></div>
-                <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pretrained smoke checked</p><p className="mt-1.5 text-sm leading-6">{release?.pretrainedSmokeCheckedArchitectures?.join(", ") || "Not listed"}</p></div>
-              </div>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                {[
+                  ["Engine", "KEYO’s own engine: JavaScript transformer with C++ SIMD kernels (AVX2+FMA on x86-64, NEON on ARM64)."],
+                  ["Where native kernels run", "Desktop installers bundle them. The command line and server use JavaScript unless the native kernel is built and selected."],
+                  ["Model formats", "Supported GGUF files and Safetensors folders. Unsupported variants are rejected."],
+                  ["Developer runtime", "Node.js 20+ for the command line and server."],
+                  ["Signing", "Unsigned. Windows and macOS show a security warning."],
+                  ["Next release", "alpha.5 server (VPS) work is staged on main and not released."],
+                ].map(([label, value]) => <div key={label}><dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1.5 text-sm leading-6">{value}</dd></div>)}
+              </dl>
               <div className="rounded-lg border border-amber-600/20 bg-amber-500/5 p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold"><CircleAlert className="h-4 w-4 text-amber-700" />Source-only alpha</p>
-                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">This is an early developer source release, not a production-ready model runner. No 2B, 7B, or 14B model support, GPU readiness, or desktop-user capability is claimed here.</p>
+                <p className="flex items-center gap-2 text-sm font-semibold"><CircleAlert className="h-4 w-4 text-amber-700" />Developer alpha</p>
+                <p className="mt-1.5 text-sm leading-6 text-muted-foreground">Not a production-ready model runner. No large-model (7B and up) certification, GPU readiness or physical-hardware performance is claimed here.</p>
               </div>
-              {release?.sha256 && <div className="border-t border-border/60 pt-4"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">SHA-256</p><p className="mt-1.5 break-all font-mono text-xs text-muted-foreground">{release.sha256}</p></div>}
               {release?.license && <p className="text-xs text-muted-foreground">License: {release.license}</p>}
             </CardContent>
           </Card>
@@ -455,28 +469,14 @@ export default function KeyoStudioAdmin() {
               </CardContent>
             </Card>
 
-            {data.isFounder && <Card className="border-border/70">
-              <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Users className="h-4 w-4 text-primary" />Invited access</CardTitle><CardDescription>Manage email invitations for private oversight. An invitation is not a count of active sessions.</CardDescription></CardHeader>
-              <CardContent>
-                <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); if (!email.trim()) return; inviteMutation.mutate(email.trim()); }}>
-                  <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="developer@example.com" aria-label="Email address to invite" required />
-                  <Button type="submit" className="shrink-0 gap-2" disabled={inviteMutation.isPending || !email.trim()}>{inviteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MailPlus className="h-4 w-4" />}Invite email</Button>
-                </form>
-                <div className="mt-5 border-t border-border/60 pt-3">
-                  <div className="mb-2 flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Invitations</p><Badge variant="secondary">{data.invites.length}</Badge></div>
-                  {data.invites.length ? <ul className="divide-y divide-border/60">
-                    {data.invites.map((invite) => <li key={invite.email} className="flex items-center justify-between gap-3 py-3">
-                      <div className="min-w-0"><p className="truncate text-sm font-medium">{invite.email}</p><p className="mt-0.5 text-xs text-muted-foreground">Added {dateLabel(invite.createdAt)}</p></div>
-                      <Button type="button" variant="ghost" size="sm" className="shrink-0 text-muted-foreground hover:text-destructive" onClick={() => setRevokeEmail(invite.email)} aria-label={`Revoke access for ${invite.email}`}><X className="mr-1.5 h-4 w-4" />Revoke</Button>
-                    </li>)}
-                  </ul> : <div className="rounded-lg bg-muted/40 px-4 py-5 text-center"><Check className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-2 text-sm font-medium">No invited emails yet</p><p className="mt-1 text-xs text-muted-foreground">Add a specific email to grant studio access.</p></div>}
-                </div>
-              </CardContent>
-            </Card>}
+            {data.isFounder && <InvitedAccess invites={data.invites} email={email} onEmail={setEmail}
+              onInvite={() => inviteMutation.mutate(email.trim())} inviting={inviteMutation.isPending}
+              onResend={value => resendMutation.mutate(value)} resending={resendMutation.isPending ? resendMutation.variables ?? null : null}
+              onRevoke={setRevokeEmail} />}
           </div>
         </section>
         <footer className="mt-9 flex flex-col gap-2 border-t border-border/60 pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>KEYO Studio · Private founder oversight</span><span>Presence expires after {data.presenceWindowSeconds} seconds without a heartbeat.</span>
+          <span>Private founder oversight. The KEYO runner sends no telemetry unless someone opts in to share a model download count. Nothing here shows activity on users’ computers.</span><span>Presence expires after {data.presenceWindowSeconds} seconds without a heartbeat.</span>
         </footer>
       </div>
 

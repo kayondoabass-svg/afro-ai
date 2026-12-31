@@ -13,6 +13,7 @@ import { registerKeyoStudio, release as keyoRelease } from "./keyo-studio";
 import { publicSitemapEntries } from "./public-pages";
 import { registerKeyoStudioAdmin } from "./keyo-studio-admin";
 import { keyoAdminStore } from "./keyo-studio-admin-store";
+import { sendKeyoStudioInviteEmail } from "./mailer";
 import { registerApiVersionDocs, versionedApiNotFound } from "./api-versioning";
 import { scanFailure, manualKnowledge, CUSTOMER_CHAT_POLICY, verifyWidgetHtml } from "./chatbot-support";
 import { chatbotBrowserOrigin, registerChatbotVerificationRoutes, saveChatbotInstallation, saveChatbotReplyTest } from "./chatbot-verification";
@@ -386,6 +387,7 @@ ${publicSitemapEntries()}
 
   await setupAuth(app);
   registerKeyoStudioAdmin(app, { authenticate: isAuthenticated, founderEmail: FOUNDER_EMAIL, store: keyoAdminStore, getRelease: keyoRelease,
+    sendInvite: sendKeyoStudioInviteEmail,
     allowedOrigins: ["https://afroaigroup.com", "https://www.afroaigroup.com"] });
   registerAppInstallRoutes(app, isFounder);
   registerFounderOversight(app, isFounder);

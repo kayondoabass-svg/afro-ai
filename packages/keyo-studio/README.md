@@ -201,7 +201,11 @@ The runtime has **no Python dependency** (Node.js 20+ only). Optional numerical-
 
 Linux x86_64 is the first validation target. A source/npm download is **not** a Windows/macOS executable installer. Code-signed installers, physical GPU benchmarks, and 30B+ real-host certification remain future work.
 
-Local generation makes no outbound requests and collects no telemetry.
+Local generation makes no outbound requests and collects no telemetry. Sharing a
+model download count is off by default (desktop checkbox, or `KEYO_SHARE_COUNTS=1`
+for the CLI). It sends the catalogue model ID, channel and operating system, plus
+your country only if you also set `KEYO_SHARE_COUNTRY=1`. Never paths, filenames
+or prompts.
 No paid subscriptions, inference endpoints or publishing jobs are started by
 this package. “First in Africa” and market-rank claims have not been verified.
 

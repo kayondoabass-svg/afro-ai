@@ -141,6 +141,7 @@ export const yo = {
   "native.acceptDownload": "Gba iwe-aṣẹ ki o si ṣe igbasilẹ",
   "native.downloadTitle": "Ṣe igbasilẹ awoṣe gbangba",
   "native.downloadMessage": "Ṣe igbasilẹ {name}?",
+  "native.shareCount": "Pín iye ìgbàsílẹ̀ láìsí orúkọ (awoṣe àti ètò ìṣiṣẹ́ nìkan)",
   "native.downloadDetail": "Iwe-aṣẹ: {license}. Orisun: {source}\\nIgbasilẹ: {size} GiB.\\nEyi n kan si Hugging Face taara o si n lo Internet bandwidth. Awọn ifọrọwanilẹnuwo ati awọn ifọrọranṣẹ rẹ ko ni gbe sori ayelujara. Inference n wa ni offline lẹhin igbasilẹ.\\n{description}",
   "native.deleteTitle": "Pa awoṣe ti o ti gbasilẹ rẹ",
   "native.deleteMessage": "Pa awoṣe ti a n ṣakoso yii ati eyikeyi igbasilẹ ti ko pari?",

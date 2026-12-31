@@ -141,6 +141,7 @@ export const gu = {
   "native.acceptDownload": "લાઈસન્સ સ્વીકારો અને ડાઉનલોડ કરો",
   "native.downloadTitle": "પબ્લિક મોડલ ડાઉનલોડ કરો",
   "native.downloadMessage": "{name} ડાઉનલોડ કરવું છે?",
+  "native.shareCount": "અનામી ડાઉનલોડ ગણતરી શેર કરો (ફક્ત મોડલ અને ઑપરેટિંગ સિસ્ટમ)",
   "native.downloadDetail": "લાઈસન્સ: {license}. સ્ત્રોત: {source}\nડાઉનલોડ: {size} GiB.\nઆ સીધું Hugging Face સાથે સંપર્ક કરે છે અને ઈન્ટરનેટ બેન્ડવિડ્થનો ઉપયોગ કરે છે. તમારા પ્રોમ્પ્ટ અને વાતચીત અપલોડ કરવામાં આવતી નથી. ડાઉનલોડ કર્યા પછી ઈન્ફરન્સ ઓફલાઇન જ રહે છે.\n{description}",
   "native.deleteTitle": "ડાઉનલોડ કરેલ મોડલ ડિલીટ કરો",
   "native.deleteMessage": "શું આ મેનેજ્ડ મોડલ અને કોઈપણ અધૂરા ડાઉનલોડ્સને ડિલીટ કરવા માંગો છો?",

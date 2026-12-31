@@ -48,3 +48,10 @@ the public download succeeded while its counter remained unchanged.
 **How to apply:** Verify the real serving path through the proxy and compare
 stored totals before/after a small complete archive transfer. Label verification
 traffic honestly; it is not a customer installation.
+
+Model download counts are opt-in and default off, built from pinned catalogue IDs
+only; imported files, paths, filenames and prompts are never sent. Country is a
+second opt-in, stored apart from model/OS, and hidden below a minimum count.
+
+**Why:** the user asked for a privacy-safe breakdown; counts must never read as
+users, installs or market share.

@@ -43,7 +43,7 @@ export interface StudioState {
   renameChat(id: string, title: string): void;
   deleteChat(id: string): void;
   selectModel(id: string): void;
-  downloadModel(id: string, accepted: boolean): Promise<void>;
+  downloadModel(id: string, accepted: boolean, share?: ShareChoice): Promise<void>;
   importModel(id: string, files: File[], accepted: boolean): Promise<void>;
   pauseDownload(): void;
   deleteModel(id: string): Promise<void>;
@@ -57,3 +57,5 @@ export interface StudioState {
   setTheme(theme: StudioState['theme']): void;
   clearError(): void;
 }
+
+export type ShareChoice = { count: boolean; country: boolean };

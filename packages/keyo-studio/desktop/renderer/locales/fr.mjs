@@ -141,6 +141,7 @@ export const fr = {
   "native.acceptDownload": "Accepter la licence et télécharger",
   "native.downloadTitle": "Télécharger le modèle public",
   "native.downloadMessage": "Télécharger {name} ?",
+  "native.shareCount": "Partager un comptage anonyme du téléchargement (modèle et système d’exploitation uniquement)",
   "native.downloadDetail": "Licence : {license}. Source : {source}\nTéléchargement : {size} GiB.\nCeci contacte explicitement Hugging Face et utilise la bande passante Internet. Vos prompts et conversations ne sont pas téléchargés. L'inférence reste hors ligne après le téléchargement.\n{description}",
   "native.deleteTitle": "Supprimer le modèle téléchargé",
   "native.deleteMessage": "Supprimer ce modèle géré et tout téléchargement partiel ?",

@@ -141,6 +141,7 @@ export const en = {
   "native.acceptDownload": "Accept licence and download",
   "native.downloadTitle": "Download public model",
   "native.downloadMessage": "Download {name}?",
+  "native.shareCount": "Share an anonymous download count (model and operating system only)",
   "native.downloadDetail": "Licence: {license}. Source: {source}\nDownload: {size} GiB.\nThis explicitly contacts Hugging Face and uses Internet bandwidth. Your prompts and conversations are not uploaded. Inference remains offline after download.\n{description}",
   "native.deleteTitle": "Delete downloaded model",
   "native.deleteMessage": "Delete this managed model and any partial downloads?",

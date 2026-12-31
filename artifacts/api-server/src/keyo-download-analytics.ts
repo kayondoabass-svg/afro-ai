@@ -47,7 +47,7 @@ export function registerKeyoOutbound(app: Express, store = keyoDownloadStore) {
   });
 }
 
-async function publicJson(url: string, request: typeof fetch) {
+export async function publicJson(url: string, request: typeof fetch) {
   const response = await request(url,{headers:{Accept:"application/json","User-Agent":"Afro-AI-KEYO-download-metrics"},
     signal:AbortSignal.timeout(10000),redirect:"error"});
   if (!response.ok) throw new Error("Public provider statistics unavailable");
@@ -64,6 +64,19 @@ async function publicJson(url: string, request: typeof fetch) {
     }
   } finally {reader.releaseLock();}
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+/** A "previous" window is null unless counting already ran for the whole window. */
+function keyoTrends(startedAt: string, rows: NonNullable<Awaited<ReturnType<KeyoDownloadStore["summary"]>>["trend"]>): KeyoDownloadAnalytics["trends"] {
+  const today = Math.floor(Date.now()/86_400_000);
+  return ([["platform","downloads"],["github-link","clicks"],["hugging-face-link","clicks"],["page-view","views"]] as const).map(([source,kind])=>{
+    const row = rows.find(r=>r.source===source);
+    // Page views began later than transfer and click tracking.
+    const since = source==="page-view" ? row?.firstDay ?? null : startedAt.slice(0,10);
+    const covers = (days:number)=>!!since && Math.floor(Date.parse(since)/86_400_000) < today-days+1;
+    const value = (n:number|undefined)=>since ? n ?? 0 : null;
+    return {source,kind,trackingSince:since,last7:value(row?.last7),previous7:covers(14)?row?.previous7??0:null,
+      last30:value(row?.last30),previous30:covers(60)?row?.previous30??0:null};
+  });
 }
 export function createKeyoDownloadAnalytics(store: KeyoDownloadStore = keyoDownloadStore, request: typeof fetch = fetch) {
   let cached: {until:number; github:KeyoDownloadAnalytics["github"];huggingFace:KeyoDownloadAnalytics["huggingFace"]} | undefined;
@@ -121,7 +134,7 @@ export function createKeyoDownloadAnalytics(store: KeyoDownloadStore = keyoDownl
     const rows=local?.rows || [];
     const byArtifact=rows.filter(r=>r.source==="platform").map(r=>({name:r.artifact,category:keyoDownloadCategory(r.artifact),count:r.count}));
     const clicks=(source:string)=>local?rows.filter(r=>r.source===source && r.artifact!=="(project page)").reduce((sum,r)=>sum+r.count,0):null;
-    return {github:remote.github,huggingFace:remote.huggingFace,platform:{status:local?"available":"unavailable",total:local?byArtifact.reduce((s,a)=>s+a.count,0):null,
+    return {trends:local?.trend ? keyoTrends(local.startedAt,local.trend) : null,github:remote.github,huggingFace:remote.huggingFace,platform:{status:local?"available":"unavailable",total:local?byArtifact.reduce((s,a)=>s+a.count,0):null,
       trackingSince:local?.startedAt||null,byArtifact,recordingHealthy:!!local&&recordingHealthy,
       note:"Successful full-file archive transfers served by Afro AI since tracking began. HEAD, partial/range transfers and failed transfers are excluded. Historical downloads before tracking are unknown; counts are not unique people or installations."},
       outboundClicks:{github:clicks("github-link"),huggingFace:clicks("hugging-face-link")},

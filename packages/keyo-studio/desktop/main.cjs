@@ -21,7 +21,7 @@ const trusted=event => !!window && event.sender === window.webContents &&
 const allowed=new Set(['setUIPreferences','state','chooseModel','chooseGguf','unloadModel','listChats','createChat','getChat','renameChat','deleteChat','generate','cancel','listModels','freeSpace','downloadModel','cancelDownload','loadDownloaded','removeModel']);
 
 app.whenReady().then(async () => {
-  const [{ChatStore},{DesktopController},{ModelLibrary},{catalogs}] = await Promise.all([import('./store.mjs'),import('./controller.mjs'),import('../src/model-library.mjs'),import('./renderer/locales/catalogs.mjs')]);
+  const [{ChatStore},{DesktopController},{ModelLibrary},{catalogs},{shareDownloadCount}] = await Promise.all([import('./store.mjs'),import('./controller.mjs'),import('../src/model-library.mjs'),import('./renderer/locales/catalogs.mjs'),import('../src/share-count.mjs')]);
   let language = app.getLocale().split("-")[0];
   if (!Object.hasOwn(catalogs, language)) language = "en";
   const t = (key, values = {}) => (catalogs[language][key] ?? catalogs.en[key] ?? key)
@@ -49,9 +49,13 @@ app.whenReady().then(async () => {
         const model=library.model(payload);
         const description = t(model.id === 'qwen25-05b-instruct' ? 'library.catalogDescription.small' : 'library.catalogDescription.large');
         const answer=await dialog.showMessageBox(window,{type:'question',buttons:[t('dialog.cancel'),t('native.acceptDownload')],defaultId:0,cancelId:0,
+          checkboxLabel:t('native.shareCount'),checkboxChecked:false,
           title:t('native.downloadTitle'),message:t('native.downloadMessage',{name:model.name}),
           detail:t('native.downloadDetail',{license:model.license,source:`https://huggingface.co/${model.repository}`,size:(model.files.reduce((n,f)=>n+f.bytes,0)/1024**3).toFixed(2),description})});
-        if(answer.response===1)value=await library.download(payload,{acceptLicense:true});
+        if(answer.response===1){
+          value=await library.download(payload,{acceptLicense:true});
+          if(answer.checkboxChecked)void shareDownloadCount(model.id,{channel:'desktop',platform:process.platform});
+        }
       }else if(method==='loadDownloaded')value=await controller.load(await library.verifiedPath(payload));
       else if(method==='removeModel'){
         library.model(payload);

@@ -141,6 +141,7 @@ export const ar = {
   "native.acceptDownload": "قبول الترخيص والبدء بالتنزيل [L4]",
   "native.downloadTitle": "تنزيل نموذج عام [L8]",
   "native.downloadMessage": "هل تريد تنزيل {name}؟ [L12]",
+  "native.shareCount": "مشاركة عدد تنزيلات مجهول (النموذج ونظام التشغيل فقط)",
   "native.downloadDetail": "الترخيص: {license}. المصدر: {source}\nالتنزيل: {size} GiB.\nهذا الإجراء يتصل مباشرة بـ Hugging Face ويستخدم نطاق الإنترنت الترددي. لا يتم رفع مطالباتك أو محادثاتك. تظل عملية الاستنتاج دون اتصال بالإنترنت بعد التنزيل.\n{description} [L16]",
   "native.deleteTitle": "حذف النموذج الذي تم تنزيله [L20]",
   "native.deleteMessage": "هل تريد حذف هذا النموذج المُدار وأي تنزيلات جزئية؟ [L24]",

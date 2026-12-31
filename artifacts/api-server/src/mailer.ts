@@ -62,6 +62,16 @@ async function send(to: string, subject: string, html: string, text: string): Pr
 
 // ─────────── Templates ───────────
 
+export async function sendKeyoStudioInviteEmail(to: string): Promise<MailSendResult> {
+  const url = "https://afroaigroup.com/admin-command/keyo-studio";
+  const intro = "You've been given view access to the private KEYO Studio dashboard. Sign in to Afro AI with this email address, then open it.";
+  const note = "If you weren't expecting this, you can ignore it.";
+  const wrapped = shell("Your KEYO Studio invitation",
+    `<p>${intro}</p><p><a href="${url}" style="color:${BRAND_COLOR}">Open KEYO Studio dashboard</a></p><p>${note}</p>`,
+    `${intro}\n\n${url}\n\n${note}`);
+  return sendDetailed(to, "Your KEYO Studio invitation", wrapped.html, wrapped.text);
+}
+
 /** Programme mail accepts plain text and a trusted internal action path only. */
 export async function sendProgrammeEmail(to: string, opts: { subject: string; text: string; actionPath: string; expectedFrom?: string }): Promise<boolean> {
   // Queued founder replies must not silently change sender after approval/restart.

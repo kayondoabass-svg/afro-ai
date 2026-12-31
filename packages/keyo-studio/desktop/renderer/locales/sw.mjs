@@ -141,6 +141,7 @@ export const sw = {
   "native.acceptDownload": "Kubali leseni na upakue",
   "native.downloadTitle": "Pakua modeli ya umma",
   "native.downloadMessage": "Pakua {name}?",
+  "native.shareCount": "Shiriki hesabu ya upakuaji bila utambulisho (modeli na mfumo wa uendeshaji pekee)",
   "native.downloadDetail": "Leseni: {license}. Chanzo: {source}\nPakua: {size} GiB.\nHii inawasiliana na Hugging Face moja kwa moja na kutumia kipimo data cha Intaneti. Vidokezo na mazungumzo yako hayapakiwi. Utoaji wa majibu unabaki kuwa nje ya mtandao baada ya kupakua.\n{description}",
   "native.deleteTitle": "Futa modeli iliyopakuliwa",
   "native.deleteMessage": "Futa modeli hii inayodhibitiwa na vipakuliwa vyovyote ambavyo havijakamilika?",

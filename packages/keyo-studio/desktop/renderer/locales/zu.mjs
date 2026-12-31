@@ -141,6 +141,7 @@ export const zu = {
   "native.acceptDownload": "Yamukela ilayisensi bese ulanda [L4]",
   "native.downloadTitle": "Landa imodeli yomphakathi [L8]",
   "native.downloadMessage": "Landa i-{name}? [L12]",
+  "native.shareCount": "Yabelana ngesibalo sokulandwa esingakudaluli (imodeli nesistimu yokusebenza kuphela)",
   "native.downloadDetail": "Ilayisensi: {license}. Umthombo: {source}\nUkulanda: {size} GiB.\nLokhu kuxhumana ngokuqondile ne-Hugging Face futhi kusebenzisa i-bandwidth ye-inthanethi. Imibuzo nezingxoxo zakho azilayishwa. Ukucutshungulwa kuhlala kungaxhunyiwe ku-inthanethi ngemva kokulanda.\n{description} [L16]",
   "native.deleteTitle": "Susa imodeli elandiwe [L20]",
   "native.deleteMessage": "Susa le modeli ephethwayo nanoma yikuphi ukulandwa okungaphelele? [L24]",

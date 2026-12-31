@@ -141,6 +141,7 @@ export const ha = {
   "native.acceptDownload": "Yarda da lasisi kuma sauke",
   "native.downloadTitle": "Sauke samfurin jama'a",
   "native.downloadMessage": "Sauke {name}?",
+  "native.shareCount": "Raba ƙidayar saukewa ba tare da suna ba (samfuri da tsarin aiki kawai)",
   "native.downloadDetail": "Lasisi: {license}. Tushe: {source}\nSauke: {size} GiB.\nWannan yana tuntuɓar Hugging Face kai tsaye kuma yana amfani da bayanan Intanet. Ba a loda shawarwarin ka da hirarraki ba. Bayanan sirri suna nan a layi bayan an gama saukewa.\n{description}",
   "native.deleteTitle": "Goge samfurin da aka sauke",
   "native.deleteMessage": "Goge wannan samfurin da aka sarrafa da duk wani ɓangaren saukewa?",

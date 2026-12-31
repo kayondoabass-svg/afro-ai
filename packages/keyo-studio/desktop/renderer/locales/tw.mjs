@@ -141,6 +141,7 @@ export const tw = {
   "native.acceptDownload": "Gye nkrataa kwan na fa so kɔdownload",
   "native.downloadTitle": "Fa public model",
   "native.downloadMessage": "Fa {name}?",
+  "native.shareCount": "Kyɛ download dodow a din nni ho (model ne operating system nko)",
   "native.downloadDetail": "Licence: {license}. Source: {source}\nDownload: {size} GiB.\nEyi fa akwantu kɔ Hugging Face na ɛde Internet bandwidth di dwuma. W'adwene ne w'akasa nni hɔ a wɔkɔso wɔ intanɛt so. Inference da so ara yɛ offline bere a w'awie download.\n{description}",
   "native.deleteTitle": "Tu model a ɛwɔ w'akoraeɛ ase",
   "native.deleteMessage": "Tu saa managed model yi ne download a ɛnwieɛ nyinaa?",
