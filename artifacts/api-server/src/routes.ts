@@ -10,6 +10,7 @@ import { registerProgrammeRoutes, programmeError } from "./programmes/routes";
 import { submitApplication, review as reviewProgramme, manualPayout } from "./programmes/actions";
 import { creditProgrammePayment, trackProgrammeClick } from "./programmes/billing";
 import { registerKeyoStudio, release as keyoRelease } from "./keyo-studio";
+import { publicSitemapEntries } from "./public-pages";
 import { registerKeyoStudioAdmin } from "./keyo-studio-admin";
 import { keyoAdminStore } from "./keyo-studio-admin-store";
 import { registerApiVersionDocs, versionedApiNotFound } from "./api-versioning";
@@ -317,6 +318,7 @@ export async function registerRoutes(
   <url><loc>https://afroaigroup.com/terms</loc><lastmod>${today}</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://afroaigroup.com/cookies</loc><lastmod>${today}</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://afroaigroup.com/refund-policy</loc><lastmod>${today}</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+${publicSitemapEntries()}
 </urlset>`);
   });
 

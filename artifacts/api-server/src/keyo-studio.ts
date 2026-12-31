@@ -60,7 +60,7 @@ export function registerKeyoStudio(app: Express) {
     }
   }));
   app.get("/keyo-studio", (req, res) => {
-    const language = validKeyoLanguage(req.query.lang) ?? preferredKeyoLanguage(req.get("accept-language"), req.get("cf-ipcountry"));
+    const language = validKeyoLanguage(req.query.lang) ?? preferredKeyoLanguage(req.get("accept-language"));
     res.set("Cache-Control", "no-store").set("Content-Language", language).set("Vary", "Accept-Language")
       .type("html").send(keyoStudioPage(language));
   });

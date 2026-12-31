@@ -127,7 +127,7 @@ Afro AI includes 21 professionally designed templates for African businesses —
 Over 70% of internet users in Africa browse on mobile phones. Every website built with Afro AI is automatically optimised for mobile, loads fast even on slow connections, and keeps page sizes under 500KB.
 
 **Pesapal Payments**
-Accept payments via mobile money (M-Pesa, Airtel Money, MTN Mobile Money), Visa, Mastercard, and bank transfers — all through Pesapal integration. No credit card required for your customers.
+You can pay for your Afro AI plan with mobile money (M-Pesa, Airtel Money, MTN Mobile Money), Visa, Mastercard, or bank transfer through Pesapal.
 
 **AI That Understands Africa**
 Ask Afro AI to "build a website for a boda boda delivery service in Nairobi" and it will understand exactly what you need. It knows African business models, local contexts, and regional languages.
@@ -147,7 +147,7 @@ Building a website with Afro AI takes as little as 10 minutes:
 With Afro AI, businesses across Africa are building:
 
 - **Business websites** — restaurants, hotels, clinics, law firms, schools
-- **E-commerce stores** — sell products with mobile money payments
+- **E-commerce stores** — product catalogues and order pages
 - **Government portals** — public information sites for agencies and ministries
 - **NGO websites** — fundraising pages, project showcases, donor reports
 - **Portfolio websites** — for photographers, designers, consultants, and creatives

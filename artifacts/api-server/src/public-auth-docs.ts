@@ -1,3 +1,4 @@
+import { publicPage, type PublicPage } from "./public-pages";
 import type { Express } from "express";
 import { MCP_PUBLIC_GUIDE } from "./mcp-product-guide";
 
@@ -103,17 +104,24 @@ export function publicAuthMarkup(pathname: string) {
   return { title, body, description: intro };
 }
 export function enhancePublicHtml(html: string, pathname: string) {
-  const doc = publicAuthMarkup(pathname);
+  const auth = publicAuthMarkup(pathname);
+  const doc: PublicPage | null = auth ? { ...auth, jsonLd: { "@type": pathname === "/docs/auth" ? "TechArticle" : "SoftwareApplication", name: auth.title, url: `${base}${pathname}`, description: auth.description, ...(pathname === "/afro-auth" ? { applicationCategory: "DeveloperApplication", operatingSystem: "Web" } : {}) } } : publicPage(pathname);
   const canonical = htmlEscape(`${base}${pathname}`);
   html = html.replace(/<link[^>]*rel=["']canonical["'][^>]*>/gi, "").replace(/<meta[^>]*property=["']og:url["'][^>]*>/gi, "");
   if (doc) {
-    html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${doc.title}</title>`)
+    // Replacement functions keep "$" in page text literal.
+    const head = `<meta name="description" content="${htmlEscape(doc.description)}"><meta property="og:title" content="${htmlEscape(doc.title)}"><meta property="og:description" content="${htmlEscape(doc.description)}">`
+      + (doc.jsonLd ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...doc.jsonLd }).replace(/</g, "\\u003c")}</script>` : "");
+    html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${htmlEscape(doc.title)}</title>`)
       .replace(/<meta[^>]*(?:name|property)=["'](?:description|og:description|og:title|twitter:title|twitter:description)["'][^>]*>/gi, "")
       .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, "")
-      .replace(/<div id="root"><\/div>/, `<div id="root">${doc.body}</div>`);
-    html = html.replace("</head>", `<meta name="description" content="${htmlEscape(doc.description)}"><meta property="og:title" content="${doc.title}"><meta property="og:description" content="${htmlEscape(doc.description)}"><script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": pathname === "/docs/auth" ? "TechArticle" : "SoftwareApplication", name: doc.title, url: `${base}${pathname}`, description: doc.description, ...(pathname === "/afro-auth" ? { applicationCategory: "DeveloperApplication", operatingSystem: "Web" } : {}) })}</script></head>`);
+      // The homepage's no-JavaScript text must not stand in for this page.
+      .replace(/<noscript>[\s\S]*?<\/noscript>/gi, "")
+      // #root holds the loading spinner; replace it whole.
+      .replace(/<div id="root">[\s\S]*?(?=\s*(?:<!--|<script|<\/body>))/, () => `<div id="root">${doc.body}</div>`)
+      .replace("</head>", () => `${head}</head>`);
   }
-  return html.replace("</head>", `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
+  return html.replace("</head>", () => `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}"></head>`);
 }
 export const SECURITY_TXT_BODY = [
   "# Afro AI / KEYO TECHNOLOGIES Security Disclosure Policy (RFC 9116)",
@@ -155,15 +163,18 @@ KEYO Studio is an early developer alpha with unsigned installers for Windows, ma
 
 - Default context is 512 tokens, and the server returns at most 128 tokens per request
 - Installers are not code signed or notarized, so Windows and macOS show a security warning
-- No packaged VPS or background-service install yet, and no image input
+- The Linux server installer and Docker Compose files are in the public source code, not yet in a versioned release, and not yet tested on a real VPS
+- No image input
 
-Planned, not yet available: code-signed installers, easier VPS setup and a vision model preview.
+Planned, not yet available: code-signed installers, a released and server-tested VPS package, and a vision model preview.
 
 ## Afro AI
 
 - [Home](${base}/): chat, documents, mind maps, media generation and project workflows
 - [About](${base}/about): company background and platform overview
 - [FAQ](${base}/faq)
+- [Pricing](${base}/pricing)
+- [Articles](${base}/articles)
 
 ## Afro Auth developer resources
 
