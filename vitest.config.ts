@@ -17,7 +17,12 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./client/src/__tests__/setup.ts"],
-    include: ["client/src/**/*.test.{ts,tsx}", "server/**/*.test.ts", "scripts/**/*.test.ts"],
+    include: [
+      "client/src/**/*.test.{ts,tsx}",
+      "server/**/*.test.ts",
+      "scripts/**/*.test.ts",
+      "artifacts/api-server/src/__tests__/cf-bridge-availability.test.ts",
+    ],
     css: false,
     // CI runners are far slower than local dev; give heavy component
     // tests (60 page renders across 15 locales) room before timing out.
