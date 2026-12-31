@@ -149,5 +149,14 @@ export const zh = {
   "message.finishReason.stop": "停止标记",
   "message.finishReason.length": "标记限制",
   "message.finishReason.cancelled": "已取消",
-  "chat.new": "新对话"
+  "chat.new": "新对话",
+  "firstRun.title": "获取您的第一个模型",
+  "firstRun.body": "下载一个小模型即可开始聊天。之后可离线聊天。回答速度可能较慢。",
+  "firstRun.details": "{name} · 约 {size} GB · 许可证 {license}",
+  "firstRun.source": "来源：{source}",
+  "firstRun.space": "可用空间：{free} GB。此模型约需 {size} GB。",
+  "firstRun.noSpace": "空间不足：可用 {free} GB，约需 {size} GB。请释放空间后重试。",
+  "firstRun.start": "下载并开始",
+  "firstRun.retry": "重试",
+  "firstRun.skip": "暂时跳过"
 };

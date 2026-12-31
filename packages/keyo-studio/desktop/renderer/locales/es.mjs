@@ -149,5 +149,14 @@ export const es = {
   "message.finishReason.stop": "token de parada",
   "message.finishReason.length": "límite de tokens",
   "message.finishReason.cancelled": "cancelado",
-  "chat.new": "Nueva conversación"
+  "chat.new": "Nueva conversación",
+  "firstRun.title": "Consigue tu primer modelo",
+  "firstRun.body": "Descarga un modelo pequeño para empezar a chatear. Después, el chat funciona sin conexión. Las respuestas pueden ser lentas.",
+  "firstRun.details": "{name} · unos {size} GB · licencia {license}",
+  "firstRun.source": "Fuente: {source}",
+  "firstRun.space": "Espacio libre: {free} GB. Este modelo necesita unos {size} GB.",
+  "firstRun.noSpace": "No hay espacio suficiente: {free} GB libres y se necesitan unos {size} GB. Libera espacio y vuelve a intentarlo.",
+  "firstRun.start": "Descargar y empezar",
+  "firstRun.retry": "Reintentar",
+  "firstRun.skip": "Omitir por ahora"
 };

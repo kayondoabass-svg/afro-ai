@@ -149,5 +149,14 @@ export const en = {
   "message.finishReason.stop": "stop token",
   "message.finishReason.length": "token limit",
   "message.finishReason.cancelled": "cancelled",
-  "chat.new": "New conversation"
+  "chat.new": "New conversation",
+  "firstRun.title": "Get your first model",
+  "firstRun.body": "Download one small model to start chatting. After that, chat works offline. Answers can be slow.",
+  "firstRun.details": "{name} · about {size} GB · licence {license}",
+  "firstRun.source": "Source: {source}",
+  "firstRun.space": "Free space: {free} GB. This model needs about {size} GB.",
+  "firstRun.noSpace": "Not enough free space: {free} GB free, about {size} GB needed. Free some space, then try again.",
+  "firstRun.start": "Download and start",
+  "firstRun.retry": "Try again",
+  "firstRun.skip": "Skip for now"
 };

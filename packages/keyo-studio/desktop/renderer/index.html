@@ -62,6 +62,20 @@
             <span class="notice-mark" aria-hidden="true" data-i18n="notice.previewMark">PREVIEW</span>
              <div><strong data-i18n="notice.preview">Interface preview — install the desktop app to run local models.</strong><p data-i18n="notice.previewBody">Conversation CRUD works here and is stored only in this browser. Model selection and generation are unavailable; no model or replies are simulated.</p></div>
           </div>
+          <section class="first-run" id="first-run" aria-labelledby="first-run-title" hidden>
+            <h2 id="first-run-title" data-i18n="firstRun.title">Get your first model</h2>
+            <p data-i18n="firstRun.body">Download one small model to start chatting. After that, chat works offline. Answers can be slow.</p>
+            <p><strong id="first-run-model"></strong></p>
+            <p id="first-run-source"></p>
+            <p id="first-run-space"></p>
+            <div class="toolbar-actions">
+              <button class="primary-button" id="first-run-start" type="button">Download and start</button>
+              <button class="quiet-button" id="first-run-skip" type="button" data-i18n="firstRun.skip">Skip for now</button>
+              <button class="secondary-button" id="first-run-cancel" type="button" hidden data-i18n="model.cancelDownload">Cancel download</button>
+            </div>
+            <progress id="first-run-progress" hidden></progress>
+            <p id="first-run-status" role="status" aria-live="polite"></p>
+          </section>
           <section class="main-heading" aria-labelledby="page-title">
             <div>
                <div class="heading-kicker" data-i18n="heading.kicker">Local inference / inspect your run</div>

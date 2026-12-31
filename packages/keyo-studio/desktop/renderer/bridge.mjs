@@ -47,6 +47,7 @@ function makeId() {
 const preview = {
   async setUIPreferences(){},
   async listModels(){return [];},
+  async freeSpace(){return null;},
   async downloadModel(){throw new Error('Downloads require the installed desktop application.');},
   async cancelDownload(){},
   async loadDownloaded(){throw new Error('Local inference requires the installed desktop application.');},

@@ -31,7 +31,8 @@ export async function buildKeyoRelease(root = process.cwd()) {
     file === "test/requirements.txt" || mobileSourcePermitted(file) ||
     /^desktop\/[a-z-]+\.(?:mjs|cjs|md|png|ico|icns)$/.test(file) ||
     /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg|png)$/.test(file) ||
-    /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file);
+    /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file) ||
+    /^desktop\/installers\/[a-z-]+\.(?:mjs|nsi)$/.test(file);
   if (!files.every(permitted) || !files.includes("src/engine.mjs")) throw new Error("Unexpected files in KEYO distribution; refusing publication.");
   const bytes = await readFile(path.join(directory, KEYO_FILENAME));
   const uploadFiles = await Promise.all(files.map(async name => {

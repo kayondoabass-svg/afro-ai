@@ -23,14 +23,15 @@ const permitted=file => ['package.json','README.md','CONTRIBUTING.md','LICENSE',
   file==='test/requirements.txt' || mobileSourcePermitted(file) ||
   /^desktop\/[a-z-]+\.(?:mjs|cjs|md|png|ico|icns)$/.test(file) ||
   /^desktop\/renderer\/[a-z-]+\.(?:html|css|mjs|svg|png)$/.test(file) ||
-  /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file);
+  /^desktop\/renderer\/locales\/[a-z-]+\.mjs$/.test(file) ||
+  /^desktop\/installers\/[a-z-]+\.(?:mjs|nsi)$/.test(file);
 async function walk(directory,prefix='') {
   const files=[];
   for (const entry of await fs.readdir(directory,{withFileTypes:true})) {
     const relative=prefix+entry.name;
     if (entry.isSymbolicLink()) throw new Error(`Symlink refused: ${relative}`);
     if (entry.isDirectory()) {
-      if (!relative.startsWith('mobile')&&!['src','bin','docs','test','test/fixtures','test/fixtures/gguf-ref','native','desktop','desktop/renderer','desktop/renderer/locales'].includes(relative)) continue;
+      if (!relative.startsWith('mobile')&&!['src','bin','docs','test','test/fixtures','test/fixtures/gguf-ref','native','desktop','desktop/renderer','desktop/renderer/locales','desktop/installers'].includes(relative)) continue;
       files.push(...await walk(path.join(directory,entry.name),relative+'/'));
     } else if (entry.isFile() && permitted(relative)) files.push(relative);
   }

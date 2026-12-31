@@ -149,5 +149,14 @@ export const hi = {
   "message.finishReason.stop": "स्टॉप टोकन",
   "message.finishReason.length": "टोकन सीमा",
   "message.finishReason.cancelled": "रद्द किया गया",
-  "chat.new": "नई बातचीत"
+  "chat.new": "नई बातचीत",
+  "firstRun.title": "अपना पहला मॉडल पाएँ",
+  "firstRun.body": "चैट शुरू करने के लिए एक छोटा मॉडल डाउनलोड करें। उसके बाद चैट ऑफ़लाइन चलती है। जवाब धीमे हो सकते हैं।",
+  "firstRun.details": "{name} · लगभग {size} GB · लाइसेंस {license}",
+  "firstRun.source": "स्रोत: {source}",
+  "firstRun.space": "खाली जगह: {free} GB। इस मॉडल को लगभग {size} GB चाहिए।",
+  "firstRun.noSpace": "पर्याप्त जगह नहीं है: {free} GB खाली, लगभग {size} GB चाहिए। जगह खाली करें और फिर कोशिश करें।",
+  "firstRun.start": "डाउनलोड करके शुरू करें",
+  "firstRun.retry": "फिर कोशिश करें",
+  "firstRun.skip": "अभी छोड़ें"
 };

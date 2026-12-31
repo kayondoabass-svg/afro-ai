@@ -149,5 +149,14 @@ export const fr = {
   "message.finishReason.stop": "jeton d'arrêt",
   "message.finishReason.length": "limite de jetons",
   "message.finishReason.cancelled": "annulé",
-  "chat.new": "Nouvelle conversation"
+  "chat.new": "Nouvelle conversation",
+  "firstRun.title": "Obtenez votre premier modèle",
+  "firstRun.body": "Téléchargez un petit modèle pour commencer à discuter. Ensuite, la discussion fonctionne hors ligne. Les réponses peuvent être lentes.",
+  "firstRun.details": "{name} · environ {size} Go · licence {license}",
+  "firstRun.source": "Source : {source}",
+  "firstRun.space": "Espace libre : {free} Go. Ce modèle nécessite environ {size} Go.",
+  "firstRun.noSpace": "Espace insuffisant : {free} Go libres, environ {size} Go nécessaires. Libérez de la place puis réessayez.",
+  "firstRun.start": "Télécharger et commencer",
+  "firstRun.retry": "Réessayer",
+  "firstRun.skip": "Ignorer pour le moment"
 };

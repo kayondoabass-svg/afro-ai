@@ -149,5 +149,14 @@ export const sw = {
   "message.finishReason.stop": "ishara ya kusitisha",
   "message.finishReason.length": "kikomo cha ishara",
   "message.finishReason.cancelled": "imeghairiwa",
-  "chat.new": "Mazungumzo mapya"
+  "chat.new": "Mazungumzo mapya",
+  "firstRun.title": "Pata modeli yako ya kwanza",
+  "firstRun.body": "Pakua modeli moja ndogo ili uanze kuzungumza. Baada ya hapo, mazungumzo yanafanya kazi bila mtandao. Majibu yanaweza kuchelewa.",
+  "firstRun.details": "{name} · takriban GB {size} · leseni {license}",
+  "firstRun.source": "Chanzo: {source}",
+  "firstRun.space": "Nafasi iliyo wazi: GB {free}. Modeli hii inahitaji takriban GB {size}.",
+  "firstRun.noSpace": "Nafasi haitoshi: GB {free} zimebaki, zinahitajika takriban GB {size}. Ongeza nafasi kisha ujaribu tena.",
+  "firstRun.start": "Pakua na uanze",
+  "firstRun.retry": "Jaribu tena",
+  "firstRun.skip": "Ruka kwa sasa"
 };

@@ -149,5 +149,14 @@ export const zu = {
   "message.finishReason.stop": "stop token [L36]",
   "message.finishReason.length": "umkhawulo wamathokheni [L40]",
   "message.finishReason.cancelled": "ikhanseliwe [L44]",
-  "chat.new": "Ingxoxo entsha"
+  "chat.new": "Ingxoxo entsha",
+  "firstRun.title": "Thola imodeli yakho yokuqala",
+  "firstRun.body": "Landa imodeli eyodwa encane ukuze uqale ukuxoxa. Ngemva kwalokho, ingxoxo isebenza ngaphandle kwe-inthanethi. Izimpendulo zingahamba kancane.",
+  "firstRun.details": "{name} · cishe u-{size} GB · ilayisense {license}",
+  "firstRun.source": "Umthombo: {source}",
+  "firstRun.space": "Isikhala esikhululekile: {free} GB. Le modeli idinga cishe u-{size} GB.",
+  "firstRun.noSpace": "Asikho isikhala esanele: {free} GB okukhululekile, kudingeka cishe u-{size} GB. Khulula isikhala bese uzama futhi.",
+  "firstRun.start": "Landa uqale",
+  "firstRun.retry": "Zama futhi",
+  "firstRun.skip": "Yeqa okwamanje"
 };

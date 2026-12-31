@@ -149,5 +149,14 @@ export const ha = {
   "message.finishReason.stop": "alamar tsayawa",
   "message.finishReason.length": "iyakar alama",
   "message.finishReason.cancelled": "an soke",
-  "chat.new": "Sabuwar tattaunawa"
+  "chat.new": "Sabuwar tattaunawa",
+  "firstRun.title": "Samu samfurin ku na farko",
+  "firstRun.body": "Sauke ƙaramin samfuri guda don fara hira. Bayan haka, hira tana aiki ba tare da intanet ba. Amsoshi na iya yin jinkiri.",
+  "firstRun.details": "{name} · kusan GB {size} · lasisi {license}",
+  "firstRun.source": "Tushe: {source}",
+  "firstRun.space": "Sararin da ya rage: GB {free}. Wannan samfuri yana buƙatar kusan GB {size}.",
+  "firstRun.noSpace": "Babu isasshen sarari: GB {free} ya rage, ana buƙatar kusan GB {size}. Share wasu abubuwa sannan a sake gwadawa.",
+  "firstRun.start": "Sauke kuma a fara",
+  "firstRun.retry": "Sake gwadawa",
+  "firstRun.skip": "Tsallake yanzu"
 };

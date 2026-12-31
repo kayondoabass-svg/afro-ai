@@ -1,5 +1,6 @@
 import { bridge, isPreview } from "./bridge.mjs";
 import { initializeLibrary } from "./library-panel.mjs";
+import { initializeFirstRun } from "./first-run.mjs";
 import { createPreferencesRuntime, LANGUAGE_OPTIONS, LANGUAGE_NAMES } from "./preferences.mjs";
 
 const byId = (id) => document.getElementById(id);
@@ -651,6 +652,16 @@ window.addEventListener("keyo:localechange", () => {
 
 elements.newChat.addEventListener("click", createConversation);
 initializeLibrary({ t });
+initializeFirstRun({ bridge, t, onReady: async state => {
+  appState = state;
+  elements.mode.value = state.model?.chatTemplate ? "chat" : "completion";
+  elements.maxTokens.value = "32";
+  elements.tokenValue.textContent = "32";
+  renderState();
+  if (!activeChat) await createConversation();
+  renderControls();
+  elements.prompt.focus();
+} });
 if (elements.chooseGguf) elements.chooseGguf.addEventListener("click", chooseGguf);
 elements.chooseModel.addEventListener("click", chooseModel);
 elements.unloadModel.addEventListener("click", unloadModel);

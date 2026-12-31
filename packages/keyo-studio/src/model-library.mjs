@@ -85,6 +85,7 @@ export class ModelLibrary extends EventEmitter {
         repository:m.repository,revision:m.revision,bytes:total(m),installed,resumable:await exists(partial)};
     }));
   }
+  async freeSpace(){await this.init();const disk=await fs.statfs(this.root);return disk.bavail*disk.bsize;}
   cancel(){this.active?.abort.abort();}
   async verifiedPath(id,signal){
     const model=this.model(id),dir=path.join(this.root,id);await this.init();await this.owned(dir,model);

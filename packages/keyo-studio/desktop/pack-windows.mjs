@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { buildWindowsInstaller, signWindows } from './installers/windows.mjs';
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -107,8 +108,9 @@ await fs.rename(path.join(directory, 'electron.exe'), path.join(directory, 'KEYO
 }
 const destination = path.join(directory, 'resources/app');
 await fs.mkdir(destination, { recursive: true });
+const buildOnly = path.join(root, 'desktop', 'installers');
 for (const dir of ['src', 'desktop', 'bin']) {
-  await fs.cp(path.join(root, dir), path.join(destination, dir), { recursive: true });
+  await fs.cp(path.join(root, dir), path.join(destination, dir), { recursive: true, filter: source => source !== buildOnly });
 }
 await fs.mkdir(path.join(destination, 'native'), { recursive: true });
 for (const file of ['kernels.cc', 'build.mjs']) {
@@ -135,6 +137,8 @@ await fs.writeFile(
   'Models use Internet bandwidth; prompts remain local. CPU generation can be slow.\r\n' +
   'Do not disable your security software to run this package. Check the release checksum and source first.\r\n',
 );
+// Signs only when a certificate is configured, before anything is archived.
+const signed = await signWindows(path.join(directory, 'KEYO Studio.exe'));
 const filename = `${name}.zip`;
 const archivePath = path.join(output, filename);
 if (process.platform === 'win32') {
@@ -154,7 +158,7 @@ const release = {
   sha256: hash.digest('hex'),
   electronVersion: electron.version,
   officialRuntimeSha256: expected,
-  signed: false,
+  signed,
   executionVerified: false,
   modelsIncluded: false,
   engine: 'keyo-cpu',
@@ -166,3 +170,4 @@ const release = {
 };
 await fs.writeFile(path.join(output, 'windows-release.json'), JSON.stringify(release, null, 2), { flag: 'wx' });
 console.log(JSON.stringify(release, null, 2));
+await buildWindowsInstaller({ directory, output, version: pkg.version, signed });

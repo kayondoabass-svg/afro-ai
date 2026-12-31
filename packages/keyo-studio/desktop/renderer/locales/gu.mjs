@@ -149,5 +149,14 @@ export const gu = {
   "message.finishReason.stop": "સ્ટોપ ટોકન",
   "message.finishReason.length": "ટોકન મર્યાદા",
   "message.finishReason.cancelled": "રદ કરેલ",
-  "chat.new": "નવી વાતચીત"
+  "chat.new": "નવી વાતચીત",
+  "firstRun.title": "તમારું પહેલું મૉડલ મેળવો",
+  "firstRun.body": "ચેટ શરૂ કરવા એક નાનું મૉડલ ડાઉનલોડ કરો. તે પછી ચેટ ઑફલાઇન ચાલે છે. જવાબો ધીમા હોઈ શકે છે.",
+  "firstRun.details": "{name} · આશરે {size} GB · લાઇસન્સ {license}",
+  "firstRun.source": "સ્રોત: {source}",
+  "firstRun.space": "ખાલી જગ્યા: {free} GB. આ મૉડલને આશરે {size} GB જોઈએ.",
+  "firstRun.noSpace": "પૂરતી જગ્યા નથી: {free} GB ખાલી, આશરે {size} GB જોઈએ. જગ્યા ખાલી કરીને ફરી પ્રયાસ કરો.",
+  "firstRun.start": "ડાઉનલોડ કરીને શરૂ કરો",
+  "firstRun.retry": "ફરી પ્રયાસ કરો",
+  "firstRun.skip": "હમણાં છોડો"
 };

@@ -149,5 +149,14 @@ export const tw = {
   "message.finishReason.stop": "stop token",
   "message.finishReason.length": "token limit",
   "message.finishReason.cancelled": "wɔayi afi hɔ",
-  "chat.new": "Nkɔmmɔ foforo"
+  "chat.new": "Nkɔmmɔ foforo",
+  "firstRun.title": "Nya wo model a edi kan",
+  "firstRun.body": "Twe model ketewa baako na hyɛ nkɔmmɔbɔ ase. Ɛno akyi no, nkɔmmɔbɔ yɛ adwuma a internet nhia. Mmuae no betumi ayɛ brɛoo.",
+  "firstRun.details": "{name} · bɛyɛ GB {size} · tumi krataa {license}",
+  "firstRun.source": "Baabi a efi: {source}",
+  "firstRun.space": "Baabi a ada mpan: GB {free}. Model yi hia bɛyɛ GB {size}.",
+  "firstRun.noSpace": "Baabi nnɔɔso: GB {free} na aka, ehia bɛyɛ GB {size}. Yi biribi fi so na san sɔ hwɛ.",
+  "firstRun.start": "Twe na fi ase",
+  "firstRun.retry": "San sɔ hwɛ",
+  "firstRun.skip": "Gyae mprempren"
 };

@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {buildMacInstaller} from './installers/macos.mjs';
 
 const run=promisify(execFile),require=createRequire(import.meta.url);
 const root=fileURLToPath(new URL('..',import.meta.url));
@@ -134,3 +135,4 @@ const release={version:pkg.version,platform:'darwin',architecture:arch,filename,
   status:adHocSigned?'ad-hoc developer build; macOS GUI unverified':'cross-built preview; finish signing on a Mac; macOS GUI unverified'};
 await fs.writeFile(path.join(output,`macos-${arch}-release.json`),JSON.stringify(release,null,2),{flag:'wx'});
 console.log(JSON.stringify(release,null,2));
+await buildMacInstaller({app,output,version:pkg.version,arch,adHocSigned});

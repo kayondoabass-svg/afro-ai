@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('keyo',Object.freeze({
   generate:request => invoke('generate',request),
   cancel:() => invoke('cancel'),
   listModels:()=>invoke('listModels'),
+  freeSpace:()=>invoke('freeSpace'),
   downloadModel:id=>invoke('downloadModel',id),
   cancelDownload:()=>invoke('cancelDownload'),
   loadDownloaded:id=>invoke('loadDownloaded',id),

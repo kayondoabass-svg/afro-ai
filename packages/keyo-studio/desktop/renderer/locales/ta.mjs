@@ -149,5 +149,14 @@ export const ta = {
   "message.finishReason.stop": "நிறுத்த டோக்கன் [L36]",
   "message.finishReason.length": "டோக்கன் வரம்பு [L40]",
   "message.finishReason.cancelled": "ரத்து செய்யப்பட்டது [L44]",
-  "chat.new": "புதிய உரையாடல்"
+  "chat.new": "புதிய உரையாடல்",
+  "firstRun.title": "உங்கள் முதல் மாதிரியைப் பெறுங்கள்",
+  "firstRun.body": "அரட்டையைத் தொடங்க ஒரு சிறிய மாதிரியைப் பதிவிறக்குங்கள். அதன் பிறகு அரட்டை இணையமின்றி இயங்கும். பதில்கள் மெதுவாக இருக்கலாம்.",
+  "firstRun.details": "{name} · சுமார் {size} GB · உரிமம் {license}",
+  "firstRun.source": "மூலம்: {source}",
+  "firstRun.space": "காலி இடம்: {free} GB. இந்த மாதிரிக்கு சுமார் {size} GB தேவை.",
+  "firstRun.noSpace": "போதுமான இடம் இல்லை: {free} GB காலி, சுமார் {size} GB தேவை. இடத்தை விடுவித்து மீண்டும் முயலுங்கள்.",
+  "firstRun.start": "பதிவிறக்கித் தொடங்கு",
+  "firstRun.retry": "மீண்டும் முயல்",
+  "firstRun.skip": "இப்போது தவிர்"
 };

@@ -149,5 +149,14 @@ export const yo = {
   "message.finishReason.stop": "àmì ìdúró [L3]",
   "message.finishReason.length": "ìwọ̀n àmì [L4]",
   "message.finishReason.cancelled": "ti fagile",
-  "chat.new": "Ìjíròrò tuntun"
+  "chat.new": "Ìjíròrò tuntun",
+  "firstRun.title": "Gba àwòṣe àkọ́kọ́ rẹ",
+  "firstRun.body": "Ṣe ìgbàsílẹ̀ àwòṣe kékeré kan láti bẹ̀rẹ̀ ìfọ̀rọ̀wérọ̀. Lẹ́yìn náà, ìfọ̀rọ̀wérọ̀ ń ṣiṣẹ́ láìsí íńtánẹ́ẹ̀tì. Àwọn ìdáhùn lè lọ́ra.",
+  "firstRun.details": "{name} · nǹkan bí GB {size} · ìwé àṣẹ {license}",
+  "firstRun.source": "Orísun: {source}",
+  "firstRun.space": "Ààyè tó ṣófo: GB {free}. Àwòṣe yìí nílò nǹkan bí GB {size}.",
+  "firstRun.noSpace": "Ààyè kò tó: GB {free} ló ṣófo, a nílò nǹkan bí GB {size}. Tú ààyè sílẹ̀ kí o sì tún gbìyànjú.",
+  "firstRun.start": "Ṣe ìgbàsílẹ̀ kí o bẹ̀rẹ̀",
+  "firstRun.retry": "Tún gbìyànjú",
+  "firstRun.skip": "Fò ó fún ìsinsìnyí"
 };

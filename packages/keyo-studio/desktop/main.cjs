@@ -3,6 +3,11 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 app.setName('KEYO Studio');
+// Release check only: --keyo-smoke-test=<model folder> --keyo-smoke-out=<file>.
+// It loads a local model, generates, reports and exits using a throwaway profile.
+const argument=name=>process.argv.find(value=>value.startsWith(`--${name}=`))?.slice(name.length+3);
+const smokeModel=argument('keyo-smoke-test');
+if (smokeModel) app.setPath('userData',require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'keyo-smoke-')));
 app.enableSandbox();
 if (!app.requestSingleInstanceLock()) app.quit();
 let window, controller, closing=false;
@@ -13,7 +18,7 @@ const trustedUrl=url => {
 };
 const trusted=event => !!window && event.sender === window.webContents &&
   event.senderFrame === window.webContents.mainFrame && trustedUrl(event.senderFrame.url);
-const allowed=new Set(['setUIPreferences','state','chooseModel','chooseGguf','unloadModel','listChats','createChat','getChat','renameChat','deleteChat','generate','cancel','listModels','downloadModel','cancelDownload','loadDownloaded','removeModel']);
+const allowed=new Set(['setUIPreferences','state','chooseModel','chooseGguf','unloadModel','listChats','createChat','getChat','renameChat','deleteChat','generate','cancel','listModels','freeSpace','downloadModel','cancelDownload','loadDownloaded','removeModel']);
 
 app.whenReady().then(async () => {
   const [{ChatStore},{DesktopController},{ModelLibrary},{catalogs}] = await Promise.all([import('./store.mjs'),import('./controller.mjs'),import('../src/model-library.mjs'),import('./renderer/locales/catalogs.mjs')]);
@@ -38,6 +43,7 @@ app.whenReady().then(async () => {
       }
       else if (method === 'state') value=controller.state();
       else if(method==='listModels')value=await library.list();
+      else if(method==='freeSpace')value=await library.freeSpace();
       else if(method==='cancelDownload')library.cancel();
       else if(method==='downloadModel'){
         const model=library.model(payload);
@@ -94,6 +100,13 @@ app.whenReady().then(async () => {
   };
   controller.on('event',event => { if (window && !window.isDestroyed()) window.webContents.send('keyo:event',event); });
   createWindow();
+  if (smokeModel) {
+    const {runSmokeTest}=await import('./smoke.mjs');
+    const passed=await runSmokeTest({window,controller,store,modelDirectory:smokeModel,output:argument('keyo-smoke-out')});
+    await controller.close();
+    app.exit(passed?0:1);
+    return;
+  }
   app.on('activate',() => { if (!window) createWindow(); });
   app.on('second-instance',() => { if (window) { if (window.isMinimized()) window.restore(); window.focus(); } });
 }).catch(error => { dialog.showErrorBox('KEYO Studio could not start',error.message); app.exit(1); });

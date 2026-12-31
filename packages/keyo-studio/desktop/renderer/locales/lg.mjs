@@ -149,5 +149,14 @@ export const lg = {
   "message.finishReason.stop": "akabonero k'okulekeraawo",
   "message.finishReason.length": "ekkomo ly'obubonero",
   "message.finishReason.cancelled": "kyasaziddwamu",
-  "chat.new": "Emboozi empya"
+  "chat.new": "Emboozi empya",
+  "firstRun.title": "Funa modo yo esooka",
+  "firstRun.body": "Wanula modo emu entono otandike okunyumya. Oluvannyuma, okunyumya kukola nga tolina yintaneeti. Ebyokuddamu biyinza okulwawo.",
+  "firstRun.details": "{name} · nga GB {size} · layisinsi {license}",
+  "firstRun.source": "Gye evudde: {source}",
+  "firstRun.space": "Ebbanga eririwo: GB {free}. Modo eno yeetaaga nga GB {size}.",
+  "firstRun.noSpace": "Ebbanga terimala: waliwo GB {free}, heetaagisa nga GB {size}. Jjako ebimu oddemu ogezeeko.",
+  "firstRun.start": "Wanula otandike",
+  "firstRun.retry": "Ddamu ogezeeko",
+  "firstRun.skip": "Buuka kati"
 };

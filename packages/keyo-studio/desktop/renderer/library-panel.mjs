@@ -80,6 +80,7 @@ export async function initializeLibrary({ t = key => key } = {}) {
       setStatus("library.status", { phase: event.phase, percent: Math.round(100 * (event.received ?? 0) / event.total), file: event.file || "" });
     }
   });
+  window.addEventListener("keyo:models-changed", () => { refresh().catch(error => setRawStatus(error.message)); });
   window.addEventListener("keyo:localechange", () => { renderOptions(); controls(); });
   try { await refresh(); if (isPreview) setStatus("library.preview"); }
   catch (error) { setRawStatus(error.message); }

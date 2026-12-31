@@ -149,5 +149,14 @@ export const ar = {
   "message.finishReason.stop": "رمز الإيقاف [L36]",
   "message.finishReason.length": "حد الرموز [L40]",
   "message.finishReason.cancelled": "تم الإلغاء [L44]",
-  "chat.new": "محادثة جديدة"
+  "chat.new": "محادثة جديدة",
+  "firstRun.title": "احصل على نموذجك الأول",
+  "firstRun.body": "نزّل نموذجًا صغيرًا واحدًا لبدء الدردشة. بعد ذلك تعمل الدردشة دون اتصال. قد تكون الإجابات بطيئة.",
+  "firstRun.details": "{name} · حوالي {size} غيغابايت · الترخيص {license}",
+  "firstRun.source": "المصدر: {source}",
+  "firstRun.space": "المساحة الفارغة: {free} غيغابايت. يحتاج هذا النموذج إلى حوالي {size} غيغابايت.",
+  "firstRun.noSpace": "المساحة غير كافية: المتاح {free} غيغابايت والمطلوب حوالي {size} غيغابايت. أخلِ بعض المساحة ثم حاول مجددًا.",
+  "firstRun.start": "نزّل وابدأ",
+  "firstRun.retry": "حاول مجددًا",
+  "firstRun.skip": "تخطَّ الآن"
 };

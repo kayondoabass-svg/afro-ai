@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { buildAppImage } from './installers/linux.mjs';
 
 const run=promisify(execFile);
 if (process.platform !== 'linux') throw new Error('This builder produces Linux packages only. Windows/macOS are not yet verified.');
@@ -86,3 +87,4 @@ const release={name:'KEYO Studio',version:pkg.version,platform:'linux',architect
   modelLimits:'4 GiB single / 32 GiB indexed checkpoint, 512 token context',nativeStatus:'unsigned developer alpha'};
 await fs.writeFile(path.join(output,'release.json'),JSON.stringify(release,null,2));
 console.log(JSON.stringify(release,null,2));
+await buildAppImage({directory,output,version:pkg.version});
