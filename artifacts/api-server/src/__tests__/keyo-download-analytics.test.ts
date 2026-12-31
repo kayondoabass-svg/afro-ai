@@ -107,4 +107,11 @@ describe("KEYO source-specific download statistics",()=>{
     expect(html).toContain(`/api/keyo-studio/outbound/github?asset=KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
     expect(html).toContain('/api/keyo-studio/outbound/hugging-face');
   });
+  it("accepts every download link on the public page, including checksums",async()=>{
+    const app=express();registerKeyoOutbound(app,store());
+    const url=await listen(app);
+    const links=[...keyoStudioPage().matchAll(/href="(\/api\/keyo-studio\/outbound\/[^"]+)"/g)].map(m=>m[1]);
+    expect(links.some(link=>link.endsWith("desktop-SHA256SUMS.txt"))).toBe(true);
+    for(const link of new Set(links)) expect([link,(await fetch(url+link,{redirect:"manual"})).status]).toEqual([link,302]);
+  });
 });
