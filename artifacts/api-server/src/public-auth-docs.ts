@@ -133,12 +133,13 @@ export const LLMS_TXT = `# Afro AI & KEYO Studio
 
 > Afro AI is an AI workspace and document and media creation platform. KEYO Studio is an independent, open-source (MIT) local LLM/SLM runner with its own JavaScript engine and native C++ SIMD kernels (AVX2+FMA on x64, NEON on ARM64). It is not a wrapper around Ollama, llama.cpp or vLLM.
 
-KEYO Studio is an early developer alpha with desktop archives for Windows, macOS and Linux, plus a browser preview.
+KEYO Studio is an early developer alpha with unsigned installers for Windows, macOS and Linux (and portable archives), plus a browser preview.
 
 ## KEYO Studio
 
 - [Download page](${base}/keyo-studio): desktop downloads, platform details and release notes
 - [Browser preview](${base}/keyo-studio/portable/): try the lightweight version without installing a desktop package
+- [Install guide](${KEYO_REPO}/blob/main/desktop/install-guide.md): first-run steps for unsigned builds
 - [Source code](${KEYO_REPO}): README, engine source and MIT licence
 - [Releases](${KEYO_REPO}/releases): versioned archives and SHA-256 checksums
 - [Verified models](${KEYO_REPO}/blob/main/docs/VERIFIED_MODELS.md): measured speed and accuracy checks, with the test hardware
@@ -146,16 +147,17 @@ KEYO Studio is an early developer alpha with desktop archives for Windows, macOS
 ## What works today
 
 - Loads supported GGUF files and Safetensors folders, including Qwen2, Qwen3, Llama, Mistral, Phi-3 and Gemma families; unsupported variants are rejected
+- Installers (Windows setup, macOS disk image, Linux AppImage) with a guided first start that downloads one small model and opens a chat
 - Built-in model library with checksum-verified, resumable downloads; models are separate from the app
 - Command-line server (\`keyo serve\`, Node.js 20+) with a token-protected, OpenAI-style \`/v1/chat/completions\` endpoint covering a subset of the API
 
 ## Current limits (alpha)
 
 - Default context is 512 tokens, and the server returns at most 128 tokens per request
-- Desktop downloads are unsigned portable archives, not installers
+- Installers are not code signed or notarized, so Windows and macOS show a security warning
 - No packaged VPS or background-service install yet, and no image input
 
-Planned, not yet available: installers with guided first run, easier VPS setup and a vision model preview.
+Planned, not yet available: code-signed installers, easier VPS setup and a vision model preview.
 
 ## Afro AI
 

@@ -3,8 +3,8 @@ import { KEYO_VERSION as KEYO_SOURCE_VERSION, KEYO_DESKTOP_VERSION as KEYO_VERSI
 import { escapeKeyoText, keyoLanguages, keyoText, localizeKeyoMarkup, validKeyoLanguage } from "./keyo-studio-i18n";
 import { keyoTrackedHref } from "../shared/keyo-downloads";
 
-// Decimal megabytes of the published v${KEYO_VERSION} desktop archives. Update with each desktop release.
-const APP_SIZE = { windows: "160 MB", linux: "124 MB", macArm: "129 MB", macIntel: "136 MB" } as const;
+// Decimal megabytes of the published v${KEYO_VERSION} desktop installers. Update with each desktop release.
+const APP_SIZE = { windows: "116 MB", linux: "116 MB", macArm: "142 MB", macIntel: "150 MB" } as const;
 
 export function keyoStudioPage(requestedLanguage = "en"): string {
   const language = validKeyoLanguage(requestedLanguage) ?? "en";
@@ -236,26 +236,26 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
         <p class="hero-copy"><strong>KEYO Studio is a local LLM/SLM runner for developers.</strong> Inspect and own model execution on your machine, powered by our own JavaScript and native AVX2+FMA GGUF CPU engine—not a wrapper around Ollama, llama.cpp, or vLLM.</p>
         <div class="get" id="download">
           <div class="get-option" data-os="windows">
-            <a class="button" href="${asset("win32-x64.zip")}">Download for Windows <span class="arrow" aria-hidden="true">↓</span></a>
+            <a class="button" href="${asset("win32-x64-setup.exe")}">Download for Windows <span class="arrow" aria-hidden="true">↓</span></a>
             ${size(APP_SIZE.windows)}
-            <p class="get-meta">Extract All, open KEYO Studio.exe, then download the starter model inside the app.</p>
-            <a class="text-link" href="#install-windows">How to install</a>
+            <p class="get-meta">Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.</p>
+            <a class="text-link" href="#install-windows">How to install</a> · <a class="text-link" href="${asset("win32-x64.zip")}">Portable version</a>
           </div>
           <div class="get-option" data-os="mac">
             <div class="get-buttons">
-              <a class="button" href="${asset("darwin-arm64.zip")}">Download for Mac — Apple Silicon <span class="arrow" aria-hidden="true">↓</span></a>
-              <a class="button secondary" href="${asset("darwin-x64.zip")}">Download for Mac — Intel <span class="arrow" aria-hidden="true">↓</span></a>
+              <a class="button" href="${asset("darwin-arm64.dmg")}">Download for Mac — Apple Silicon <span class="arrow" aria-hidden="true">↓</span></a>
+              <a class="button secondary" href="${asset("darwin-x64.dmg")}">Download for Mac — Intel <span class="arrow" aria-hidden="true">↓</span></a>
             </div>
             <p class="get-meta">Not sure? Apple menu → About This Mac shows your chip.</p>
             ${size(`${APP_SIZE.macArm} / ${APP_SIZE.macIntel}`)}
-            <p class="get-meta">One Terminal step is needed before first launch.</p>
+            <p class="get-meta">Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.</p>
             <a class="text-link" href="#install-macos">How to install</a>
           </div>
           <div class="get-option" data-os="linux">
-            <a class="button" href="${asset("linux-x64.tar.gz")}">Download for Linux <span class="arrow" aria-hidden="true">↓</span></a>
+            <a class="button" href="${asset("linux-x64.AppImage")}">Download for Linux <span class="arrow" aria-hidden="true">↓</span></a>
             ${size(APP_SIZE.linux)}
-            <p class="get-meta">Needs a desktop computer and a few Terminal commands.</p>
-            <a class="text-link" href="#install-linux">How to install</a>
+            <p class="get-meta">Unsigned. Allow the file to run as a program, then open it.</p>
+            <a class="text-link" href="#install-linux">How to install</a> · <a class="text-link" href="${asset("linux-x64.tar.gz")}">Portable version</a>
           </div>
           <div class="get-option" data-os="mobile">
             <div class="get-buttons">
@@ -286,7 +286,7 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
             });
           }());
         </script>
-        <p class="alpha-note">Early test version. The apps are unsigned, so your computer may show a security warning.</p>
+        <p class="alpha-note">Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.</p>
         <p class="alpha-note"><strong>Developer alpha ${KEYO_VERSION}.</strong> Ugandan-built by KEYO Technologies.</p>
       </div>
       <div class="hero-art" aria-label="Diagram showing a local model folder connected to a JavaScript CPU engine and localhost API">
@@ -312,9 +312,9 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
           <table class="platform-table" aria-label="Desktop and mobile platform availability">
             <thead><tr><th scope="col">Platform</th><th scope="col">Download and instructions</th><th scope="col">Verification status</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Windows x64</th><td>Portable ZIP (${KEYO_VERSION}), about ${APP_SIZE.windows}. <a href="#install-windows">Windows instructions</a>.</td><td>Built natively on Windows x64 CI with MSVC AVX2+FMA native addon; unsigned developer build, interactive GUI execution unverified.</td></tr>
-              <tr><th scope="row">Linux x64 desktop</th><td>Archive (${KEYO_VERSION}), about ${APP_SIZE.linux}. <a href="#install-linux">Linux instructions</a>. Requires a graphical desktop—not ARM or a headless VPS.</td><td>Built natively on Ubuntu x64 CI with AVX2+FMA native addon; unsigned developer build, not every distribution is certified.</td></tr>
-              <tr><th scope="row">macOS Apple Silicon / Intel</th><td>Separate arm64 / x64 archives (${KEYO_VERSION}), about ${APP_SIZE.macArm} / ${APP_SIZE.macIntel}. <a href="#install-macos">Mac instructions</a>. No separate Node.js installation.</td><td>Built natively on macOS CI with ARM NEON (arm64) / AVX2+FMA (x64) native addon and ad-hoc signed; not Developer ID signed or notarized.</td></tr>
+              <tr><th scope="row">Windows x64</th><td>Installer or portable ZIP (${KEYO_VERSION}). <a href="#install-windows">Windows instructions</a>.</td><td>Tested in CI: installs, opens, loads a tiny test model and uninstalls. Unsigned.</td></tr>
+              <tr><th scope="row">Linux x64 desktop</th><td>AppImage or tar.gz (${KEYO_VERSION}). <a href="#install-linux">Linux instructions</a>. Requires a graphical desktop—not ARM or a headless VPS.</td><td>Tested in CI: opens and loads a tiny test model. Built on Ubuntu 22.04 (glibc 2.33 or newer). Unsigned; not every distribution is tested.</td></tr>
+              <tr><th scope="row">macOS Apple Silicon / Intel</th><td>Disk image or ZIP (${KEYO_VERSION}) for arm64 and x64. <a href="#install-macos">Mac instructions</a>. No separate Node.js installation.</td><td>Tested in CI: opens and loads a tiny test model. Ad-hoc signed; not Developer ID signed or notarized.</td></tr>
               <tr><th scope="row">Android</th><td><a href="https://github.com/kayondoabass-svg/keyo-studio/releases/tag/v${KEYO_SOURCE_VERSION}">Portable source ${KEYO_SOURCE_VERSION}</a></td><td>No Android APK is published for this release. Use the browser app above. Physical-device inference, battery and speed not certified. Models are separate downloads.</td></tr>
               <tr><th scope="row">iOS iPhone / iPad</th><td>No native iOS application yet.</td><td>Desktop archives do not run on iOS. Browser runtime requires OPFS, Web Locks and sufficient local storage; Safari inference has not been certified.</td></tr>
             </tbody>
@@ -325,38 +325,38 @@ export function keyoStudioPage(requestedLanguage = "en"): string {
 
     <section class="section" id="install-linux">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">Linux / x64 desktop</div><div><h2>Extract, launch, then load a model.</h2><p class="section-intro"><a href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-linux-x64.tar.gz">Download the Linux desktop archive</a> (${APP_SIZE.linux}). Open Terminal and run these commands as your normal user—not with sudo.</p></div></div>
+        <div class="section-head"><div class="section-kicker">Linux / x64 desktop</div><div><h2>Open the AppImage, then load a model.</h2><p class="section-intro"><a href="${asset("linux-x64.AppImage")}">Download the Linux AppImage</a> (${APP_SIZE.linux}). Open Terminal and run these commands as your normal user—not with sudo.</p></div></div>
         <pre style="overflow-x:auto; padding:20px; border:1px solid var(--line); border-radius:5px">cd ~/Downloads
-tar -xzf KEYO-Studio-${KEYO_VERSION}-linux-x64.tar.gz
-cd KEYO-Studio-${KEYO_VERSION}-linux-x64
-./keyo-studio</pre>
-        <p class="section-intro">Keep the extracted files together. In Model library, select Qwen2.5 0.5B Instruct → Download model → accept the licence and bandwidth confirmation → wait for verification → Load downloaded model → create a conversation. Try “2+2=? Reply with just the number.” The model downloads separately (about 1 GB); afterwards, generation works offline without an account or AI API credits.</p>
+chmod +x KEYO-Studio-${KEYO_VERSION}-linux-x64.AppImage
+./KEYO-Studio-${KEYO_VERSION}-linux-x64.AppImage</pre>
+        <p class="section-intro">The AppImage needs FUSE. If it does not start, use the <a href="${asset("linux-x64.tar.gz")}">portable tar.gz archive</a>: extract it and run ./keyo-studio.</p>
+        <p class="section-intro">On first start choose Download and start, or in Model library select Qwen2.5 0.5B Instruct → Download model → accept the licence and bandwidth confirmation → wait for verification → Load downloaded model → create a conversation. Try “2+2=? Reply with just the number.” The model downloads separately (about 1 GB); afterwards, generation works offline without an account or AI API credits.</p>
         <p class="alpha-note">Missing library or sandbox error? Report the exact message and Linux distribution/version. Do not disable the sandbox or run as root to bypass an error.</p>
       </div>
     </section>
 
     <section class="section" id="install-macos">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">macOS / Developer preview</div><div><h2>Choose your Mac’s processor.</h2><p class="section-intro">macOS 13 or newer. Apple menu → About This Mac: an Apple M-series chip needs arm64; an Intel processor needs x64. Use the matching archive, not the Windows or Linux package.</p></div></div>
+        <div class="section-head"><div class="section-kicker">macOS / Developer preview</div><div><h2>Choose your Mac’s processor.</h2><p class="section-intro">macOS 13 or newer. Apple menu → About This Mac: an Apple M-series chip needs arm64; an Intel processor needs x64.</p></div></div>
         <div class="actions">
-          <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-darwin-arm64.zip">Mac Apple Silicon — developer preview</a>
-          <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-darwin-x64.zip">Mac Intel — developer preview</a>
+          <a class="button secondary" href="${asset("darwin-arm64.dmg")}">Mac Apple Silicon — developer preview</a>
+          <a class="button secondary" href="${asset("darwin-x64.dmg")}">Mac Intel — developer preview</a>
         </div>
-        <p class="section-intro">Extract the entire ZIP and read READ-ME-FIRST.txt for the runtime’s minimum macOS version. These cross-built previews require a local signing step: open Terminal, change into the extracted KEYO-Studio folder, then run <code>bash finish-on-mac.command</code>. The script only applies local ad-hoc code signatures; it is not Apple notarization and does not bypass Gatekeeper. After it succeeds, open KEYO Studio.app and follow the same Model library → download → load → new conversation steps above.</p>
-        <p class="alpha-note"><strong>Not a certified Mac release.</strong> If macOS blocks opening or the signing step fails, report the exact message and Mac processor/macOS version. Do not disable Gatekeeper, remove quarantine, or bypass security protections. A real Mac GUI test and Apple-signed/notarized distribution remain separate requirements.</p>
+        <p class="section-intro">Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.</p>
+        <p class="alpha-note"><strong>Not a certified Mac release.</strong> Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.</p>
       </div>
     </section>
 
     <section class="section" id="install-windows">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">Windows / First run</div><div><h2>Download, open, then try a model.</h2><p class="section-intro">Portable means there is no installer wizard. Use Windows x64. This is an unsigned developer alpha; execution on Windows is not yet certified.</p></div></div>
+        <div class="section-head"><div class="section-kicker">Windows / First run</div><div><h2>Download, open, then try a model.</h2><p class="section-intro">Unsigned developer alpha for Windows x64; execution on every Windows computer is not yet certified. The installer adds Start menu and desktop shortcuts.</p></div></div>
         <div class="work-grid">
-          <article class="work-card"><span class="mini-label">Step 1 / Get the app</span><h3>Choose the Windows ZIP.</h3><p>Use the Windows download button above. The filename must be KEYO-Studio-${KEYO_VERSION}-win32-x64.zip (about ${APP_SIZE.windows}). Source code, source.tgz, github-upload and release-files ZIPs are for developers—not the runnable Windows app. Wait for the download to finish.</p></article>
-          <article class="work-card"><span class="mini-label">Step 2 / Extract everything</span><h3>Right-click → Extract All.</h3><p>In Downloads, right-click the ZIP, select Extract All, then Extract. Open the extracted folder and double-click KEYO Studio.exe. Do not run it inside the ZIP or move only the EXE. Keep the other files beside it. No separate Node.js installation is needed.</p></article>
-          <article class="work-card"><span class="mini-label">Step 3 / Get a small model</span><h3>Open Model library.</h3><p>Select Qwen2.5 0.5B Instruct, click Download model, and review the licence and bandwidth confirmation. Keep Internet connected until downloading and checksum verification finish. Allow about 1 GB for this separate model download. Start with 0.5B; 7B and 14B operation is not certified.</p></article>
+          <article class="work-card"><span class="mini-label">Step 1 / Get the app</span><h3>Download the setup file.</h3><p>Use the Windows download button above. The filename must be KEYO-Studio-${KEYO_VERSION}-win32-x64-setup.exe (about ${APP_SIZE.windows}). Source code and release-files ZIPs are for developers. Wait for the download to finish.</p></article>
+          <article class="work-card"><span class="mini-label">Step 2 / Install</span><h3>Open the setup file.</h3><p>If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.</p></article>
+          <article class="work-card"><span class="mini-label">Step 3 / Get a small model</span><h3>Choose Download and start.</h3><p>The first screen offers Qwen2.5 0.5B Instruct, about 1 GB, with its licence and your free disk space. Stay connected until downloading and checksum verification finish. If you skip it, use Model library later. Start with 0.5B; 7B and 14B operation is not certified.</p></article>
           <article class="work-card"><span class="mini-label">Step 4 / Load and chat</span><h3>Load downloaded model.</h3><p>Click Load downloaded model and wait for the loaded status. Create a new conversation, then send: “2+2=? Reply with just the number.” The expected answer is 4. CPU generation can be slow; allow it to finish or use the app’s cancellation control.</p></article>
           <article class="work-card"><span class="mini-label">Step 5 / Test offline</span><h3>Disconnect and ask again.</h3><p>After downloading and loading, disconnect Wi-Fi and ask another short question. Generation runs locally without an AI API key or inference credits. Close and reopen the app to check saved conversations; load the downloaded model again if needed. No account is required for these local tests.</p></article>
-          <article class="work-card"><span class="mini-label">Troubleshooting / Stay safe</span><h3>Check the exact message.</h3><p>No EXE? Check the ZIP filename in step 1. Slow download? Resume through your browser when supported. Windows warning, missing DLL or launch failure? Keep the exact message and report it with your Windows version. Do not disable antivirus or other security protections. Compare SHA-256 with the release checksum file if you need to verify the archive.</p></article>
+          <article class="work-card"><span class="mini-label">Troubleshooting / Stay safe</span><h3>Check the exact message.</h3><p>Slow download? Resume it in your browser when supported. Windows warning, missing DLL or launch failure? Keep the exact message and report it with your Windows version. Do not disable antivirus or other security protections. Compare SHA-256 with the release checksum file to verify the download.</p></article>
         </div>
       </div>
     </section>
@@ -375,7 +375,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
 
     <section class="section" id="quickstart">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">02 / Quickstart</div><div><h2>Run a GGUF file—or a Safetensors folder.</h2><p class="section-intro">CLI (${KEYO_SOURCE_VERSION}): install the source package, optionally build the x86_64 native AVX2+FMA kernels on Linux/macOS, and point KEYO at any supported .gguf file or Safetensors directory. Desktop (${KEYO_VERSION}): extract the archive and use Model library. Models are not bundled.</p></div></div>
+        <div class="section-head"><div class="section-kicker">02 / Quickstart</div><div><h2>Run a GGUF file—or a Safetensors folder.</h2><p class="section-intro">CLI (${KEYO_SOURCE_VERSION}): install the source package, optionally build the x86_64 native AVX2+FMA kernels on Linux/macOS, and point KEYO at any supported .gguf file or Safetensors directory. Desktop (${KEYO_VERSION}): install the app and use Model library. Models are not bundled.</p></div></div>
         <div class="install-layout">
           <div>
             <div class="code-card">
@@ -418,7 +418,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
           <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>Authenticated localhost API</strong><p>Versioned localhost server with Bearer auth, bounded FIFO request queue (HTTP 503 when full), /v1/completions, /v1/chat/completions (with tool_call parsing), and /v1/embeddings.</p></div></div>
           <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Not included: 1-bit/ternary IQ1/TQ formats or 7B–30B certification</strong><p>Experimental 1-bit and ternary IQ1/TQ formats fail explicitly. Real-model verification currently covers 0.5B and 135M checkpoints; actual 7B/14B/30B real-host certification, multimodal input, and fine-tuning are not included.</p></div></div>
           <div class="scope-row"><span class="scope-icon" aria-hidden="true">+</span><div><strong>No paid API, no telemetry</strong><p>Execution stays local; there is no cloud prompt service or telemetry collection.</p></div></div>
-          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Desktop packages are unsigned developer alphas</strong><p>Windows portable ZIP, Linux tar.gz, and macOS arm64/x64 archives (${KEYO_VERSION}) are built natively in CI with bundled native C++ addons, but are not Authenticode-signed or Apple Developer ID notarized. Never disable security protections to run a package.</p></div></div>
+          <div class="scope-row"><span class="scope-icon no" aria-hidden="true">−</span><div><strong>Desktop packages are unsigned developer alphas</strong><p>Windows setup, macOS disk images, Linux AppImage and portable archives (${KEYO_VERSION}) are built in CI with bundled native C++ addons, but are not Authenticode-signed or Apple Developer ID notarized. Never disable security protections to run a package.</p></div></div>
         </div>
         <div class="boundary-note"><strong>Alpha caution:</strong> Local execution does not automatically make every workflow secure or production-ready. Review the source, keep the authenticated API on localhost, and evaluate the model and its license before use.</div>
       </div>
@@ -426,7 +426,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
 
     <section class="section" id="release">
       <div class="wrap">
-        <div class="section-head"><div class="section-kicker">05 / Get the alpha</div><div><h2>Choose the app or developer source.</h2><p class="section-intro">Download a portable ${KEYO_VERSION} desktop archive above (Windows, Linux, or macOS with bundled GGUF + native SIMD kernels), or use the ${KEYO_SOURCE_VERSION} developer source and CLI below (requires Node.js 20 or newer).</p></div></div>
+        <div class="section-head"><div class="section-kicker">05 / Get the alpha</div><div><h2>Choose the app or developer source.</h2><p class="section-intro">Download a ${KEYO_VERSION} desktop installer above (Windows, Linux, or macOS with bundled GGUF + native SIMD kernels), or use the ${KEYO_SOURCE_VERSION} developer source and CLI below (requires Node.js 20 or newer).</p></div></div>
         <div class="release">
           <div><h3>KEYO Studio ${KEYO_SOURCE_VERSION}</h3><p>GGUF &amp; AVX2+FMA developer alpha · Source package · Model weights not included</p></div>
           <div class="actions" style="margin:0">
@@ -434,6 +434,7 @@ cd KEYO-Studio-${KEYO_VERSION}-linux-x64
             <a class="button secondary" href="/downloads/keyo-studio/${KEYO_RELEASE_BUNDLE}">Developer release files — not the Windows app</a>
             <a class="button secondary" href="${KEYO_PUBLIC_LINKS.githubRelease}" target="_blank" rel="noopener noreferrer">GitHub prerelease</a>
             <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_VERSION}/KEYO-Studio-${KEYO_VERSION}-linux-x64.tar.gz">Linux desktop archive (${KEYO_VERSION})</a>
+            <a class="button secondary" href="${asset("win32-x64.zip")}">Windows portable ZIP (${KEYO_VERSION})</a>
             <a class="button secondary" href="${asset("desktop-SHA256SUMS.txt")}">Desktop SHA-256 checksums</a>
             <a class="button secondary" href="${KEYO_PUBLIC_LINKS.github}/releases/tag/v${KEYO_VERSION}">All release files</a>
             <a class="button secondary" href="/api/keyo-studio/release">Release API <span class="arrow" aria-hidden="true">↗</span></a>

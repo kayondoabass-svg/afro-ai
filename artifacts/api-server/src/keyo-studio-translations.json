@@ -211,7 +211,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Experimental. It needs free storage and may not work on every phone.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Early test version. The apps are unsigned, so your computer may show a security warning.",
     "All platforms": "All platforms",
-    "For developers: source code, checksums and commands": "For developers: source code, checksums and commands"
+    "For developers: source code, checksums and commands": "For developers: source code, checksums and commands",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.",
+    "Portable version": "Portable version",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Unsigned. Allow the file to run as a program, then open it.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message."
   },
   "sw": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — AI ya ndani, inayoweza kuchunguzwa",
@@ -425,7 +433,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Ya majaribio. Inahitaji nafasi ya hifadhi na huenda isifanye kazi kwenye kila simu.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Toleo la majaribio ya mapema. Programu hazijatiwa saini, hivyo kompyuta yako inaweza kuonyesha onyo la usalama.",
     "All platforms": "Mifumo yote",
-    "For developers: source code, checksums and commands": "Kwa wasanidi: msimbo chanzo, checksum na amri"
+    "For developers: source code, checksums and commands": "Kwa wasanidi: msimbo chanzo, checksum na amri",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Kisakinishi hakijatiwa sahihi. Ukiona “Windows protected your PC”, chagua More info, kisha Run anyway.",
+    "Portable version": "Toleo lisilohitaji kusakinisha",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Haijatiwa sahihi. Buruta hadi Applications, fungua mara moja, kisha chagua Open Anyway katika System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Haijatiwa sahihi. Ruhusu faili iendeshwe kama programu, kisha uifungue.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Toleo la mapema la majaribio. Visakinishi havijatiwa sahihi, kwa hivyo kompyuta yako itakuonya. Pakua kutoka ukurasa huu pekee na uache ulinzi wako wa usalama ukiwa umewashwa.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Ukiona “Windows protected your PC”, chagua More info, hakikisha jina la faili, kisha chagua Run anyway. Fanya hivi kwa faili iliyopakuliwa kutoka ukurasa huu pekee. Huhitaji kusakinisha Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Fungua faili ya .dmg na uburute KEYO Studio hadi Applications. Ifungue mara moja; macOS itasema haiwezi kumthibitisha mtengenezaji. Kisha fungua System Settings → Privacy & Security na uchague Open Anyway kwa KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Haijatiwa sahihi, haijathibitishwa na Apple, na bado haijajaribiwa kwenye Mac halisi. Acha Gatekeeper na ulinzi mwingine ukiwa umewashwa. Isipofunguka, ripoti ujumbe kamili."
   },
   "ar": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — ذكاء اصطناعي محلي، متاح للفحص",
@@ -639,7 +655,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "تجريبي. يحتاج إلى مساحة تخزين فارغة وقد لا يعمل على كل هاتف.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "إصدار تجريبي مبكر. التطبيقات غير موقّعة، لذا قد يعرض حاسوبك تحذيرًا أمنيًا.",
     "All platforms": "كل المنصات",
-    "For developers: source code, checksums and commands": "للمطوّرين: الشيفرة المصدرية وقيم التحقق والأوامر"
+    "For developers: source code, checksums and commands": "للمطوّرين: الشيفرة المصدرية وقيم التحقق والأوامر",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "المثبّت غير موقّع. إذا ظهرت رسالة “Windows protected your PC” فاختر More info ثم Run anyway.",
+    "Portable version": "النسخة المحمولة",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "غير موقّع. اسحبه إلى Applications وافتحه مرة واحدة، ثم اختر Open Anyway من System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "غير موقّع. اسمح بتشغيل الملف كبرنامج ثم افتحه.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "نسخة تجريبية مبكرة. برامج التثبيت غير موقّعة، لذا سيحذّرك حاسوبك. نزّل من هذه الصفحة فقط وأبقِ وسائل الحماية مفعّلة.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "إذا ظهرت رسالة “Windows protected your PC” فاختر More info وتحقق من اسم الملف ثم اختر Run anyway. افعل ذلك فقط مع ملف نُزّل من هذه الصفحة. لا حاجة إلى تثبيت Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "افتح ملف ‎.dmg واسحب KEYO Studio إلى Applications. افتحه مرة واحدة؛ سيقول macOS إنه لا يستطيع التحقق من المطوّر. ثم افتح System Settings → Privacy & Security واختر Open Anyway لـ KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "غير موقّع، وغير موثّق من Apple، ولم يُختبر بعد على جهاز Mac فعلي. أبقِ Gatekeeper ووسائل الحماية الأخرى مفعّلة. إذا لم يُفتح فأبلغ عن نص الرسالة بدقة."
   },
   "zu": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — I-AI yasekhaya, evuleleke ukuba ihlolwe",
@@ -853,7 +877,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Iyazanywa. Idinga isikhala sokugcina futhi ingase ingasebenzi kuwo wonke amafoni.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Inguqulo yokuhlola yakuqala. Ama-app awasayiniwe, ngakho ikhompyutha yakho ingase ikhombise isexwayiso sokuvikeleka.",
     "All platforms": "Zonke izinkundla",
-    "For developers: source code, checksums and commands": "Kwabathuthukisi: ikhodi yomthombo, ama-checksum nemiyalo"
+    "For developers: source code, checksums and commands": "Kwabathuthukisi: ikhodi yomthombo, ama-checksum nemiyalo",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Isifaki asisayiniwe. Uma kuvela “Windows protected your PC”, khetha More info, bese uthi Run anyway.",
+    "Portable version": "Inguqulo ephathekayo",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Ayisayiniwe. Hudulela ku-Applications, vula kanye, bese ukhetha Open Anyway ku-System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Ayisayiniwe. Vumela ifayela lisebenze njengohlelo, bese ulivula.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Inguqulo yokuhlola yakuqala. Izifaki azisayiniwe, ngakho ikhompyutha yakho izokuxwayisa. Landa kuleli khasi kuphela futhi ugcine ukuvikeleka kwakho kuvuliwe.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Uma kuvela “Windows protected your PC”, khetha More info, hlola igama lefayela, bese uthi Run anyway. Kwenze lokhu kuphela efayeleni elilandwe kuleli khasi. Akudingeki ufake i-Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Vula ifayela le-.dmg uhudulele i-KEYO Studio ku-Applications. Yivule kanye; i-macOS izothi ayikwazi ukuqinisekisa umakhi. Bese uvula System Settings → Privacy & Security ukhethe Open Anyway ye-KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Ayisayiniwe, ayiqinisekiswanga yi-Apple, futhi ayikahlolwa ku-Mac yangempela. Gcina i-Gatekeeper nokunye ukuvikela kuvuliwe. Uma ingavuleki, bika umyalezo ngokunembile."
   },
   "hi": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — लोकल एआई, जांच के लिए खुला",
@@ -1067,7 +1099,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "प्रायोगिक। इसे खाली स्टोरेज चाहिए और यह हर फ़ोन पर शायद न चले।",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "शुरुआती परीक्षण संस्करण। ऐप्स पर हस्ताक्षर नहीं हैं, इसलिए आपका कंप्यूटर सुरक्षा चेतावनी दिखा सकता है।",
     "All platforms": "सभी प्लेटफ़ॉर्म",
-    "For developers: source code, checksums and commands": "डेवलपर्स के लिए: सोर्स कोड, चेकसम और कमांड"
+    "For developers: source code, checksums and commands": "डेवलपर्स के लिए: सोर्स कोड, चेकसम और कमांड",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "इंस्टॉलर साइन नहीं है। अगर “Windows protected your PC” दिखे, तो More info चुनें, फिर Run anyway।",
+    "Portable version": "पोर्टेबल संस्करण",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "साइन नहीं है। Applications में खींचें, एक बार खोलें, फिर System Settings → Privacy & Security में Open Anyway चुनें।",
+    "Unsigned. Allow the file to run as a program, then open it.": "साइन नहीं है। फ़ाइल को प्रोग्राम की तरह चलने की अनुमति दें, फिर खोलें।",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "शुरुआती परीक्षण संस्करण। इंस्टॉलर साइन नहीं हैं, इसलिए आपका कंप्यूटर चेतावनी देगा। केवल इसी पेज से डाउनलोड करें और सुरक्षा चालू रखें।",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "अगर “Windows protected your PC” दिखे, तो More info चुनें, फ़ाइल का नाम जाँचें, फिर Run anyway चुनें। ऐसा केवल इस पेज से डाउनलोड की गई फ़ाइल के लिए करें। अलग से Node.js इंस्टॉल करने की ज़रूरत नहीं।",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": ".dmg फ़ाइल खोलें और KEYO Studio को Applications में खींचें। इसे एक बार खोलें; macOS कहेगा कि वह डेवलपर की पुष्टि नहीं कर सकता। फिर System Settings → Privacy & Security खोलें और KEYO Studio के लिए Open Anyway चुनें।",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "साइन नहीं है, Apple से नोटराइज़ नहीं है और अभी असली Mac पर जाँचा नहीं गया है। Gatekeeper और अन्य सुरक्षा चालू रखें। न खुले तो सटीक संदेश बताएँ।"
   },
   "es": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — IA local, abierta a inspección",
@@ -1281,7 +1321,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Experimental. Necesita espacio libre y puede no funcionar en todos los teléfonos.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Versión de prueba inicial. Las aplicaciones no están firmadas, así que tu ordenador puede mostrar una advertencia de seguridad.",
     "All platforms": "Todas las plataformas",
-    "For developers: source code, checksums and commands": "Para desarrolladores: código fuente, sumas de verificación y comandos"
+    "For developers: source code, checksums and commands": "Para desarrolladores: código fuente, sumas de verificación y comandos",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Instalador sin firmar. Si aparece “Windows protected your PC”, elige More info y luego Run anyway.",
+    "Portable version": "Versión portátil",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Sin firmar. Arrastra a Applications, ábrela una vez y elige Open Anyway en System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Sin firmar. Permite que el archivo se ejecute como programa y ábrelo.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Versión de prueba temprana. Los instaladores no están firmados, así que tu equipo te avisará. Descarga solo desde esta página y mantén activadas tus protecciones.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Si aparece “Windows protected your PC”, elige More info, comprueba el nombre del archivo y elige Run anyway. Hazlo solo con un archivo descargado desde esta página. No necesitas instalar Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Abre el archivo .dmg y arrastra KEYO Studio a Applications. Ábrelo una vez; macOS dirá que no puede verificar al desarrollador. Después abre System Settings → Privacy & Security y elige Open Anyway para KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Sin firmar, sin certificación notarial de Apple y aún sin probar en un Mac físico. Mantén Gatekeeper y las demás protecciones activadas. Si no se abre, informa del mensaje exacto."
   },
   "fr": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — IA locale, ouverte à l'inspection",
@@ -1495,7 +1543,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Expérimental. Nécessite de l’espace libre et peut ne pas fonctionner sur tous les téléphones.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Version d’essai précoce. Les applications ne sont pas signées : votre ordinateur peut afficher un avertissement de sécurité.",
     "All platforms": "Toutes les plateformes",
-    "For developers: source code, checksums and commands": "Pour les développeurs : code source, sommes de contrôle et commandes"
+    "For developers: source code, checksums and commands": "Pour les développeurs : code source, sommes de contrôle et commandes",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Programme d’installation non signé. Si “Windows protected your PC” apparaît, choisissez More info, puis Run anyway.",
+    "Portable version": "Version portable",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Non signé. Glissez dans Applications, ouvrez une fois, puis choisissez Open Anyway dans System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Non signé. Autorisez l’exécution du fichier comme programme, puis ouvrez-le.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Version d’essai précoce. Les programmes d’installation ne sont pas signés : votre ordinateur vous avertira. Téléchargez uniquement depuis cette page et gardez vos protections activées.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Si “Windows protected your PC” apparaît, choisissez More info, vérifiez le nom du fichier, puis Run anyway. Faites-le uniquement pour un fichier téléchargé depuis cette page. Aucune installation de Node.js n’est nécessaire.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Ouvrez le fichier .dmg et glissez KEYO Studio dans Applications. Ouvrez-le une fois ; macOS indiquera qu’il ne peut pas vérifier le développeur. Ouvrez ensuite System Settings → Privacy & Security et choisissez Open Anyway pour KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Non signé, non notarié par Apple et pas encore vérifié sur un vrai Mac. Gardez Gatekeeper et vos autres protections activés. S’il ne s’ouvre pas, signalez le message exact."
   },
   "lg": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — AI ey'awaka, ey'okunnoonyerezaako",
@@ -1709,7 +1765,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Kikyagezesebwa. Kyetaaga ebbanga era kiyinza obutakola ku buli ssimu.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Enkyusa ey’okugezesa. App teziriiko mukono, n’olwekyo kompyuta yo eyinza okulaga okulabula ku by’okwerinda.",
     "All platforms": "Enkola zonna",
-    "For developers: source code, checksums and commands": "Ku bakola pulogulaamu: koodi, checksum n’ebiragiro"
+    "For developers: source code, checksums and commands": "Ku bakola pulogulaamu: koodi, checksum n’ebiragiro",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Ekissaako app tekitaddwako mukono. Bw’olaba “Windows protected your PC”, londa More info, olwo Run anyway.",
+    "Portable version": "Enkyusa eteetaaga kussaako",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Teteriiko mukono. Sika ogitwale mu Applications, ggulawo omulundi gumu, olwo londa Open Anyway mu System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Teteriiko mukono. Kkiriza fayiro ekole nga pulogulaamu, olwo ogiggulewo.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Enkyusa esookerwako ey’okugezesa. Ebissaako app tebiriiko mukono, n’olwekyo kompyuta yo ejja kukulabula. Wanula ku lupapula luno lwokka era leka obukuumi bwo nga buli ku.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Bw’olaba “Windows protected your PC”, londa More info, kebera erinnya lya fayiro, olwo londa Run anyway. Kino kikole ku fayiro gy’owanudde ku lupapula luno yokka. Teweetaaga kussaako Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Ggulawo fayiro ya .dmg osike KEYO Studio ogitwale mu Applications. Giggulewo omulundi gumu; macOS ejja kugamba nti tesobola kukakasa agikoze. Olwo ggulawo System Settings → Privacy & Security olonde Open Anyway ku KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Teriiko mukono, Apple tennagikakasa, era tennagezesebwa ku Mac yennyini. Leka Gatekeeper n’obukuumi obulala nga buli ku. Bw’egaana okuggulawo, tubuulire obubaka nga bwe buli."
   },
   "yo": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — AI agbegbe, ṣiṣi fun ayẹwo",
@@ -1923,7 +1987,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Ìdánwò ni. Ó nílò àyè ìpamọ́, ó sì lè má ṣiṣẹ́ lórí gbogbo fóònù.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Ẹ̀yà ìdánwò ìbẹ̀rẹ̀. Àwọn áàpù kò ní ìbuwọ́lù, nítorí náà kọ̀ǹpútà rẹ lè fi ìkìlọ̀ ààbò hàn.",
     "All platforms": "Gbogbo ètò",
-    "For developers: source code, checksums and commands": "Fún àwọn olùṣàgbékalẹ̀: koodu orísun, checksum àti àṣẹ"
+    "For developers: source code, checksums and commands": "Fún àwọn olùṣàgbékalẹ̀: koodu orísun, checksum àti àṣẹ",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "A kò fọwọ́ sí ẹ̀rọ ìfisórí yìí. Tí “Windows protected your PC” bá hàn, yan More info, lẹ́yìn náà Run anyway.",
+    "Portable version": "Ẹ̀yà tí kò nílò ìfisórí",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "A kò fọwọ́ sí i. Fà á sí Applications, ṣí i lẹ́ẹ̀kan, lẹ́yìn náà yan Open Anyway nínú System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "A kò fọwọ́ sí i. Gba fáìlì náà láyè láti ṣiṣẹ́ bí ètò, lẹ́yìn náà ṣí i.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Ẹ̀yà àdánwò àkọ́kọ́. A kò fọwọ́ sí àwọn ẹ̀rọ ìfisórí, nítorí náà kọ̀ǹpútà rẹ yóò kìlọ̀ fún ọ. Ṣe ìgbàsílẹ̀ láti ojú-ìwé yìí nìkan, kí o sì jẹ́ kí ààbò rẹ wà ní títàn.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Tí “Windows protected your PC” bá hàn, yan More info, ṣàyẹ̀wò orúkọ fáìlì, lẹ́yìn náà yan Run anyway. Ṣe èyí fún fáìlì tí o gbà láti ojú-ìwé yìí nìkan. O kò nílò láti fi Node.js sórí ẹ̀rọ.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Ṣí fáìlì .dmg kí o fa KEYO Studio sí Applications. Ṣí i lẹ́ẹ̀kan; macOS yóò sọ pé òun kò lè fìdí olùṣe rẹ̀ múlẹ̀. Lẹ́yìn náà ṣí System Settings → Privacy & Security kí o yan Open Anyway fún KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "A kò fọwọ́ sí i, Apple kò tíì fọwọ́ sí i, a kò sì tíì dán an wò lórí Mac gidi. Jẹ́ kí Gatekeeper àti ààbò mìíràn wà ní títàn. Tí kò bá ṣí, sọ ọ̀rọ̀ tó hàn gẹ́lẹ́."
   },
   "ha": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — AI na gida, wadda za a iya dubawa",
@@ -2137,7 +2209,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Na gwaji ne. Yana buƙatar sarari kuma ba lalle ta yi aiki a kowace waya ba.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Sigar gwaji ta farko. Manhajojin ba su da sa hannu, don haka kwamfutarka na iya nuna gargaɗin tsaro.",
     "All platforms": "Duk dandamali",
-    "For developers: source code, checksums and commands": "Ga masu haɓakawa: lambar tushe, checksum da umarni"
+    "For developers: source code, checksums and commands": "Ga masu haɓakawa: lambar tushe, checksum da umarni",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Ba a sa hannu kan mai shigarwa ba. Idan “Windows protected your PC” ya bayyana, zaɓi More info, sannan Run anyway.",
+    "Portable version": "Sigar da ba ta buƙatar shigarwa",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Ba a sa hannu ba. Ja zuwa Applications, buɗe sau ɗaya, sannan zaɓi Open Anyway a System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Ba a sa hannu ba. Ba fayil ɗin izinin aiki a matsayin shiri, sannan buɗe shi.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Sigar gwaji ta farko. Ba a sa hannu kan masu shigarwa ba, don haka kwamfutarka za ta gargaɗe ka. Sauke daga wannan shafi kawai kuma bar kariyarka a kunne.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Idan “Windows protected your PC” ya bayyana, zaɓi More info, duba sunan fayil, sannan zaɓi Run anyway. Yi haka kawai ga fayil da aka sauke daga wannan shafi. Ba kwa buƙatar shigar da Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Buɗe fayil ɗin .dmg ka ja KEYO Studio zuwa Applications. Buɗe shi sau ɗaya; macOS zai ce ba zai iya tabbatar da mai haɓakawa ba. Sannan buɗe System Settings → Privacy & Security ka zaɓi Open Anyway don KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Ba a sa hannu ba, Apple bai tabbatar ba, kuma ba a gwada shi a Mac na ainihi ba tukuna. Bar Gatekeeper da sauran kariya a kunne. Idan bai buɗe ba, ba da rahoton ainihin saƙon."
   },
   "tw": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — Local AI, a woyi sɛ wɔhwɛ mu",
@@ -2351,7 +2431,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Ɛda so yɛ sɔhwɛ. Ehia baabi a ɛda hɔ na ebia ɛrenyɛ adwuma wɔ fon biara so.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Sɔhwɛ nsɛso a edi kan. Wɔnsignee app no, enti wo kɔmputa betumi akyerɛ ahobammɔ kɔkɔbɔ.",
     "All platforms": "Platform nyinaa",
-    "For developers: source code, checksums and commands": "Ma adeyɛfo: source code, checksum ne ahyɛde"
+    "For developers: source code, checksums and commands": "Ma adeyɛfo: source code, checksum ne ahyɛde",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Wɔmfaa nsa nhyɛɛ installer no ase. Sɛ “Windows protected your PC” ba a, paw More info, na paw Run anyway.",
+    "Portable version": "Nea ɛnhia sɛ wode to so",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Wɔmfaa nsa nhyɛɛ ase. Twe kɔ Applications, bue pɛnkoro, afei paw Open Anyway wɔ System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Wɔmfaa nsa nhyɛɛ ase. Ma fael no ho kwan sɛ ɛnyɛ adwuma sɛ program, afei bue.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Sɔhwɛ a edi kan. Wɔmfaa nsa nhyɛɛ installer no ase, enti wo kɔmputa bɛbɔ wo kɔkɔ. Twe fi krataafa yi so nkutoo na ma wo banbɔ nkɔ so.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Sɛ “Windows protected your PC” ba a, paw More info, hwɛ fael din no, afei paw Run anyway. Yɛ eyi ma fael a wotwe fii krataafa yi so nkutoo. Ɛnhia sɛ wode Node.js to so.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Bue .dmg fael no na twe KEYO Studio kɔ Applications. Bue pɛnkoro; macOS bɛka sɛ ontumi nsi nea ɔyɛe no so dua. Afei bue System Settings → Privacy & Security na paw Open Anyway ma KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Wɔmfaa nsa nhyɛɛ ase, Apple nsii so dua, na wɔnsɔ nhwɛɛ wɔ Mac ankasa so. Ma Gatekeeper ne banbɔ a aka nkɔ so. Sɛ anbue a, ka nkrasɛm no pɛpɛɛpɛ kyerɛ yɛn."
   },
   "pt": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — IA local, aberta para inspeção",
@@ -2565,7 +2653,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "Experimental. Precisa de espaço livre e pode não funcionar em todos os telefones.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "Versão inicial de teste. Os aplicativos não são assinados, por isso o computador pode exibir um aviso de segurança.",
     "All platforms": "Todas as plataformas",
-    "For developers: source code, checksums and commands": "Para desenvolvedores: código-fonte, somas de verificação e comandos"
+    "For developers: source code, checksums and commands": "Para desenvolvedores: código-fonte, somas de verificação e comandos",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "Instalador sem assinatura. Se aparecer “Windows protected your PC”, escolha More info e depois Run anyway.",
+    "Portable version": "Versão portátil",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "Sem assinatura. Arraste para Applications, abra uma vez e escolha Open Anyway em System Settings → Privacy & Security.",
+    "Unsigned. Allow the file to run as a program, then open it.": "Sem assinatura. Permita executar o ficheiro como programa e abra-o.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "Versão de teste inicial. Os instaladores não têm assinatura, por isso o computador vai avisá-lo. Descarregue apenas desta página e mantenha as proteções ativas.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "Se aparecer “Windows protected your PC”, escolha More info, confirme o nome do ficheiro e depois Run anyway. Faça isto apenas com um ficheiro descarregado desta página. Não é preciso instalar o Node.js.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "Abra o ficheiro .dmg e arraste o KEYO Studio para Applications. Abra-o uma vez; o macOS dirá que não consegue verificar o programador. Depois abra System Settings → Privacy & Security e escolha Open Anyway para o KEYO Studio.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "Sem assinatura, sem notarização da Apple e ainda não testado num Mac físico. Mantenha o Gatekeeper e as outras proteções ativas. Se não abrir, comunique a mensagem exata."
   },
   "zh": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — 本地 AI，开源可查",
@@ -2779,7 +2875,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "实验功能。需要可用存储空间，并非所有手机都能运行。",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "早期测试版。应用未经签名，电脑可能会显示安全警告。",
     "All platforms": "所有平台",
-    "For developers: source code, checksums and commands": "开发者：源代码、校验和与命令"
+    "For developers: source code, checksums and commands": "开发者：源代码、校验和与命令",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "安装程序未签名。如果出现“Windows protected your PC”，请选择 More info，然后选择 Run anyway。",
+    "Portable version": "便携版",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "未签名。拖到 Applications，打开一次，然后在 System Settings → Privacy & Security 中选择 Open Anyway。",
+    "Unsigned. Allow the file to run as a program, then open it.": "未签名。允许该文件作为程序运行，然后打开。",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "早期测试版。安装程序未签名，因此电脑会发出警告。请仅从本页下载，并保持安全防护开启。",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "如果出现“Windows protected your PC”，请选择 More info，核对文件名，然后选择 Run anyway。仅对从本页下载的文件这样操作。无需另外安装 Node.js。",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": "打开 .dmg 文件，将 KEYO Studio 拖到 Applications。打开一次；macOS 会提示无法验证开发者。然后打开 System Settings → Privacy & Security，为 KEYO Studio 选择 Open Anyway。",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "未签名，未经 Apple 公证，且尚未在实体 Mac 上检查。请保持 Gatekeeper 和其他防护开启。如果无法打开，请反馈准确的提示信息。"
   },
   "gu": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — સ્થાનિક AI, નિરીક્ષણ માટે ખુલ્લું [L2]",
@@ -2993,7 +3097,15 @@
     "Experimental. It needs free storage and may not work on every phone.": "પ્રાયોગિક. તેને ખાલી સ્ટોરેજ જોઈએ અને દરેક ફોન પર ન પણ ચાલે.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "પ્રારંભિક ટેસ્ટ વર્ઝન. ઍપ્સ સાઇન કરેલી નથી, તેથી તમારું કમ્પ્યુટર સુરક્ષા ચેતવણી બતાવી શકે છે.",
     "All platforms": "બધા પ્લેટફૉર્મ",
-    "For developers: source code, checksums and commands": "ડેવલપર્સ માટે: સોર્સ કોડ, ચેકસમ અને કમાન્ડ"
+    "For developers: source code, checksums and commands": "ડેવલપર્સ માટે: સોર્સ કોડ, ચેકસમ અને કમાન્ડ",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "ઇન્સ્ટૉલર સાઇન કરેલું નથી. “Windows protected your PC” દેખાય તો More info પસંદ કરો, પછી Run anyway.",
+    "Portable version": "પોર્ટેબલ આવૃત્તિ",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "સાઇન કરેલું નથી. Applications માં ખેંચો, એક વાર ખોલો, પછી System Settings → Privacy & Security માં Open Anyway પસંદ કરો.",
+    "Unsigned. Allow the file to run as a program, then open it.": "સાઇન કરેલું નથી. ફાઇલને પ્રોગ્રામ તરીકે ચલાવવાની મંજૂરી આપો, પછી ખોલો.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "પ્રારંભિક પરીક્ષણ આવૃત્તિ. ઇન્સ્ટૉલર સાઇન કરેલા નથી, તેથી તમારું કમ્પ્યુટર ચેતવણી આપશે. ફક્ત આ પેજ પરથી ડાઉનલોડ કરો અને સુરક્ષા ચાલુ રાખો.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "“Windows protected your PC” દેખાય તો More info પસંદ કરો, ફાઇલનું નામ તપાસો, પછી Run anyway પસંદ કરો. આ ફક્ત આ પેજ પરથી ડાઉનલોડ કરેલી ફાઇલ માટે કરો. અલગથી Node.js ઇન્સ્ટૉલ કરવાની જરૂર નથી.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": ".dmg ફાઇલ ખોલો અને KEYO Studio ને Applications માં ખેંચો. એક વાર ખોલો; macOS કહેશે કે તે ડેવલપરની ખાતરી કરી શકતું નથી. પછી System Settings → Privacy & Security ખોલો અને KEYO Studio માટે Open Anyway પસંદ કરો.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "સાઇન કરેલું નથી, Apple દ્વારા નોટરાઇઝ નથી અને હજી સાચા Mac પર તપાસ્યું નથી. Gatekeeper અને અન્ય સુરક્ષા ચાલુ રાખો. ન ખૂલે તો ચોક્કસ સંદેશ જણાવો."
   },
   "ta": {
     "KEYO Studio — Local AI, open to inspection": "KEYO Studio — உள்ளூர் AI, ஆய்வுக்கு உட்பட்டது",
@@ -3207,6 +3319,14 @@
     "Experimental. It needs free storage and may not work on every phone.": "சோதனை நிலை. காலி சேமிப்பிடம் தேவை; எல்லா ஃபோன்களிலும் இயங்காமல் இருக்கலாம்.",
     "Early test version. The apps are unsigned, so your computer may show a security warning.": "ஆரம்பச் சோதனைப் பதிப்பு. செயலிகள் கையொப்பமிடப்படவில்லை, எனவே உங்கள் கணினி பாதுகாப்பு எச்சரிக்கை காட்டலாம்.",
     "All platforms": "அனைத்துத் தளங்கள்",
-    "For developers: source code, checksums and commands": "உருவாக்குநர்களுக்கு: மூலக் குறியீடு, செக்சம், கட்டளைகள்"
+    "For developers: source code, checksums and commands": "உருவாக்குநர்களுக்கு: மூலக் குறியீடு, செக்சம், கட்டளைகள்",
+    "Unsigned installer. If “Windows protected your PC” appears, choose More info, then Run anyway.": "நிறுவி கையொப்பமிடப்படவில்லை. “Windows protected your PC” தோன்றினால் More info, பின்னர் Run anyway என்பதைத் தேர்ந்தெடுங்கள்.",
+    "Portable version": "கையடக்கப் பதிப்பு",
+    "Unsigned. Drag to Applications, open once, then choose Open Anyway in System Settings → Privacy & Security.": "கையொப்பமிடப்படவில்லை. Applications-க்கு இழுத்து, ஒருமுறை திறந்து, System Settings → Privacy & Security-இல் Open Anyway என்பதைத் தேர்ந்தெடுங்கள்.",
+    "Unsigned. Allow the file to run as a program, then open it.": "கையொப்பமிடப்படவில்லை. கோப்பை நிரலாக இயங்க அனுமதித்து, பின்னர் திறக்கவும்.",
+    "Early test version. The installers are unsigned, so your computer will warn you. Download only from this page and keep your security protections on.": "ஆரம்பகாலச் சோதனைப் பதிப்பு. நிறுவிகள் கையொப்பமிடப்படாததால் உங்கள் கணினி எச்சரிக்கும். இந்தப் பக்கத்திலிருந்து மட்டும் பதிவிறக்கி, பாதுகாப்புகளை இயக்கத்தில் வைத்திருங்கள்.",
+    "If “Windows protected your PC” appears, choose More info, check the file name, then choose Run anyway. Do this only for a file downloaded from this page. No separate Node.js installation is needed.": "“Windows protected your PC” தோன்றினால் More info என்பதைத் தேர்ந்து, கோப்புப் பெயரைச் சரிபார்த்து, Run anyway என்பதைத் தேர்ந்தெடுங்கள். இந்தப் பக்கத்திலிருந்து பதிவிறக்கிய கோப்புக்கு மட்டும் இதைச் செய்யுங்கள். தனியாக Node.js நிறுவத் தேவையில்லை.",
+    "Open the .dmg file and drag KEYO Studio to Applications. Open it once; macOS will say it cannot verify the developer. Then open System Settings → Privacy & Security and choose Open Anyway for KEYO Studio.": ".dmg கோப்பைத் திறந்து KEYO Studio-வை Applications-க்கு இழுக்கவும். ஒருமுறை திறக்கவும்; உருவாக்குநரைச் சரிபார்க்க முடியவில்லை என macOS கூறும். பின்னர் System Settings → Privacy & Security-ஐத் திறந்து KEYO Studio-க்கு Open Anyway என்பதைத் தேர்ந்தெடுங்கள்.",
+    "Unsigned, not notarized by Apple, and not yet checked on a physical Mac. Keep Gatekeeper and your other protections on. If it will not open, report the exact message.": "கையொப்பமிடப்படவில்லை, Apple நோட்டரைஸ் செய்யவில்லை, உண்மையான Mac-இல் இன்னும் சோதிக்கப்படவில்லை. Gatekeeper உள்ளிட்ட பாதுகாப்புகளை இயக்கத்தில் வைத்திருங்கள். திறக்காவிட்டால் சரியான செய்தியைத் தெரிவிக்கவும்."
   }
 }
