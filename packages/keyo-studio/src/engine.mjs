@@ -744,6 +744,8 @@ export class KeyoEngine {
       : this.family === 'llama' && ['<|begin_of_text|>','<|start_header_id|>','<|end_header_id|>','<|eot_id|>'].every(t => this.tokenizer.special.has(t)) ? 'llama3' : null;
     return { id:this.id, architecture:this.family, engine:this.gpuLayers > 0 ? 'keyo-hybrid' : 'keyo-cpu',
       context_limit:this.context, chatTemplate,
+      // Upper estimate of the f32 key/value cache at the full context.
+      kv_cache_bytes:this.blocks.length * this.context * this.kvHeads * this.headSize * 8,
       storage:this.tensors.storage ?? 'memory', checkpointBytes:this.tensors.checkpointBytes,
       cpu_kernel:this.tensors.kernel ?? 'javascript', shard_count:this.tensors.shardCount ?? 1,
       format:this.tensors.format ?? 'safetensors', rope_layout:this.ropeLayout, kv_cache:this.kvCacheQuant,

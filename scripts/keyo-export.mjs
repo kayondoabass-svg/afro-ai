@@ -15,7 +15,7 @@ await fs.mkdir(output,{recursive:true});
 const github=path.join(output,'github'), hf=path.join(output,'huggingface');
 // Refuse to overwrite a previous export or an existing Git working tree.
 await fs.mkdir(github); await fs.mkdir(hf);
-const permitted=file => ['package.json','README.md','CONTRIBUTING.md','LICENSE','SECURITY.md','bin/keyo.mjs','bin/validate.mjs','bin/gguf-inspect.mjs','bin/benchmark.mjs','docs/ROADMAP.md','docs/VERIFIED_MODELS.md'].includes(file) ||
+const permitted=file => ['package.json','README.md','CONTRIBUTING.md','LICENSE','SECURITY.md','bin/keyo.mjs','bin/validate.mjs','bin/gguf-inspect.mjs','bin/benchmark.mjs','docs/ROADMAP.md','docs/VERIFIED_MODELS.md','docs/VPS.md','deploy/install.sh','deploy/Dockerfile','deploy/compose.yaml','deploy/Keyofile.example'].includes(file) ||
   /^src\/[a-z0-9-]+\.mjs$/.test(file) || ['src/version.d.mts','src/portable-shell.d.mts'].includes(file) ||
   ['native/kernels.cc','native/build.mjs'].includes(file) ||
   /^test\/[a-z0-9-]+(?:\.test)?\.(?:mjs|py)$/.test(file) ||
@@ -31,7 +31,7 @@ async function walk(directory,prefix='') {
     const relative=prefix+entry.name;
     if (entry.isSymbolicLink()) throw new Error(`Symlink refused: ${relative}`);
     if (entry.isDirectory()) {
-      if (!relative.startsWith('mobile')&&!['src','bin','docs','test','test/fixtures','test/fixtures/gguf-ref','native','desktop','desktop/renderer','desktop/renderer/locales','desktop/installers'].includes(relative)) continue;
+      if (!relative.startsWith('mobile')&&!['src','bin','docs','deploy','test','test/fixtures','test/fixtures/gguf-ref','native','desktop','desktop/renderer','desktop/renderer/locales','desktop/installers'].includes(relative)) continue;
       files.push(...await walk(path.join(directory,entry.name),relative+'/'));
     } else if (entry.isFile() && permitted(relative)) files.push(relative);
   }

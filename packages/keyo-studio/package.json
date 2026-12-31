@@ -8,7 +8,7 @@
   "bin": { "keyo": "bin/keyo.mjs" },
   "exports": { ".": "./src/engine.mjs", "./server": "./src/server.mjs" },
   "main": "desktop/main.cjs",
-  "files": ["bin/", "src/", "docs/", "native/kernels.cc", "native/build.mjs", "desktop/", "mobile/", "test/", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md"],
+  "files": ["bin/", "src/", "docs/", "deploy/", "native/kernels.cc", "native/build.mjs", "desktop/", "mobile/", "test/", "README.md", "CONTRIBUTING.md", "LICENSE", "SECURITY.md"],
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build:native": "node native/build.mjs",

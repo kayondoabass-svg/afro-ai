@@ -163,7 +163,9 @@ is used. Open weights do not necessarily carry a permissive redistribution licen
 
 ## Local API
 
-The server binds **only to 127.0.0.1**. Every endpoint requires a Bearer token.
+For servers, Docker, `Keyofile` forks, context presets and Ollama-style routes, see [docs/VPS.md](docs/VPS.md).
+
+The server binds **only to 127.0.0.1** unless you pass `--host`. Every endpoint requires a Bearer token.
 By default the CLI creates `~/.keyo-studio/api-token`, with private Unix file
 permissions. Windows users must also secure this directory through Windows ACLs.
 Alternatively supply `KEYO_API_TOKEN` through your machine's secret environment.

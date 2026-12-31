@@ -1,0 +1,8 @@
+# keyo create helper -f Keyofile
+FROM qwen25-05b-instruct
+SYSTEM """
+You are a concise, friendly assistant.
+"""
+PARAMETER context 1024
+PARAMETER temperature 0.7
+PARAMETER max_tokens 128

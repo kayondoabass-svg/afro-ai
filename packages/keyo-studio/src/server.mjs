@@ -1,6 +1,10 @@
 import http from 'node:http';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
+import os from 'node:os';
+import { fromOllama, ollamaChunk } from './ollama.mjs';
+import { contextPreset } from './keyofile.mjs';
+import { KEYO_VERSION } from './version.mjs';
 
 const json = (res, status, data) => {
   res.writeHead(status, {'Content-Type':'application/json', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff'});
@@ -34,10 +38,39 @@ function parseToolCalls(text) {
   return calls;
 }
 
-export async function startServer({directory, token, port = 4317, maxQueueSize = 16}) {
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+// Token authentication is always required. The Host check additionally stops DNS
+// rebinding: only loopback names and hosts the operator listed are accepted.
+export function hostAllowed(header, { bind, port, allowedHosts = [] }) {
+  const value = String(header ?? '').toLowerCase();
+  const name = value.replace(/:\d+$/, '');
+  if (allowedHosts.some(host => value === host || name === host)) return true;
+  // Behind a container port mapping the published port can differ from ours.
+  if (!LOOPBACK.has(bind) && bind !== '::1') return LOOPBACK.has(name);
+  return value === `127.0.0.1:${port}` || value === `localhost:${port}` || (bind === '::1' && value === `[::1]:${port}`);
+}
+
+// Flatten OpenAI text-part content and the newer "developer" role.
+function normalizeMessages(messages) {
+  if (!Array.isArray(messages)) return messages;
+  return messages.map(message => {
+    if (!message || typeof message !== 'object') return message;
+    const content = Array.isArray(message.content) && message.content.length &&
+      message.content.every(part => part?.type === 'text' && typeof part.text === 'string')
+      ? message.content.map(part => part.text).join('') : message.content;
+    return {...message, role: message.role === 'developer' ? 'system' : message.role, content};
+  });
+}
+
+export async function startServer({directory, token, port = 4317, maxQueueSize = 16, host = '127.0.0.1',
+  allowedHosts = [], context, name, system, parameters = {}}) {
   if (typeof token !== 'string' || token.length < 32 || token.length > 256) throw new Error('An API token of 32–256 characters is required.');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid port.');
-  const worker = new Worker(new URL('./worker.mjs', import.meta.url), {workerData:{directory}});
+  if (typeof host !== 'string' || !host) throw new Error('Invalid bind address.');
+  const allowed = allowedHosts.map(value => String(value).trim().toLowerCase()).filter(Boolean);
+  const options = context === undefined ? {} : {maxContext: contextPreset(context)};
+  const worker = new Worker(new URL('./worker.mjs', import.meta.url), {workerData:{directory, options}});
   let info, active = null, crashed = false;
   const queue = [];
 
@@ -64,12 +97,21 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
     });
   } catch (error) { await worker.terminate(); throw error; }
 
-  const defaultTokens = info.storage === 'disk' ? 4 : 32;
+  if (info.context_limit > 512) {
+    const needed = info.kv_cache_bytes + 512 * 1024 ** 2;
+    const free = Math.min(os.freemem(), process.availableMemory?.() ?? Infinity);
+    if (free < needed) {
+      await worker.terminate();
+      throw new Error(`Not enough free memory for a ${info.context_limit}-token context. Use --context 512.`);
+    }
+  }
+  const modelName = name ?? info.id;
+  const modelNames = new Set([modelName, info.id, `${modelName}:latest`]);
+  const defaultTokens = parameters.max_tokens ?? (info.storage === 'disk' ? 4 : 32);
   const server = http.createServer(async (req, res) => {
     const address = server.address();
-    // Loopback bind + Host validation defeats remote exposure and DNS rebinding.
-    if (![ `127.0.0.1:${address.port}`, `localhost:${address.port}` ].includes(req.headers.host)) {
-      json(res, 403, errorJson('Loopback Host required.', 'HOST_DENIED')); return;
+    if (!hostAllowed(req.headers.host, {bind: host, port: address.port, allowedHosts: allowed})) {
+      json(res, 403, errorJson('Host not allowed. Add it with --allow-host.', 'HOST_DENIED')); return;
     }
     // CLI/API clients do not send Origin. Browser access is deliberately not
     // enabled until a local UI can provide a well-defined origin/CSRF policy.
@@ -79,18 +121,27 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
       json(res, crashed ? 503 : 200, {status:crashed ? 'unavailable' : 'ready', engine:info.engine ?? 'keyo-cpu', busy:!!active, queued:queue.length, model:info}); return;
     }
     if (req.method === 'GET' && req.url === '/v1/models') {
-      json(res, 200, {object:'list',data:[{id:info.id,object:'model',owned_by:'local',architecture:info.architecture}]}); return;
+      json(res, 200, {object:'list',data:[{id:modelName,object:'model',owned_by:'local',architecture:info.architecture}]}); return;
     }
-    const chat = req.url === '/v1/chat/completions';
+    const details = {family:info.architecture, format:info.format};
+    if (req.method === 'GET' && req.url === '/api/version') { json(res, 200, {version:KEYO_VERSION}); return; }
+    if (req.method === 'GET' && req.url === '/api/tags') {
+      json(res, 200, {models:[{name:modelName,model:modelName,size:info.checkpointBytes,details}]}); return;
+    }
+    if (req.method === 'POST' && req.url === '/api/show') {
+      req.resume(); json(res, 200, {details, ...(system ? {system} : {}), model_info:{'general.architecture':info.architecture, 'general.context_length':info.context_limit}}); return;
+    }
+    const ollama = ['/api/chat', '/api/generate'].includes(req.url) ? req.url : null;
+    let chat = req.url === '/v1/chat/completions' || ollama === '/api/chat';
     const embed = req.url === '/v1/embeddings';
-    if (req.method !== 'POST' || (!chat && !embed && req.url !== '/v1/completions')) {
+    if (req.method !== 'POST' || (!chat && !embed && !ollama && req.url !== '/v1/completions')) {
       json(res, 404, errorJson('Unknown endpoint.', 'NOT_FOUND')); return;
     }
     if (crashed) { json(res, 503, errorJson('Model worker unavailable; restart the runner.', 'UNAVAILABLE')); return; }
     if (active && queue.length >= maxQueueSize) {
       json(res, 503, errorJson('Request queue is full; retry shortly.', 'QUEUE_FULL')); return;
     }
-    if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
+    if (!ollama && !/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) {
       json(res, 415, errorJson('Content-Type application/json required.', 'CONTENT_TYPE')); return;
     }
     let body;
@@ -104,22 +155,43 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
       body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid JSON object.');
 
+      if (ollama) {
+        const request = body;
+        body = fromOllama(ollama, request, info.context_limit);
+        // Like Ollama, /api/generate applies the chat template unless raw.
+        if (ollama === '/api/generate' && !request.raw && info.chatTemplate) {
+          if (typeof request.prompt !== 'string' || !request.prompt) throw new Error('A non-empty prompt is required.');
+          delete body.prompt;
+          body.messages = [...(request.system ? [{role:'system',content:request.system}] : []), {role:'user',content:request.prompt}];
+          chat = true;
+        }
+      }
       if (embed) {
         const embedFields = new Set(['model', 'input', 'encoding_format']);
         if (Object.keys(body).some(k => !embedFields.has(k))) throw new Error('Unsupported embedding option.');
-        if (body.model !== undefined && body.model !== info.id) throw new Error('Requested model is not loaded.');
+        if (body.model !== undefined && !modelNames.has(body.model)) throw new Error('Requested model is not loaded.');
         const validSingle = typeof body.input === 'string' && body.input.length > 0 && body.input.length <= 16384;
         const validArray = Array.isArray(body.input) && body.input.length > 0 && body.input.length <= 16 &&
           body.input.every(s => typeof s === 'string' && s.length > 0 && s.length <= 8192);
         if (!validSingle && !validArray) throw new Error('Embedding input must be a non-empty string or array of strings.');
       } else {
+        if (chat) {
+          body.messages = normalizeMessages(body.messages);
+          if (system && Array.isArray(body.messages) && body.messages[0]?.role !== 'system')
+            body.messages = [{role:'system',content:system}, ...body.messages];
+          if (body.max_completion_tokens !== undefined) { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
+          if (body.n !== undefined && body.n !== 1) throw new Error('Only n=1 is supported.');
+          delete body.n; delete body.user; delete body.stream_options;
+        }
+        const {context: _context, ...defaults} = parameters;
+        for (const [key, value] of Object.entries(defaults)) body[key] ??= value;
         const fields = new Set([
           'model','prompt','messages','max_tokens','temperature','top_k','top_p',
           'presence_penalty','frequency_penalty','repeat_penalty','stop','seed','stream',
           ...(chat ? ['tools', 'tool_choice'] : []),
         ]);
         if (Object.keys(body).some(key => !fields.has(key))) throw new Error('Unsupported request option.');
-        if (body.model !== undefined && body.model !== info.id) throw new Error('Requested model is not loaded.');
+        if (body.model !== undefined && !modelNames.has(body.model)) throw new Error('Requested model is not loaded.');
         if (body.stream !== undefined && typeof body.stream !== 'boolean') throw new Error('stream must be a boolean.');
         if (body.stop !== undefined) {
           const stops = Array.isArray(body.stop) ? body.stop : [body.stop];
@@ -173,7 +245,7 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
             seed: body.seed ?? 1,
           },
         };
-    const job = { id, res, cancel, text: '', chat, embed, stream: body.stream === true, hasTools: Array.isArray(body.tools) && body.tools.length > 0, created, aborted: false, workerPayload };
+    const job = { id, res, cancel, ollama, text: '', chat, embed, stream: body.stream === true, hasTools: Array.isArray(body.tools) && body.tools.length > 0, created, aborted: false, workerPayload };
     res.on('close', () => {
       job.aborted = true;
       if (active?.id === id) Atomics.store(new Int32Array(cancel), 0, 1);
@@ -194,10 +266,18 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
     job.res.write(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
   };
 
+  const sendLine = (job, data) => {
+    if (job.res.destroyed) return;
+    if (!job.res.headersSent) job.res.writeHead(200, {
+      'Content-Type':'application/x-ndjson', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff'
+    });
+    job.res.write(JSON.stringify(data) + '\n');
+  };
+
   worker.on('message', event => {
     const job = active;
     if (!job || event.id !== job.id) return;
-    const base = {id:job.id,created:job.created,model:info.id};
+    const base = {id:job.id,created:job.created,model:modelName};
     if (event.type === 'embed-done') {
       if (!job.res.destroyed) {
         json(job.res, 200, { object: 'list', data: event.data, model: info.id, usage: event.usage });
@@ -206,13 +286,18 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
       dispatchNext();
     } else if (event.type === 'token') {
       job.text += event.text;
-      if (job.stream && event.text) sendEvent(job, {...base,object:job.chat ? 'chat.completion.chunk' : 'text_completion',
+      if (job.ollama) { if (job.stream && event.text) sendLine(job, ollamaChunk(job, modelName, event.text)); }
+      else if (job.stream && event.text) sendEvent(job, {...base,object:job.chat ? 'chat.completion.chunk' : 'text_completion',
         choices:[{index:0,...(job.chat ? {delta:{content:event.text}} : {text:event.text}),finish_reason:null}]});
     } else if (event.type === 'done') {
       if (!job.res.destroyed) {
         const toolCalls = (job.chat && job.hasTools) ? parseToolCalls(job.text) : [];
         const finishReason = toolCalls.length ? 'tool_calls' : event.finishReason;
-        if (job.stream) {
+        if (job.ollama) {
+          const final = {reason:event.finishReason, usage:event.usage, toolCalls};
+          if (job.stream) { sendLine(job, ollamaChunk(job, modelName, '', final)); job.res.end(); }
+          else json(job.res, 200, ollamaChunk(job, modelName, job.text, final));
+        } else if (job.stream) {
           sendEvent(job, {...base,object:job.chat ? 'chat.completion.chunk' : 'text_completion',
             choices:[{index:0,...(job.chat ? {delta:{}} : {text:''}),finish_reason:finishReason}],usage:event.usage});
           sendEvent(job, '[DONE]'); job.res.end();
@@ -228,7 +313,8 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
       dispatchNext();
     } else if (event.type === 'error') {
       if (!job.res.destroyed) {
-        if (job.res.headersSent) { sendEvent(job, errorJson(event.error, 'GENERATION_FAILED')); sendEvent(job, '[DONE]'); job.res.end(); }
+        if (job.res.headersSent && job.ollama) { sendLine(job, {error:event.error}); job.res.end(); }
+        else if (job.res.headersSent) { sendEvent(job, errorJson(event.error, 'GENERATION_FAILED')); sendEvent(job, '[DONE]'); job.res.end(); }
         else json(job.res, 422, errorJson(event.error, 'GENERATION_FAILED'));
       }
       active = null;
@@ -250,10 +336,10 @@ export async function startServer({directory, token, port = 4317, maxQueueSize =
   };
   worker.on('error', fail); worker.on('exit', fail);
   try {
-    await new Promise((resolve,reject) => { server.once('error',reject); server.listen(port,'127.0.0.1',resolve); });
+    await new Promise((resolve,reject) => { server.once('error',reject); server.listen(port,host,resolve); });
   } catch (error) { await worker.terminate(); throw error; }
   return {
-    server, info, port:server.address().port,
+    server, info, modelName, port:server.address().port,
     async close() {
       if (active) Atomics.store(new Int32Array(active.cancel),0,1);
       while (queue.length) {

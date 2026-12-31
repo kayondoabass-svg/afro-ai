@@ -1,0 +1,26 @@
+# Requires KEYO_API_TOKEN (32+ characters) and KEYO_ACCEPT_LICENSE=apache-2.0.
+services:
+  keyo:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command:
+      - serve
+      - ${KEYO_MODEL:-qwen25-05b-instruct}
+      - --host
+      - 0.0.0.0
+      - --context
+      - "${KEYO_CONTEXT:-512}"
+      - --accept-license
+      - ${KEYO_ACCEPT_LICENSE:?Read the model licence, then set KEYO_ACCEPT_LICENSE=apache-2.0}
+    environment:
+      KEYO_API_TOKEN: ${KEYO_API_TOKEN:?Set KEYO_API_TOKEN, for example with openssl rand -hex 32}
+      KEYO_ALLOWED_HOSTS: ${KEYO_ALLOWED_HOSTS:-}
+    ports:
+      # Reachable from this server only. Use an SSH tunnel or a TLS proxy for remote access.
+      - "127.0.0.1:4317:4317"
+    volumes:
+      - keyo-data:/data
+    restart: unless-stopped
+volumes:
+  keyo-data:
