@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { keyoStudioPage } from "../keyo-studio-page";
+import { JSDOM } from "jsdom";
 import { KEYO_FILENAME, KEYO_VERSION } from "../../scripts/keyo-release";
 import { KEYO_DESKTOP_VERSION } from "../../packages/keyo-studio/src/version.mjs";
 import { KEYO_PUBLIC_LINKS, KEYO_RELEASE_BUNDLE, keyoReleaseNotes, prepareReleaseAssets, KEYO_CHECKSUMS } from "../../scripts/keyo-release-assets";
@@ -32,8 +33,11 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain(KEYO_RELEASE_BUNDLE);
     expect(html).toContain(`${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_DESKTOP_VERSION}/KEYO-Studio-${KEYO_DESKTOP_VERSION}-win32-x64.zip`);
     expect(html).toContain(`${KEYO_PUBLIC_LINKS.github}/releases/download/v${KEYO_DESKTOP_VERSION}/KEYO-Studio-${KEYO_DESKTOP_VERSION}-desktop-SHA256SUMS.txt`);
-    expect(html).toContain("about 151 MB");
-    expect(html).toContain("separate download of about 1 GB");
+    expect(html).toContain("about 160 MB");
+    expect(html).not.toMatch(/about (118|123|151|158) MB/);
+    expect(html).toContain('<details class="developers" id="developers">');
+    for (const os of ["windows", "mac", "linux", "mobile"]) expect(html).toContain(`data-os="${os}"`);
+    expect(html).toContain("Starter model: about 1 GB, downloaded separately.");
     expect(html).toContain("not the Windows app");
     expect(html).toContain('id="install-windows"');
     expect(html).toContain("Right-click → Extract All.");
@@ -59,6 +63,25 @@ describe("KEYO Studio independent runner", () => {
     expect(html).toContain("not yet certified");
     expect(html).not.toMatch(/first (?:one )?(?:from|in) Africa|eighth globally/i);
     expect(html).not.toMatch(/<script[^>]+src=/i);
+  });
+  it.each([
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0, "windows"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0, "mac"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5, "mobile"],
+    ["Mozilla/5.0 (X11; Linux x86_64)", 0, "linux"],
+    ["Mozilla/5.0 (Linux; Android 14)", 5, "mobile"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5, "mobile"],
+  ])("leads with the right download for %s (%i touch points)", (userAgent, touchPoints, expected) => {
+    const dom = new JSDOM(keyoStudioPage(), {
+      url: "https://example.test/keyo-studio", runScripts: "dangerously",
+      beforeParse(window) {
+        Object.defineProperty(window.navigator, "userAgent", { value: userAgent });
+        Object.defineProperty(window.navigator, "maxTouchPoints", { value: touchPoints });
+        window.matchMedia = (() => ({ matches: false, addEventListener() {} })) as any;
+      },
+    });
+    expect(dom.window.document.querySelector("#download")?.getAttribute("data-show")).toBe(expected);
+    dom.window.close();
   });
   it("prepares checksum-verified prerelease files and honest release notes", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "keyo-release-"));
