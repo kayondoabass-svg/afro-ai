@@ -126,10 +126,66 @@ export const SECURITY_TXT_BODY = [
   "",
 ].join("\n");
 
+const KEYO_REPO = "https://github.com/kayondoabass-svg/keyo-studio";
+// Public claims that AI tools may repeat. Keep them to what has shipped, and
+// update the alpha limits when KEYO's installers or server package change.
+export const LLMS_TXT = `# Afro AI & KEYO Studio
+
+> Afro AI is an AI workspace and document and media creation platform. KEYO Studio is an independent, open-source (MIT) local LLM/SLM runner with its own JavaScript engine and native C++ SIMD kernels (AVX2+FMA on x64, NEON on ARM64). It is not a wrapper around Ollama, llama.cpp or vLLM.
+
+KEYO Studio is an early developer alpha with desktop archives for Windows, macOS and Linux, plus a browser preview.
+
+## KEYO Studio
+
+- [Download page](${base}/keyo-studio): desktop downloads, platform details and release notes
+- [Browser preview](${base}/keyo-studio/portable/): try the lightweight version without installing a desktop package
+- [Source code](${KEYO_REPO}): README, engine source and MIT licence
+- [Releases](${KEYO_REPO}/releases): versioned archives and SHA-256 checksums
+- [Verified models](${KEYO_REPO}/blob/main/docs/VERIFIED_MODELS.md): measured speed and accuracy checks, with the test hardware
+
+## What works today
+
+- Loads supported GGUF files and Safetensors folders, including Qwen2, Qwen3, Llama, Mistral, Phi-3 and Gemma families; unsupported variants are rejected
+- Built-in model library with checksum-verified, resumable downloads; models are separate from the app
+- Command-line server (\`keyo serve\`, Node.js 20+) with a token-protected, OpenAI-style \`/v1/chat/completions\` endpoint covering a subset of the API
+
+## Current limits (alpha)
+
+- Default context is 512 tokens, and the server returns at most 128 tokens per request
+- Desktop downloads are unsigned portable archives, not installers
+- No packaged VPS or background-service install yet, and no image input
+
+Planned, not yet available: installers with guided first run, easier VPS setup and a vision model preview.
+
+## Afro AI
+
+- [Home](${base}/): chat, documents, mind maps, media generation and project workflows
+- [About](${base}/about): company background and platform overview
+- [FAQ](${base}/faq)
+
+## Afro Auth developer resources
+
+${intro}
+
+- [Authentication](${base}/afro-auth)
+- [Developer guide](${base}/docs/auth)
+- [Plain-text guide](${base}/docs/auth.md)
+- [OpenAPI](${base}/openapi.json)
+- [API versioning](${base}/docs/api/versioning)
+- [API version catalog](${base}/api/versions)
+- [Security disclosure](${base}/.well-known/security.txt)
+- [MCP setup and safety guide](/api/mcp/docs)
+- [MCP resource discovery](/.well-known/oauth-protected-resource/api/mcp)
+
+MCP supports Afro Auth, chatbots and USSD only, with scoped OAuth and separate owner approval for changes and purchases. Compatibility and payment verification limitations are in the MCP guide.
+
+Read limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.
+`;
+
 export function registerPublicAuthDocs(app: Express) {
   app.get("/api/mcp/docs", (_req, res) => res.type("text/plain").send(MCP_PUBLIC_GUIDE));
   app.get("/openapi.json", (_req, res) => res.json(authOpenApi()));
-  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(`# Afro AI / Afro Auth\n\n> ${intro}\n\n## Public developer resources\n- [Authentication](${base}/afro-auth)\n- [Developer guide](${base}/docs/auth)\n- [Plain-text guide](${base}/docs/auth.md)\n- [OpenAPI](${base}/openapi.json)\n- [API versioning](${base}/docs/api/versioning)\n- [API version catalog](${base}/api/versions)\n- [About](${base}/about)\n- [FAQ](${base}/faq)\n- [Security disclosure](${base}/.well-known/security.txt)\n- [MCP setup and safety guide](/api/mcp/docs)\n- [MCP resource discovery](/.well-known/oauth-protected-resource/api/mcp)\n\nMCP supports Afro Auth, chatbots and USSD only, with scoped OAuth and separate owner approval for changes and purchases. Compatibility and payment verification limitations are in the MCP guide.\n\nRead limitations in the guide. Private dashboards and customer data are not documentation. Do not place secret keys in generated client code.\n`));
+  app.get("/llms.txt", (_req, res) => res.type("text/plain").send(LLMS_TXT));
   app.get("/docs/auth.md", (_req, res) => res.type("text/markdown").send(`# Afro Auth\n\n${intro}\n\n${sections.map(([h,p])=>`## ${h}\n\n${p}`).join("\n\n")}\n\nOpenAPI: ${base}/openapi.json\n`));
   app.get("/.well-known/security.txt", (_req, res) => res.type("text/plain; charset=utf-8").send(SECURITY_TXT_BODY));
   app.get("/security.txt", (_req, res) => res.type("text/plain; charset=utf-8").send(SECURITY_TXT_BODY));
