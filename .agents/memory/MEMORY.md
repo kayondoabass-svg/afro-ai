@@ -80,3 +80,4 @@
 - [Help index upkeep](help-index-upkeep.md) — add shipped customer features to What's new, then re-index on the VPS; public content only.
 - [Confirmation and sign-in release](auth-confirmation-and-worker-release.md) — confirming needs that account's session; app is authoritative; sign-in service deploys separately.
 - [Self-hosted email plan](self-hosted-email.md) — user will replace Resend soon; DigitalOcean blocks SMTP ports; keep sending provider-neutral
+- [KEYO server compatibility](keyo-server-compatibility.md) — OpenAI API first; Ollama-style only as adapter over own engine; context presets 512/1024/2048
